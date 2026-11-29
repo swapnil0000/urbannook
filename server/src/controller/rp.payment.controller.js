@@ -69,6 +69,10 @@ import { sortVariantsOOSLast, deriveProductStatus, syncVariantOutOfStock } from 
 // generous applicable cap wins — consistent with applyBestDiscount/
 // applyBestPromotionDiscount already picking the best PRICE among
 // candidates for the same line.
+// How the order is paid, for the promotion engine's paymentMethod condition.
+// Must match computeOrderCharge (orderAmount.util.js): isCOD = !isMagic && paymentMethod === "COD".
+const promoPaymentMethod = (isMagic, paymentMethod) => (!isMagic && paymentMethod === "COD" ? "COD" : "PREPAID");
+
 function capDiscountedQuantity(oi, fullUnitPrice, discountedUnitPrice, cap = 1) {
   const quantity = oi.productSnapshot.quantity;
   oi.productSnapshot.priceAtPurchase = discountedUnitPrice;
@@ -736,6 +740,12 @@ const razorpayCreateOrderController = asyncHandler(async (req, res) => {
     // point, so this is the real, already-validated applied coupon — never
     // the mere presence of a coupon input.
     appliedCouponCode: isApplied ? couponCodeName : null,
+    // A "prepaid orders only" promotion (paymentMethod condition) applies
+    // unless this order is COD. Same rule as computeOrderCharge's isCOD:
+    // Magic is always paid online.
+    paymentMethod: promoPaymentMethod(isMagic, reqPaymentMethod),
+    // applyMode "manual" offers count only when the shopper applied them (request's appliedOffers).
+    appliedOffers: req.body.appliedOffers,
   });
   const promotionResult = evaluatePromotions(promoCartItems, promoCtx, activePromotions);
   const ruleBudgets = createRuleBudgetTracker(promotionResult.discountCandidatesByProduct);
@@ -2300,6 +2310,10 @@ const guestCreateOrderController = asyncHandler(async (req, res) => {
     // request before any response is sent — so by the time this would ever
     // actually reach the customer, the code is guaranteed genuine.
     appliedCouponCode: rawCouponCode?.trim() || null,
+    // Prepaid-only promotions - see the matching comment in razorpayCreateOrderController.
+    paymentMethod: promoPaymentMethod(isMagic, reqPaymentMethod),
+    // applyMode "manual" offers count only when the shopper applied them (request's appliedOffers).
+    appliedOffers: req.body.appliedOffers,
   });
   const promotionResult = evaluatePromotions(promoCartItems, promoCtx, activePromotions);
   const ruleBudgets = createRuleBudgetTracker(promotionResult.discountCandidatesByProduct);

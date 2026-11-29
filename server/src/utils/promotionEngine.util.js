@@ -147,7 +147,17 @@ const quantityByProductVariant = (cartItems = []) => {
  * the caller didn't supply that context (e.g. PDP/cart display, which knows
  * the cart but not yet the delivery address).
  */
-export const buildCartContext = (cartItems, { subtotal, productMeta, customerType, orderCount, deliveryAddress, appliedCouponCode } = {}) => ({
+// "PREPAID" / "COD" (any case) → "prepaid" / "cod"; anything else → null (unknown).
+export const normalizePaymentMethod = (method) => {
+  const m = String(method || "").trim().toLowerCase();
+  return m === "prepaid" || m === "cod" ? m : null;
+};
+
+// Promotion ids the shopper applied themselves (applyMode "manual" offers), from
+// the request's `appliedOffers`. Only ever an opt-in, so trusting the client is fine.
+export const normalizeAppliedOffers = (ids) => new Set((Array.isArray(ids) ? ids : []).slice(0, 20).map((id) => String(id || "").trim()).filter(Boolean));
+
+export const buildCartContext = (cartItems, { subtotal, productMeta, customerType, orderCount, deliveryAddress, appliedCouponCode, paymentMethod, appliedOffers } = {}) => ({
   qtyByProduct: quantityByProduct(cartItems),
   qtyByProductVariant: quantityByProductVariant(cartItems),
   subtotal: Number(subtotal) || 0,
@@ -163,6 +173,12 @@ export const buildCartContext = (cartItems, { subtotal, productMeta, customerTyp
   // applies just because its cart conditions match; the coupon itself must
   // actually be entered.
   appliedCouponCode: appliedCouponCode ? String(appliedCouponCode).trim().toUpperCase() : null,
+  // How this order is (or, for a preview, would be) paid: "prepaid" | "cod" |
+  // null. Order creation always knows it (Magic = prepaid). Display previews
+  // pass "PREPAID", the checkout default, so a prepaid-only offer shows its
+  // price; checkout display sends the method the shopper picked.
+  paymentMethod: normalizePaymentMethod(paymentMethod),
+  appliedOffers: normalizeAppliedOffers(appliedOffers),
 });
 
 // A promotion with a `linkedCouponCode` is only allowed to match when the
@@ -317,6 +333,12 @@ function evaluateLeaf(leaf, ctx) {
       const want = Array.isArray(leaf.value) ? leaf.value : [leaf.value];
       return have != null && want.includes(have);
     }
+    // "Prepaid orders only": { field: "paymentMethod", value: "prepaid" }
+    // (value may also be an array). Unknown method → no match, like pincode.
+    case "paymentMethod": {
+      const want = (Array.isArray(leaf.value) ? leaf.value : [leaf.value]).map(normalizePaymentMethod).filter(Boolean);
+      return ctx.paymentMethod != null && want.includes(ctx.paymentMethod);
+    }
     case "dayOfWeek": {
       const day = nowIST().getDay();
       return Array.isArray(leaf.value) && leaf.value.includes(day);
@@ -328,6 +350,18 @@ function evaluateLeaf(leaf, ctx) {
     default:
       return false; // unknown field — never silently match
   }
+}
+
+// True when the condition can only be met by a prepaid order: a
+// paymentMethod leaf that allows "prepaid" but not "cod", reached through AND
+// groups only (an OR branch or NOT is not a hard requirement). For display.
+export function conditionRequiresPrepaid(node) {
+  if (!node) return false;
+  // any group that is not OR / NOT is evaluated as AND (evaluateConditionTree)
+  if (node.op) return node.op !== "OR" && node.op !== "NOT" && (node.children || []).some(conditionRequiresPrepaid);
+  if (node.field !== "paymentMethod") return false;
+  const want = (Array.isArray(node.value) ? node.value : [node.value]).map(normalizePaymentMethod);
+  return want.includes("prepaid") && !want.includes("cod");
 }
 
 export function evaluateConditionTree(node, ctx) {
@@ -632,6 +666,10 @@ function resolveTierValue(reward, conditionTree, ctx) {
 // already fully gated by promotionCouponGateOk above, and setting both
 // fields on the same promotion would be contradictory, so linkedCouponCode
 // always wins this check.
+// An applyMode "manual" promotion counts only once the shopper applied it.
+export const promotionApplyModeOk = (promotion, ctx) =>
+  promotion.applyMode !== "manual" || Boolean(ctx.appliedOffers?.has(String(promotion._id)));
+
 const promotionCombinesWithCouponsOk = (promotion, ctx) =>
   promotion.combinesWithCoupons !== false || !ctx.appliedCouponCode || Boolean(promotion.linkedCouponCode);
 
@@ -772,7 +810,7 @@ function resolveProductWinners(discountCandidatesByProduct, freeGifts, promoMeta
 export const evaluatePromotions = (cartItems, ctx, activePromotions) => {
   const matched = resolveStacking(
     activePromotions.filter(
-      (p) => promotionCouponGateOk(p, ctx) && promotionCombinesWithCouponsOk(p, ctx) && evaluateConditionTree(p.conditionTree, ctx),
+      (p) => promotionCouponGateOk(p, ctx) && promotionCombinesWithCouponsOk(p, ctx) && promotionApplyModeOk(p, ctx) && evaluateConditionTree(p.conditionTree, ctx),
     ),
   );
 

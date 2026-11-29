@@ -14,7 +14,6 @@ import { fetchCsrfToken } from './store/api/apiSlice';
 import AppRoutes from './store/AppRoutes';
 import SeoPageContent from './component/SeoPageContent';
 import NewsTicker from './pages/home/NewsTicker';
-import AfterIdle from './component/AfterIdle';
 import FestiveEffects from './component/festive/FestiveEffects';
 import { SiteCampaignProvider } from './hooks/useSiteCampaign';
 import { trackPageView, setUserId, captureAttribution, setMetaAdvancedMatching } from './utils/analytics';
@@ -35,9 +34,7 @@ const GoogleOneTap = lazy(() => import('./component/GoogleOneTap'));
 // shipping instead. The component is kept for future campaigns; re-add its lazy
 // import and the <SiteOfferPopup /> mount below to bring it back.
 // Free-shipping announcement in the same slot and style; admin-controlled.
-const FreeShippingPopup = lazy(() => import('./component/FreeShippingPopup'));
 // Live-offers carousel (centered on desktop, bottom sheet on mobile), once per session.
-const OffersPopup = lazy(() => import('./component/offers/OffersPopup'));
 // Floating "Help" button → Help & Support panel (WhatsApp + FAQs).
 const HelpWidget = lazy(() => import('./component/support/HelpWidget'));
 const PasskeyPrompt = lazy(() => import('./component/PasskeyPrompt'));
@@ -234,14 +231,10 @@ function App({ store = browserStore, helmetContext }) {
                 <ErrorBoundary>
                   <PasskeyPrompt />
                 </ErrorBoundary>
-                {/* Free-shipping popup — shows once, everywhere except checkout */}
-                <ErrorBoundary>
-                  <AfterIdle><FreeShippingPopup /></AfterIdle>
-                </ErrorBoundary>
-                {/* Live offers carousel — waits while the free-shipping popup is due */}
-                <ErrorBoundary>
-                  <AfterIdle><OffersPopup /></AfterIdle>
-                </ErrorBoundary>
+                {/* The site-wide Offers popup and Free-shipping popup were removed
+                    (2026-11-29): GA4, last 30 days - Offers popup ~106k offer views,
+                    ~1.8% tapped, 26k dismissals; Free-shipping popup shown twice.
+                    Offers stay on the homepage, product page and cart. */}
                 {/* Promotion V2 "add more to unlock" bottom sheet */}
                 <ErrorBoundary>
                   {/* not delayed: it listens for un:open-offer-sheet / un:checkout-intent, which a quick tap can fire early */}

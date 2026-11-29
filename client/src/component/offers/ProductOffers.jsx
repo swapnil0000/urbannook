@@ -76,6 +76,7 @@ const ProductOffers = ({ productId, className = '', compact = false, onApply, di
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold leading-snug text-ink">{p.rewardLabel || p.title}</p>
               {p.cardNote ? <p className="text-[11px] text-muted">{p.cardNote}</p> : p.rewardLabel && p.title && p.title !== p.rewardLabel && <p className="truncate text-[11px] text-muted" title={p.title}>{p.title}</p>}
+              {p.prepaidOnly && <p className="text-[11px] font-semibold text-sale">Online payment only, not on COD</p>}
               {instead && (
                 <p className="mt-0.5 text-[11px] font-semibold text-brand">
                   {instead.upgrade

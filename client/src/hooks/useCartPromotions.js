@@ -19,11 +19,13 @@ export function useCartPromotions(placement = "cart", couponCode = null, addedIt
   const totalAmount = useSelector((state) => state.cart.totalAmount);
   // claimed free gifts travel with every pricing call, so eligibility is re-evaluated server-side on each cart change
   const claimedGifts = useSelector((state) => state.cart.claimedGifts);
+  // offers the shopper applied (admin applyMode "manual") travel the same way
+  const appliedOffers = useSelector((state) => state.cart.appliedOffers);
   const payloadItems = buildPromotionCartItems(items);
 
   const skip = !enabled || (payloadItems.length === 0 && !previewPromotionIds?.length);
   const { currentData, isFetching } = useGetCartPromotionsQuery(
-    { items: payloadItems, subtotal: Number(totalAmount) || 0, placement, couponCode: couponCode || undefined, addedItem: addedItem || undefined, previewPromotionIds: previewPromotionIds || undefined, claimedGifts },
+    { items: payloadItems, subtotal: Number(totalAmount) || 0, placement, couponCode: couponCode || undefined, addedItem: addedItem || undefined, previewPromotionIds: previewPromotionIds || undefined, claimedGifts, appliedOffers },
     { skip },
   );
 

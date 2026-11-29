@@ -80,6 +80,7 @@ export const couponUnlocksFreeShipping = (promotions, code, items, { subtotal, p
     productMeta,
     customerType: isGuest ? "guest" : "registered",
     appliedCouponCode: cleanCode,
+    paymentMethod: "PREPAID", // Magic is always paid online
   });
   return Boolean(evaluatePromotions(items, ctx, linked).freeShipping);
 };
