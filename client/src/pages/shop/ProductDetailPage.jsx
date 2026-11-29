@@ -198,7 +198,14 @@ const ProductDetailPage = () => {
 
   // Offers already working in the cart (same subscription as the cart drawer) → "Applied" on the offer rows.
   const { promotions: cartPromotions } = useCartPromotions('cart');
-  const appliedOfferIds = useMemo(() => cartPromotions.filter((p) => p.applied && !p.rewardTargetPending).map((p) => p.id), [cartPromotions]);
+  // A free gift (posters) is only "Applied" once the shopper has claimed it; the
+  // cart evaluation marks it applied as soon as the cart is eligible, so without
+  // this the offers box said "Applied" for posters nobody had added.
+  const claimedGifts = useSelector((state) => state.cart.claimedGifts);
+  const appliedOfferIds = useMemo(() => cartPromotions
+    .filter((p) => p.applied && !p.rewardTargetPending
+      && (p.displayType !== 'free_gift' || (claimedGifts || []).some((c) => String(c.promotionId) === String(p.id))))
+    .map((p) => p.id), [cartPromotions, claimedGifts]);
 
   const { data: reviewsData } = useGetProductReviewsQuery(productId, { skip: !productId || !pdpDisplay.sections.reviews && !pdpDisplay.sections.customerPhotos });
   const [submitProductReview, { isLoading: isSubmittingReview }] = useSubmitProductReviewMutation();
