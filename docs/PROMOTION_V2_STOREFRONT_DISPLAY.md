@@ -549,6 +549,8 @@ offers this condition): `server/scripts/setPromotionPrepaidOnly.js`.
 3. Time Machine → Take snapshot now, then the same command with
    `--apply --snapshot-taken` (add `--not-exclusive` to also set exclusive:false).
 4. Way back: the same command with `--undo --apply --snapshot-taken`.
+5. Only `exclusive:false` (no deploy needed, e.g. free posters blocked by an
+   exclusive sale): the same command with `--exclusive-only --apply --snapshot-taken`.
 The script checks NODE_ENV against the database host and only writes if the
 promotion was not edited in between. Re-run the dry run after any admin edit
 of that promotion: an editor that does not know the condition may drop it.

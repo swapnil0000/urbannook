@@ -13,6 +13,9 @@
  *   ...same command + --apply --snapshot-taken      (write)
  *   ...same command + --undo --apply --snapshot-taken (remove the rule again)
  *   add --not-exclusive to also set exclusive:false
+ *   --exclusive-only: ONLY set exclusive:false, leave the conditions alone.
+ *     Safe on the current production code, no deploy needed (an exclusive
+ *     offer drops every other offer in the cart, e.g. the free posters).
  *
  * Safety (DEPLOYMENT rules 7 + 8):
  *  - NODE_ENV must be "production" or "staging" and must match the database:
@@ -90,7 +93,9 @@ async function main() {
   const id = argValue("--id");
   const apply = arg("--apply");
   const undo = arg("--undo");
-  const notExclusive = arg("--not-exclusive");
+  const exclusiveOnly = arg("--exclusive-only");
+  const notExclusive = exclusiveOnly || arg("--not-exclusive");
+  if (exclusiveOnly && undo) throw new Error("--exclusive-only cannot be combined with --undo");
   const nodeEnv = process.env.NODE_ENV;
   const host = dbHost(process.env.DB_URI);
 
@@ -106,7 +111,7 @@ async function main() {
     const before = await Promotions.findOne({ _id: new mongoose.Types.ObjectId(id) });
     if (!before) throw new Error(`No promotion ${id}`);
 
-    const conditionTree = undo ? removePrepaidRule(before.conditionTree) : addPrepaidRule(before.conditionTree);
+    const conditionTree = exclusiveOnly ? before.conditionTree : undo ? removePrepaidRule(before.conditionTree) : addPrepaidRule(before.conditionTree);
     const set = { conditionTree, ...(notExclusive ? { exclusive: false } : {}) };
     const changed = JSON.stringify(conditionTree) !== JSON.stringify(before.conditionTree) || (notExclusive && before.exclusive !== false);
 
@@ -117,7 +122,7 @@ async function main() {
     if (!changed) { console.log("\nNothing to change."); return; }
     if (!apply) { console.log("\nDRY RUN - nothing written. Add --apply --snapshot-taken to write."); return; }
 
-    if (!undo) {
+    if (!undo && !exclusiveOnly) {
       const live = await liveApiKnowsPrepaidRule(nodeEnv, before);
       if (!live.ok) throw new Error(`Refusing to add the rule: ${live.why}. Deploy the storefront server first.`);
     }
@@ -126,7 +131,7 @@ async function main() {
       { $set: { ...set, updatedAt: new Date(), updatedBy: "script:setPromotionPrepaidOnly" } },
     );
     if (result.modifiedCount !== 1) throw new Error("Not written: the promotion changed meanwhile. Run the dry run again.");
-    console.log(`\nWritten. ${undo ? "Prepaid rule removed." : "Offer is now prepaid orders only."} The server reads promotions live (no cache), so it applies on the next request.`);
+    console.log(`\nWritten. ${exclusiveOnly ? "exclusive is now false." : undo ? "Prepaid rule removed." : "Offer is now prepaid orders only."} The server reads promotions live (no cache), so it applies on the next request.`);
   } finally {
     await mongoose.disconnect();
   }
