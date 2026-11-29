@@ -26,6 +26,8 @@ import { shippingDetails, RETURN_POLICY } from '../../utils/productSchema';
 import { useGetProductReviewsQuery, useSubmitProductReviewMutation, useUpdateProductReviewMutation } from '../../store/api/testimonialsApi';
 import { addItem, updateQuantity, removeItem, updateSelection } from '../../store/slices/cartSlice';
 import { useUI } from '../../hooks/useRedux';
+import { useGiftClaims } from '../../hooks/useGiftClaims';
+import { setShowCartModal } from '../../store/slices/uiSlice';
 import { useCartData } from '../../hooks/useCartSync';
 import FreeShippingStrip from '../../component/FreeShippingStrip';
 import OfferProgress from '../../component/festive/OfferProgress';
@@ -519,8 +521,34 @@ const ProductDetailPage = () => {
   const handleApplyOffer = async (promotionId) => {
     const wasInCart = isInCart;
     if (!wasInCart && !(await handleInitialAddToCart({ silent: true }))) return;
+    // A free gift (posters) is claimed right here - the offer sheet shows nothing
+    // for gifts, so sending it there did nothing. The claim waits for the cart
+    // evaluation that lists the gift (effect below).
+    if (pdpPromos.find((p) => p.id === promotionId)?.displayType === 'free_gift') {
+      setPendingGiftId(promotionId);
+      return;
+    }
     window.dispatchEvent(new CustomEvent('un:open-offer-sheet', { detail: { promotionIds: [promotionId], autoAdd: !wasInCart } }));
   };
+
+  // "Apply" on a free gift: claim it once the cart's evaluation lists it - the same
+  // claim as "Claim Free Gift" in the cart. A pick-one gift opens the cart to choose.
+  const { claimable: claimableGifts, claim: claimGiftNow } = useGiftClaims();
+  const [pendingGiftId, setPendingGiftId] = useState(null);
+  useEffect(() => {
+    if (!pendingGiftId) return undefined;
+    const g = claimableGifts.find((x) => String(x.promotionId) === String(pendingGiftId));
+    if (g) {
+      setPendingGiftId(null);
+      if (!g.available) showNotification('This free gift is out of stock right now', 'error');
+      else if (g.choice) { dispatch(setShowCartModal(true)); showNotification('Choose your free gift in the cart', 'info'); }
+      else { claimGiftNow(g); showNotification(`${String(g.name || 'Free gift').replace(/^free\s+/i, 'Free ')} added to your cart`, 'success'); }
+      return undefined;
+    }
+    // not listed yet (cart still updating): wait a moment, then let the shopper claim it in the cart
+    const t = setTimeout(() => { setPendingGiftId(null); dispatch(setShowCartModal(true)); }, 6000);
+    return () => clearTimeout(t);
+  }, [pendingGiftId, claimableGifts, claimGiftNow, dispatch, showNotification]);
 
   // ── Pincode delivery check - same ShipMozo rate API the checkout uses ──
   const handlePinCheck = async () => {

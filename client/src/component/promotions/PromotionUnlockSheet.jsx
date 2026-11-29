@@ -266,8 +266,9 @@ const PromotionUnlockSheet = () => {
     // This add just COMPLETED an offer (e.g. the 2nd katana → free stand): confirm it with the
     // "Offer unlocked" moment. It wins over suggesting the next offer, so the shopper always
     // sees that the offer was availed.
+    // free gifts are claimed in the cart / product page, never in this sheet (it renders nothing for them)
     const unlockedNow = promotions.find((p) => p.actionableForAdd && p.applied && !p.rewardTargetPending
-      && p.displayType !== "free_shipping" && !celebratedIdsRef.current.has(p.id));
+      && p.displayType !== "free_shipping" && p.displayType !== "free_gift" && !celebratedIdsRef.current.has(p.id));
     // Suggestions ("add one more…") now wait for Checkout (see checkout intent
     // above) instead of interrupting every add; only a just-completed offer opens here.
     const target = unlockedNow;
@@ -310,6 +311,14 @@ const PromotionUnlockSheet = () => {
       setVisible(false);
     }
   }, [activePromoId]);
+
+  // The sheet renders nothing for a free gift outside checkout; if one ever becomes
+  // its anchor (e.g. an "Apply" on a gift), close it, or it would lock page scroll
+  // and block every other sheet while invisible.
+  useEffect(() => {
+    if (activePromoId && !checkoutMode && livePromo?.displayType === "free_gift") close(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activePromoId, checkoutMode, livePromo?.displayType]);
 
   useEffect(() => {
     if (showCartModal && activePromoId) close(false);
