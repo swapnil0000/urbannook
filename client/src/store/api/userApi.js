@@ -161,10 +161,11 @@ export const userApi = apiSlice.injectEndpoints({
 
     // Coupon APIs
     applyCoupon: builder.mutation({
-      query: ({ couponCode, email }) => ({
+      // paymentMethod: the quote (summary.subtotal) is priced for it - prepaid-only offers.
+      query: ({ couponCode, email, paymentMethod, appliedOffers }) => ({
         url: "coupon/apply",
         method: "POST",
-        body: { couponCodeName: couponCode, email },
+        body: { couponCodeName: couponCode, email, paymentMethod, appliedOffers },
       }),
       invalidatesTags: ["User"],
     }),
@@ -397,18 +398,20 @@ export const userApi = apiSlice.injectEndpoints({
       keepUnusedDataFor: 0,
     }),
     getCartPromotions: builder.query({
-      query: ({ items, placement = "cart", subtotal, couponCode, addedItem, previewPromotionIds, claimedGifts } = {}) => ({
+      query: ({ items, placement = "cart", subtotal, couponCode, addedItem, previewPromotionIds, claimedGifts, appliedOffers } = {}) => ({
         url: "promotions/display/cart",
         method: "POST",
-        body: { items: items || [], placement, subtotal, couponCode, addedItem, previewPromotionIds, claimedGifts },
+        body: { items: items || [], placement, subtotal, couponCode, addedItem, previewPromotionIds, claimedGifts, appliedOffers },
       }),
       keepUnusedDataFor: 0,
     }),
     getCheckoutPromotions: builder.query({
-      query: ({ items, subtotal, customerType, orderCount, deliveryAddress, couponCode } = {}) => ({
+      // paymentMethod: prepaid-only offers are priced for the method picked on the page.
+      // appliedOffers: offers the shopper applied (admin applyMode "manual").
+      query: ({ items, subtotal, customerType, orderCount, deliveryAddress, couponCode, paymentMethod, appliedOffers } = {}) => ({
         url: "promotions/display/checkout",
         method: "POST",
-        body: { items: items || [], subtotal, customerType, orderCount, deliveryAddress, couponCode },
+        body: { items: items || [], subtotal, customerType, orderCount, deliveryAddress, couponCode, paymentMethod, appliedOffers },
       }),
       keepUnusedDataFor: 0,
     }),

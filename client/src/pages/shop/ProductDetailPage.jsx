@@ -18,14 +18,17 @@ import CommunityShots from '../../component/CommunityShots';
 import { motion, AnimatePresence } from 'motion/react';
 import { ScrollColorBand, MotionRoot } from '../../component/motion';
 import { useGetPhotoReviewsQuery } from '../../store/api/statsApi';
-import { variantSku, trackViewItem, trackAddToCart, trackRemoveFromCart, trackAddToWishlist, trackVariantSelect, trackShare, trackDeliveryCheck } from '../../utils/analytics';
+import { variantSku, trackViewItem, trackAddToCart, trackRemoveFromCart, trackAddToWishlist, trackShare, trackDeliveryCheck } from '../../utils/analytics';
 import { productsApi, useGetProductByIdQuery, useGetProductsQuery, useGetBlogPostsQuery } from '../../store/api/productsApi';
 import { useAddToCartMutation, useUpdateCartMutation, useCalculateShippingMutation, useGetFreeShippingOfferQuery, useGetHomeComboOffersQuery, useGetProductPromotionsQuery } from '../../store/api/userApi';
 import { buildOfferLines } from '../../utils/productOfferLines';
 import { shippingDetails, RETURN_POLICY } from '../../utils/productSchema';
 import { useGetProductReviewsQuery, useSubmitProductReviewMutation, useUpdateProductReviewMutation } from '../../store/api/testimonialsApi';
-import { addItem, updateQuantity, removeItem, updateSelection } from '../../store/slices/cartSlice';
+import { addItem, updateQuantity, removeItem, updateSelection, applyOffer } from '../../store/slices/cartSlice';
+import { offerLabel } from '../../utils/manualOfferLabel';
 import { useUI } from '../../hooks/useRedux';
+import { useGiftClaims } from '../../hooks/useGiftClaims';
+import { setShowCartModal } from '../../store/slices/uiSlice';
 import { useCartData } from '../../hooks/useCartSync';
 import FreeShippingStrip from '../../component/FreeShippingStrip';
 import OfferProgress from '../../component/festive/OfferProgress';
@@ -38,7 +41,6 @@ import SaleTag from '../../component/festive/SaleTag';
 import { useSiteCampaignState } from '../../hooks/useSiteCampaign';
 import SaleDealBox from '../../component/festive/SaleDealBox';
 import { shortVariantNames } from '../../utils/variantShortName';
-import ScrollRow from '../../component/ScrollRow';
 
 import ProductQuestions from '../../component/support/ProductQuestions';
 
@@ -199,7 +201,15 @@ const ProductDetailPage = () => {
 
   // Offers already working in the cart (same subscription as the cart drawer) → "Applied" on the offer rows.
   const { promotions: cartPromotions } = useCartPromotions('cart');
-  const appliedOfferIds = useMemo(() => cartPromotions.filter((p) => p.applied && !p.rewardTargetPending).map((p) => p.id), [cartPromotions]);
+  // A free gift (posters) is only "Applied" once the shopper has claimed it; the
+  // cart evaluation marks it applied as soon as the cart is eligible, so without
+  // this the offers box said "Applied" for posters nobody had added.
+  const claimedGifts = useSelector((state) => state.cart.claimedGifts);
+  const appliedOffers = useSelector((state) => state.cart.appliedOffers) || [];
+  const appliedOfferIds = useMemo(() => cartPromotions
+    .filter((p) => p.applied && !p.rewardTargetPending
+      && (p.displayType !== 'free_gift' || (claimedGifts || []).some((c) => String(c.promotionId) === String(p.id))))
+    .map((p) => p.id), [cartPromotions, claimedGifts]);
 
   const { data: reviewsData } = useGetProductReviewsQuery(productId, { skip: !productId || !pdpDisplay.sections.reviews && !pdpDisplay.sections.customerPhotos });
   const [submitProductReview, { isLoading: isSubmittingReview }] = useSubmitProductReviewMutation();
@@ -240,6 +250,12 @@ const ProductDetailPage = () => {
   const pdpPromos = pdpPromoRes?.data?.promotions || [];
   const pdpGift = pdpPromos.find((p) => p.displayType === 'free_gift');
   const pdpDeals = pdpPromos.filter((p) => p.displayType !== 'free_gift' && p.displayType !== 'free_shipping');
+  // The live discount on THIS product (not on another item such as a stand:
+  // rewardTargetPending), worded from the server: "₹100 OFF on prepaid orders".
+  const productDeal = pdpPromos.find((p) => p.fullyFunctional !== false && p.qualifying && !p.rewardTargetPending && p.displayType === 'discount' && p.savingsText);
+  const productDealLabel = productDeal
+    ? `${productDeal.savingsText.replace(/\boff\b/i, 'OFF')} ${productDeal.prepaidOnly ? 'on prepaid orders' : 'on this product'}`
+    : '';
   const related = useMemo(() => productList(relRes).filter((p) => p.productId !== productId).slice(0, 4), [relRes, productId]);
 
   // Product FAQs - use CMS-provided product.faqs if present, else generate helpful
@@ -438,16 +454,6 @@ const ProductDetailPage = () => {
   const isInCart = !!cartItem;
   const currentCartQty = cartItem ? Number(itemQty(cartItem.quantity)) || 0 : 0;
 
-  const onSelectVariant = (v) => {
-    setSelectedVariant(v.variantName);
-    setPinStatus(null); // quote was priced for the previous variant - require a re-check
-    trackVariantSelect?.({ itemId: product.productId, itemName: product.productName, itemVariant: v.variantName, price: v.variantPrice });
-    // keepScroll: picking a design must not jump the page back to the top
-    if (v.sku) navigate(`/product/${product.productId}/${v.sku}`, { replace: true, state: { keepScroll: true } });
-    // glide back up so the new design's photo and price are in view
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
   const variantImage = (name) => {
     const v = product?.variantDetails?.find((x) => x.variantName === name);
     return v?.variantImage?.[0] || product?.variantDetails?.[0]?.variantImage?.[0] || 'https://urbannook.in/assets/logo.webp';
@@ -517,8 +523,42 @@ const ProductDetailPage = () => {
   const handleApplyOffer = async (promotionId) => {
     const wasInCart = isInCart;
     if (!wasInCart && !(await handleInitialAddToCart({ silent: true }))) return;
+    // A free gift (posters) is claimed right here - the offer sheet shows nothing
+    // for gifts, so sending it there did nothing. The claim waits for the cart
+    // evaluation that lists the gift (effect below).
+    const offer = pdpPromos.find((p) => p.id === promotionId);
+    if (offer?.displayType === 'free_gift') {
+      setPendingGiftId(promotionId);
+      return;
+    }
+    // An offer the shopper applies themselves (admin applyMode "manual", e.g. ₹100 off):
+    // record the choice; cart, checkout and the order all send it, the server decides.
+    if (offer?.applyMode === 'manual') {
+      dispatch(applyOffer(promotionId));
+      showNotification(`${offerLabel(offer)} applied`, 'success');
+      return;
+    }
     window.dispatchEvent(new CustomEvent('un:open-offer-sheet', { detail: { promotionIds: [promotionId], autoAdd: !wasInCart } }));
   };
+
+  // "Apply" on a free gift: claim it once the cart's evaluation lists it - the same
+  // claim as "Claim Free Gift" in the cart. A pick-one gift opens the cart to choose.
+  const { claimable: claimableGifts, claim: claimGiftNow } = useGiftClaims();
+  const [pendingGiftId, setPendingGiftId] = useState(null);
+  useEffect(() => {
+    if (!pendingGiftId) return undefined;
+    const g = claimableGifts.find((x) => String(x.promotionId) === String(pendingGiftId));
+    if (g) {
+      setPendingGiftId(null);
+      if (!g.available) showNotification('This free gift is out of stock right now', 'error');
+      else if (g.choice) { dispatch(setShowCartModal(true)); showNotification('Choose your free gift in the cart', 'info'); }
+      else { claimGiftNow(g); showNotification(`${String(g.name || 'Free gift').replace(/^free\s+/i, 'Free ')} added to your cart`, 'success'); }
+      return undefined;
+    }
+    // not listed yet (cart still updating): wait a moment, then let the shopper claim it in the cart
+    const t = setTimeout(() => { setPendingGiftId(null); dispatch(setShowCartModal(true)); }, 6000);
+    return () => clearTimeout(t);
+  }, [pendingGiftId, claimableGifts, claimGiftNow, dispatch, showNotification]);
 
   // ── Pincode delivery check - same ShipMozo rate API the checkout uses ──
   const handlePinCheck = async () => {
@@ -863,23 +903,6 @@ const ProductDetailPage = () => {
         )),
   };
 
-  const variantLinks = [...activeVariants]
-    .sort((a, b) => Number(isVariantOutOfStock(a)) - Number(isVariantOutOfStock(b)))
-    .map((variant) => {
-      const selected = variant.variantName === selectedVariant;
-      const outOfStock = isVariantOutOfStock(variant);
-      return (
-        <Link key={variant.sku || variant.variantName}
-          to={variant.sku ? `/product/${product.productId}/${variant.sku}` : `/product/${product.productId}`}
-          onClick={(event) => { event.preventDefault(); onSelectVariant(variant); }}
-          aria-current={selected ? 'true' : undefined}
-          title={variant.variantName}
-          className={`pdp-variant-pill pdp-purchase-design-option rounded-full border px-3.5 py-2 font-archivo text-[13px] leading-none transition-colors ${selected ? 'border-ink bg-ink font-bold text-paper' : 'border-hair bg-white font-semibold text-ink hover:border-ink'} ${outOfStock ? 'text-muted line-through' : ''}`}>
-          {shortNames.get(variant.variantName) || variant.variantName}
-        </Link>
-      );
-    });
-
   const purchaseOffers = <>
     {sections.offers && <SaleDealBox className="mt-4" />}
     <div id="pdp-offers" className="scroll-mt-24" />
@@ -974,24 +997,32 @@ const ProductDetailPage = () => {
                 <>
                   <div className="my-3" />
 
-                  {/* Picture swatches with the picked design's name on the label
-                      row. Each tile is a real link to that variant's own URL
-                      (crawlable); a normal click stays on this page and swaps
-                      the variant in place via onSelectVariant. The row scrolls
-                      rather than wraps, so many variants stay one line. */}
-                  {/* Designs as plain name pills: each design (Insoku, Rengoku…) is its
-                      own piece, so photo tiles labelled "Variant" misled shoppers.
-                      Real links to each design's URL; a click swaps in place. */}
+                  {/* The picked design + "View all" (every design, each with its own
+                      page). No design slider here: it made the buy box busy. */}
                   {activeVariants.length > 1 && (
                     <div className="pdp-purchase-designs">
                         <div className="pdp-purchase-variant-meta">
-                          <span>Choose variant</span>
-                          <span>Selected: {shortNames.get(selectedVariant) || selectedVariant}</span>
+                          <div className="flex w-full items-baseline justify-between gap-3">
+                            <p className="min-w-0 text-[13px] font-normal text-muted">Selected: <strong className="font-semibold text-ink">{shortNames.get(selectedVariant) || selectedVariant}</strong></p>
+                            <Link to={`/products/${product.productId}`} className="shrink-0 text-[12.5px] font-bold text-ink underline underline-offset-2 hover:text-brand">View all</Link>
+                          </div>
                         </div>
-                        <ScrollRow className="pdp-purchase-options-scroll" fade="from-[#faf8f4]" activeKey={selectedVariant}>{variantLinks}</ScrollRow>
                     </div>
                   )}
                 </>
+              )}
+
+              {/* Highlighted live discount on this product ("₹100 OFF on prepaid orders"), text only. */}
+              {productDealLabel && (
+                <div className="mt-1 mb-3 flex flex-wrap items-center gap-2">
+                  <p className="inline-block rounded-md bg-sale/10 px-2.5 py-1.5 text-[13.5px] font-extrabold leading-snug text-sale">{productDealLabel}</p>
+                  {/* tap-to-apply offer (admin applyMode "manual"): Apply here, Applied once chosen */}
+                  {productDeal.applyMode === 'manual' && (appliedOffers.includes(productDeal.id) ? (
+                    <span className="inline-flex h-8 items-center gap-1 rounded-lg bg-save/10 px-3 text-xs font-extrabold text-save"><i className="fa-solid fa-check text-[10px]" aria-hidden="true" /> Applied</span>
+                  ) : (
+                    <button type="button" onClick={() => handleApplyOffer(productDeal.id)} disabled={isAdding || isOutOfStock} className="gl-press h-8 rounded-lg bg-ink px-3.5 text-xs font-bold text-paper transition-colors hover:bg-brand disabled:opacity-50">Apply</button>
+                  ))}
+                </div>
               )}
 
               {sections.variantPicker && <VersionPicker

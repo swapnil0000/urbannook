@@ -523,3 +523,85 @@ Checkout pe same tarah useGetCheckoutPromotionsQuery se POST /promotions/display
 Ek important gap bhi mila mujhe isi example banate waqt: schema me plp, order_confirmation, order_details, customer_account bhi valid checkbox-values hain, lekin inke liye abhi koi API endpoint bana hi nahi hai — sirf pdp/cart/mini_cart/checkout ke liye hai. Matlab admin “PLP” tick kar sakta hai, lekin storefront par koi route nahi hai jo usse padhe — woh doc me bhi likh diya (§8.5) taaki aage jab PLP banana ho toh pata rahe exact wahi pattern follow karna hai jo PDP controller use karta hai. -->
 
 nothing will be odne on names eb=verything will be basing on id offer be assigned id and fetch and display also basing on id or product id 
+## 9. "Prepaid orders only" offers (2026-11-29)
+
+**Condition.** A promotion becomes prepaid-only with one more leaf in its
+`conditionTree` (AND with the existing conditions):
+
+```json
+{ "op": "AND", "children": [
+  { "field": "product", "operator": "gte", "minQuantity": 1, "productId": "3e23e89b-16ad-42a1-8251-78bd047a84e9", "variantSku": "" },
+  { "field": "paymentMethod", "value": "prepaid" }
+] }
+```
+
+`value` may be `"prepaid"`, `"cod"` or an array. Unknown method → no match
+(same as pincode). The admin editor must offer this leaf (urbannook-admin).
+
+**Switching an offer to prepaid-only on production** (until the admin editor
+offers this condition): `server/scripts/setPromotionPrepaidOnly.js`.
+1. Deploy the storefront server with this change first (Jenkins). Old code
+   treats `paymentMethod` as an unknown condition = "not met" and would switch
+   the offer off for everyone; the script refuses `--apply` until the live API
+   returns `prepaidOnly`.
+2. Dry run (prints the full promotion as a backup and the new condition):
+   `infisical run --projectId=80b13bde-6879-405e-889f-2f9b28f4c0f4 --env=prod --path=/user/server -- cross-env NODE_ENV=production node scripts/setPromotionPrepaidOnly.js --id <promotionId>`
+3. Time Machine → Take snapshot now, then the same command with
+   `--apply --snapshot-taken` (add `--not-exclusive` to also set exclusive:false).
+4. Way back: the same command with `--undo --apply --snapshot-taken`.
+5. Only `exclusive:false` (no deploy needed, e.g. free posters blocked by an
+   exclusive sale): the same command with `--exclusive-only --apply --snapshot-taken`.
+The script checks NODE_ENV against the database host and only writes if the
+promotion was not edited in between. Re-run the dry run after any admin edit
+of that promotion: an editor that does not know the condition may drop it.
+
+**Which method each surface uses** (`buildCartContext({ paymentMethod })`)
+
+| Surface | Method |
+|---|---|
+| Order creation (signed-in + guest) | the real one: COD only when `paymentMethod: "COD"` and not Magic (same rule as `computeOrderCharge`) |
+| Razorpay Magic | always prepaid |
+| Checkout preview `POST /promotions/display/checkout` | `body.paymentMethod` (the method picked on the page) |
+| Signed-in checkout quote `POST /coupon/apply` | `body.paymentMethod` → `getCartService` |
+| PDP, cart drawer, cart service, home cards | prepaid (checkout's default) |
+
+The checkout preview also returns `pricing.prepaidOnlySavings`: how much more
+prepaid-only offers take off when paying online instead of COD. Checkout adds
+it to every "Pay online & save ₹X" message and to the COD notice. The pay
+buttons wait until the offer re-price (and the signed-in re-quote) after a
+COD ↔ online switch has finished.
+
+**Display fields.** Every display promotion now has `prepaidOnly` (only a
+prepaid payment gets it). The PDP offers box shows "Online payment only, not
+on COD" under such an offer; the cart drawer adds "on online payment" to its
+saving.
+
+**`exclusive: true` warning.** When an exclusive promotion matches, the engine
+drops every other promotion in that cart (`resolveStacking`). A flat
+"₹X off" sale marked exclusive cancels the free stand / free gift offers on
+the same cart. Use `exclusive: false` unless that is intended.
+
+Tests: `server/src/__tests__/prepaidOnlyPromotion.test.js`,
+`client/src/utils/__tests__/pdpOfferPrice.test.js`.
+
+## 10. Tap-to-apply offers - `applyMode: "manual"` (2026-11-29)
+
+A promotion with `applyMode: "manual"` is only given after the shopper taps
+**Apply**; `"auto"` (default, also when the field is missing) applies by itself.
+
+- Client: `cart.appliedOffers` (promotion ids, localStorage `appliedOffers`,
+  cleared with the cart) is sent as `appliedOffers` with
+  `POST /promotions/display/cart`, `POST /promotions/display/checkout`,
+  `POST /coupon/apply` (signed-in checkout quote) and both create-order calls.
+- Server: `promotionApplyModeOk` in `evaluatePromotions` - a manual offer
+  matches only when its id is in `appliedOffers`. Eligibility is still the
+  engine's: applying an offer the cart doesn't qualify for (or COD on a
+  prepaid-only offer) gives nothing.
+- Display: `applyMode` on every promotion; for a manual offer `qualifying` =
+  eligible, `applied` = eligible AND applied.
+- UI: Apply next to the highlighted "₹100 OFF" line on the PDP and in the PDP
+  offers box; `ManualOfferList` (Apply / Remove) in the cart drawer and on the
+  checkout review step.
+- Switch: `scripts/setPromotionPrepaidOnly.js --id <id> --manual-apply`
+  (`--auto-apply` to undo); dry run first, then `--apply --snapshot-taken`.
+  Safe before the deploy: old code ignores `applyMode`.

@@ -318,3 +318,17 @@ The product editor now supports optional section visibility, lower-section order
 Comparison-table copy is now product-owned Admin data. The old Caliper-name fallback has been removed. Comparison is opt-in on every product. Without saved comparison rows, an enabled table derives up to six factual points from the product's existing specifications and marks alternatives as "Varies"; a product with no specifications uses its product name as a fallback row. Review custom copy before enabling the table because each "Others" mark is a product claim.
 
 Page Display curation can change which homepage image and product link appears in the collection/bestseller/photo sections and which PDP review photos appear. It uses existing product, hero and review requests, and does not edit SEO metadata, canonical generation, ProductGroup schema, analytics utilities or prerender scripts. The SEO owner should review configured content and link order before release, especially any intentionally empty custom placement.
+
+## 2026-11-29 - Offers popup and Free-shipping popup removed (storefront)
+
+GA4 (property 528042776, last 30 days): the site-wide Offers popup had ~106k
+offer views, ~1.8% tapped, and accounted for most of the 26,267
+`promo_popup_dismissed` events; the Free-shipping popup was shown twice. Both
+are no longer mounted (`client/src/App.jsx`). From the next deploy:
+- `promo_popup_dismissed` stops (both popups sent it).
+- `view_promotion` / `select_promotion` with creative slot `offers_popup` or
+  `site_wide_popup` stop. The add-to-cart offer sheet (`cart_unlock_sheet`,
+  ~26% tapped) stays and keeps its events.
+- Product page: the design slider was removed earlier the same day, so
+  `variant_select` no longer fires from the product page.
+Expect these drops in reports; nothing else in tracking changed.

@@ -14,6 +14,7 @@ import {
   promotionCouponGateOk,
   applyBestPromotionDiscount,
   getDiscountCandidatesForItem,
+  normalizePaymentMethod,
 } from "../utils/promotionEngine.util.js";
 import { buildPromotionDisplayList } from "../services/promotionPresentation.service.js";
 import { buildPromotionPricePreview } from "../services/promotionPricePreview.service.js";
@@ -60,7 +61,11 @@ const getPromotionsForProductController = asyncHandler(async (req, res) => {
 // itself never reads anything from this controller, so there's no payment
 //-amount trust boundary being crossed here; the real order total is always
 // computed independently in rp.payment.controller.js.
-async function resolveItemsAndContext(items, { subtotal, customerType, orderCount, deliveryAddress, couponCode } = {}) {
+// paymentMethod: previews assume "PREPAID" (checkout's default choice, and
+// Magic is always prepaid), so a prepaid-only promotion shows its price on the
+// PDP and in the cart. Checkout's preview passes the method the shopper picked.
+// appliedOffers: ids of applyMode "manual" promotions the shopper applied (cart / checkout send them).
+async function resolveItemsAndContext(items, { subtotal, customerType, orderCount, deliveryAddress, couponCode, paymentMethod = "PREPAID", appliedOffers } = {}) {
   if (!Array.isArray(items)) throw new ValidationError("items must be an array of { productId, quantity }");
 
   const productIds = [...new Set(items.map((i) => String(i.productId)))];
@@ -96,6 +101,8 @@ async function resolveItemsAndContext(items, { subtotal, customerType, orderCoun
     // every client surface; omitted = that promotion simply won't show here,
     // same as any other display caller not yet supplying context it needs.
     appliedCouponCode: couponCode,
+    paymentMethod,
+    appliedOffers,
   });
   return { resolvedItems, ctx, productById };
 }
@@ -280,6 +287,8 @@ function contextBeforeAdd(resolvedItems, ctx, addedItem) {
     subtotal: Number(addedItem.previousSubtotal) || 0,
     productMeta: ctx.productMeta,
     appliedCouponCode: ctx.appliedCouponCode,
+    paymentMethod: ctx.paymentMethod,
+    appliedOffers: [...ctx.appliedOffers],
   });
 }
 
@@ -583,7 +592,7 @@ const getCartDisplayController = asyncHandler(async (req, res) => {
   const relevant = all.filter((p) => (p.placements || []).includes(placement)
     && (previewIds.has(String(p._id)) || isPromotionRelevantToCart(p, cartProductIds)));
 
-  const { resolvedItems, ctx, productById } = await resolveItemsAndContext(cartItems, { subtotal, couponCode });
+  const { resolvedItems, ctx, productById } = await resolveItemsAndContext(cartItems, { subtotal, couponCode, appliedOffers: req.body.appliedOffers });
   const beforeCtx = contextBeforeAdd(resolvedItems, ctx, addedItem);
   const matchedResult = evaluatePromotions(resolvedItems, ctx, all);
   const pricing = buildPromotionPricePreview(resolvedItems, productById, matchedResult);
@@ -638,14 +647,22 @@ const getCheckoutDisplayController = asyncHandler(async (req, res) => {
   const { items, customerType, orderCount, deliveryAddress, couponCode } = req.body;
   const cartItems = Array.isArray(items) ? items : [];
   const subtotal = Number(req.body.subtotal) || 0;
+  // The method picked on the checkout page (default prepaid) - the order is priced with the same one.
+  const paymentMethod = normalizePaymentMethod(req.body.paymentMethod) === "cod" ? "COD" : "PREPAID";
 
   const all = await getActivePromotions();
   const cartProductIds = [...new Set(cartItems.map((i) => String(i.productId)))];
   const relevant = all.filter((p) => (p.placements || []).includes("checkout") && isPromotionRelevantToCart(p, cartProductIds));
 
-  const { resolvedItems, ctx, productById } = await resolveItemsAndContext(cartItems, { subtotal, customerType, orderCount, deliveryAddress, couponCode });
+  const { resolvedItems, ctx, productById } = await resolveItemsAndContext(cartItems, { subtotal, customerType, orderCount, deliveryAddress, couponCode, paymentMethod, appliedOffers: req.body.appliedOffers });
   const matchedResult = evaluatePromotions(resolvedItems, ctx, all);
   const pricing = buildPromotionPricePreview(resolvedItems, productById, matchedResult);
+  // How much more prepaid-only promotions take off when paying online instead
+  // of COD (same cart priced the other way) - added to "Pay online & save ₹X".
+  const otherPricing = buildPromotionPricePreview(resolvedItems, productById,
+    evaluatePromotions(resolvedItems, { ...ctx, paymentMethod: paymentMethod === "COD" ? "prepaid" : "cod" }, all));
+  const [prepaidSavings, codSavings] = paymentMethod === "COD" ? [otherPricing.savings, pricing.savings] : [pricing.savings, otherPricing.savings];
+  pricing.prepaidOnlySavings = Math.max(0, Math.round(prepaidSavings - codSavings));
   const appliedPromotionIds = appliedPromotionIdsFromResult(matchedResult);
 
   const display = buildPromotionDisplayList(relevant, ctx, { placement: "checkout", appliedPromotionIds });
@@ -898,7 +915,7 @@ const getHomeDisplayController = asyncHandler(async (req, res) => {
     const items = [...lines.values()];
     const productMeta = new Map(builderProducts.map((pr) => [pr.productId, { category: pr.productCategory, subcategory: pr.productSubCategory, tags: pr.tags || [] }]));
     const subtotal = items.reduce((sum, i) => sum + (Number(i.price) || 0) * i.quantity, 0);
-    const ctx = buildCartContext(items, { subtotal, productMeta });
+    const ctx = buildCartContext(items, { subtotal, productMeta, paymentMethod: "PREPAID" });
     const result = evaluatePromotions(items, ctx, all);
     const pricing = buildPromotionPricePreview(items, builderMap, result);
     let save = Number(pricing.savingsByPromotion?.[String(promo._id)]) || 0;
@@ -1020,7 +1037,7 @@ const getHomeDisplayController = asyncHandler(async (req, res) => {
       if (variants.some((v) => !v)) return null; // every linked product needs a sellable variant
 
       const cartItems = items.map((p, i) => ({ productId: p.productId, quantity: 1, variantSku: variants[i].sku || "" }));
-      const ctx = buildCartContext(cartItems, { subtotal: 0, productMeta });
+      const ctx = buildCartContext(cartItems, { subtotal: 0, productMeta, paymentMethod: "PREPAID" });
       const result = evaluatePromotions(cartItems, ctx, all);
 
       const fullPrices = variants.map((v) => Number(v.variantPrice || 0));
