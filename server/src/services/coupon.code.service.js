@@ -212,12 +212,12 @@ async function validateNewCoupon({ coupon, cartProductTotal, cartProductIds, ema
 
 // ── Main apply service ────────────────────────────────────────────────────────
 
-const applyCouponCodeService = async ({ userId, couponCodeName, email, mobile, paymentMethod }) => {
+const applyCouponCodeService = async ({ userId, couponCodeName, email, mobile, paymentMethod, appliedOffers }) => {
   const tag = "[Coupon:Storefront]";
   console.log(`${tag} applyCouponCodeService called: userId=${userId} code="${couponCodeName || "-"}" email=${email || "-"} mobile=${mobile || "-"}`);
 
   // Quote for the payment method picked at checkout (prepaid-only promotions).
-  const cartRes = await getCartService({ userId, paymentMethod: paymentMethod === "COD" ? "COD" : "PREPAID" });
+  const cartRes = await getCartService({ userId, paymentMethod: paymentMethod === "COD" ? "COD" : "PREPAID", appliedOffers });
 
   if (
     !cartRes.success ||

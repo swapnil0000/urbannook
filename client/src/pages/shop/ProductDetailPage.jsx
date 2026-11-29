@@ -24,7 +24,8 @@ import { useAddToCartMutation, useUpdateCartMutation, useCalculateShippingMutati
 import { buildOfferLines } from '../../utils/productOfferLines';
 import { shippingDetails, RETURN_POLICY } from '../../utils/productSchema';
 import { useGetProductReviewsQuery, useSubmitProductReviewMutation, useUpdateProductReviewMutation } from '../../store/api/testimonialsApi';
-import { addItem, updateQuantity, removeItem, updateSelection } from '../../store/slices/cartSlice';
+import { addItem, updateQuantity, removeItem, updateSelection, applyOffer } from '../../store/slices/cartSlice';
+import { offerLabel } from '../../utils/manualOfferLabel';
 import { useUI } from '../../hooks/useRedux';
 import { useGiftClaims } from '../../hooks/useGiftClaims';
 import { setShowCartModal } from '../../store/slices/uiSlice';
@@ -204,6 +205,7 @@ const ProductDetailPage = () => {
   // cart evaluation marks it applied as soon as the cart is eligible, so without
   // this the offers box said "Applied" for posters nobody had added.
   const claimedGifts = useSelector((state) => state.cart.claimedGifts);
+  const appliedOffers = useSelector((state) => state.cart.appliedOffers) || [];
   const appliedOfferIds = useMemo(() => cartPromotions
     .filter((p) => p.applied && !p.rewardTargetPending
       && (p.displayType !== 'free_gift' || (claimedGifts || []).some((c) => String(c.promotionId) === String(p.id))))
@@ -524,8 +526,16 @@ const ProductDetailPage = () => {
     // A free gift (posters) is claimed right here - the offer sheet shows nothing
     // for gifts, so sending it there did nothing. The claim waits for the cart
     // evaluation that lists the gift (effect below).
-    if (pdpPromos.find((p) => p.id === promotionId)?.displayType === 'free_gift') {
+    const offer = pdpPromos.find((p) => p.id === promotionId);
+    if (offer?.displayType === 'free_gift') {
       setPendingGiftId(promotionId);
+      return;
+    }
+    // An offer the shopper applies themselves (admin applyMode "manual", e.g. ₹100 off):
+    // record the choice; cart, checkout and the order all send it, the server decides.
+    if (offer?.applyMode === 'manual') {
+      dispatch(applyOffer(promotionId));
+      showNotification(`${offerLabel(offer)} applied`, 'success');
       return;
     }
     window.dispatchEvent(new CustomEvent('un:open-offer-sheet', { detail: { promotionIds: [promotionId], autoAdd: !wasInCart } }));
@@ -1004,7 +1014,15 @@ const ProductDetailPage = () => {
 
               {/* Highlighted live discount on this product ("₹100 OFF on prepaid orders"), text only. */}
               {productDealLabel && (
-                <p className="mt-1 mb-3 inline-block rounded-md bg-sale/10 px-2.5 py-1.5 text-[13.5px] font-extrabold leading-snug text-sale">{productDealLabel}</p>
+                <div className="mt-1 mb-3 flex flex-wrap items-center gap-2">
+                  <p className="inline-block rounded-md bg-sale/10 px-2.5 py-1.5 text-[13.5px] font-extrabold leading-snug text-sale">{productDealLabel}</p>
+                  {/* tap-to-apply offer (admin applyMode "manual"): Apply here, Applied once chosen */}
+                  {productDeal.applyMode === 'manual' && (appliedOffers.includes(productDeal.id) ? (
+                    <span className="inline-flex h-8 items-center gap-1 rounded-lg bg-save/10 px-3 text-xs font-extrabold text-save"><i className="fa-solid fa-check text-[10px]" aria-hidden="true" /> Applied</span>
+                  ) : (
+                    <button type="button" onClick={() => handleApplyOffer(productDeal.id)} disabled={isAdding || isOutOfStock} className="gl-press h-8 rounded-lg bg-ink px-3.5 text-xs font-bold text-paper transition-colors hover:bg-brand disabled:opacity-50">Apply</button>
+                  ))}
+                </div>
               )}
 
               {sections.variantPicker && <VersionPicker

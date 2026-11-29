@@ -96,6 +96,28 @@ const saveClaimedGifts = (claims) => {
   }
 };
 
+// Offers the shopper applied themselves (admin applyMode "manual", e.g. ₹100 off a
+// katana): promotion ids only. Sent with every pricing call and the order; the
+// server still decides whether the cart qualifies. Same storage pattern as gifts.
+const APPLIED_OFFERS_KEY = 'appliedOffers';
+const loadAppliedOffers = () => {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return [];
+    const parsed = JSON.parse(localStorage.getItem(APPLIED_OFFERS_KEY) || '[]');
+    return Array.isArray(parsed) ? parsed.map(String).filter(Boolean).slice(0, 20) : [];
+  } catch {
+    return [];
+  }
+};
+const saveAppliedOffers = (ids) => {
+  try {
+    if (ids.length) localStorage.setItem(APPLIED_OFFERS_KEY, JSON.stringify(ids));
+    else localStorage.removeItem(APPLIED_OFFERS_KEY);
+  } catch (e) {
+    console.error('[saveAppliedOffers] Failed to save:', e);
+  }
+};
+
 const isGuest = () => !localStorage.getItem('authToken');
 
 // The guest cart as stored in this browser. On the SSR server (no
@@ -114,6 +136,7 @@ const guestCartState = () => {
     giftWrap: hasStorage && !loggedIn ? loadGuestGiftWrap() : false,
     giftWrapNoteOptions: hasStorage && !loggedIn ? loadGuestGiftNote() : ['none'],
     claimedGifts: loadClaimedGifts(),
+    appliedOffers: loadAppliedOffers(),
   };
 };
 
@@ -149,6 +172,17 @@ const cartSlice = createSlice({
       if (!drop.size) return;
       state.claimedGifts = state.claimedGifts.filter((c) => !drop.has(giftClaimKey(c)));
       saveClaimedGifts(state.claimedGifts);
+    },
+    // Shopper tapped Apply / Remove on a manual offer (see APPLIED_OFFERS_KEY above).
+    applyOffer: (state, action) => {
+      const id = String(action.payload || '');
+      if (!id || state.appliedOffers.includes(id)) return;
+      state.appliedOffers = [...state.appliedOffers, id].slice(-20);
+      saveAppliedOffers(state.appliedOffers);
+    },
+    removeOffer: (state, action) => {
+      state.appliedOffers = state.appliedOffers.filter((id) => id !== String(action.payload || ''));
+      saveAppliedOffers(state.appliedOffers);
     },
     recordSuccessfulAdd: (state, action) => {
       state.addSequence += 1;
@@ -282,6 +316,8 @@ const cartSlice = createSlice({
       state.giftWrapNoteOptions = ['none'];
       state.claimedGifts = []; // an emptied cart (e.g. after an order) forgets its gift claims
       saveClaimedGifts([]);
+      state.appliedOffers = []; // ...and the offers the shopper applied
+      saveAppliedOffers([]);
     },
 
     // Sets the gift-wrap boolean intent + which note option(s) were picked
@@ -406,6 +442,6 @@ const cartSlice = createSlice({
   },
 });
 
-export const { claimGift, unclaimGift, pruneGiftClaims, recordSuccessfulAdd, restoreGuestCart, addItem, removeItem, updateQuantity, clearCart, syncCartFromProfile, setCartItems, updateSelection, setGiftWrap } = cartSlice.actions;
+export const { claimGift, unclaimGift, pruneGiftClaims, applyOffer, removeOffer, recordSuccessfulAdd, restoreGuestCart, addItem, removeItem, updateQuantity, clearCart, syncCartFromProfile, setCartItems, updateSelection, setGiftWrap } = cartSlice.actions;
 
 export default cartSlice.reducer;

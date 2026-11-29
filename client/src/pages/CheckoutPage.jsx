@@ -32,6 +32,7 @@ import SiteOfferBanner from "../component/SiteOfferBanner";
 import FreeShippingStrip from "../component/FreeShippingStrip";
 import OfferCheckoutReminder from "../component/offers/OfferCheckoutReminder";
 import PromotionBannerList from "../component/promotions/PromotionBannerList";
+import ManualOfferList from "../component/promotions/ManualOfferList";
 import GiftClaimList from "../component/promotions/GiftClaimList";
 import { CartGiftProgress } from "../component/offers/CartValueGift";
 import { useRetireGiftWrap } from "../hooks/useRetireGiftWrap";
@@ -291,7 +292,7 @@ const CheckoutPage = () => {
   const showNotificationRef = useRef(showNotification);
   useEffect(() => { showNotificationRef.current = showNotification; }, [showNotification]);
 
-  const { items: cartItems, selections: cartSelections, giftWrap: giftWrapSelected, giftWrapNoteOptions, claimedGifts } = useSelector((s) => s.cart);
+  const { items: cartItems, selections: cartSelections, giftWrap: giftWrapSelected, giftWrapNoteOptions, claimedGifts, appliedOffers } = useSelector((s) => s.cart);
   const { isAuthenticated } = useSelector((s) => s.auth);
   const shippingDelayMessage = useShippingDelayNotice();
   const siteShipNotice = useSiteShippingNotice();
@@ -435,7 +436,7 @@ const CheckoutPage = () => {
   // gated promotions can evaluate for real.
   const { currentData: checkoutPromotionsData, isFetching: isPricingPromotions } = useGetCheckoutPromotionsQuery(
     // paymentMethod: a "prepaid orders only" offer is priced for the method picked here, the same way the order is charged.
-    { items: buildPromotionCartItems(cartItems), subtotal: cartItems.reduce((s, i) => s + Number(i.price || 0) * Number(i.quantity || 0), 0), customerType: isGuest ? 'guest' : 'registered', deliveryAddress: pinCode ? { pincode: pinCode } : undefined, couponCode: appliedCoupon || undefined, paymentMethod: paymentMethod === 'COD' ? 'COD' : 'PREPAID' },
+    { items: buildPromotionCartItems(cartItems), subtotal: cartItems.reduce((s, i) => s + Number(i.price || 0) * Number(i.quantity || 0), 0), customerType: isGuest ? 'guest' : 'registered', deliveryAddress: pinCode ? { pincode: pinCode } : undefined, couponCode: appliedCoupon || undefined, paymentMethod: paymentMethod === 'COD' ? 'COD' : 'PREPAID', appliedOffers },
     // Fetched on every step (not only Review & Pay): the order summary beside the
     // address/contact steps must already show the offer discount, or the customer sees
     // the full price until the last step.
@@ -812,7 +813,7 @@ const CheckoutPage = () => {
     const fetchPricing = async () => {
       if (!cartItemsLength) return;
       try {
-        const r = await applyCouponMutation({ couponCode: appliedCoupon || null, email: userEmail, paymentMethod: quoteMethod }).unwrap();
+        const r = await applyCouponMutation({ couponCode: appliedCoupon || null, email: userEmail, paymentMethod: quoteMethod, appliedOffers }).unwrap();
         // r.data.summary.subtotal is the server's own cart quote, which is already
         // net of product-level offers (getCartService evaluates them), and the coupon
         // discount is taken off that same figure - so it is used as is. Subtracting
@@ -823,7 +824,7 @@ const CheckoutPage = () => {
         if (err?.data?.statusCode === 400 && appliedCoupon) {
           setAppliedCoupon(null);
           try {
-            const r2 = await applyCouponMutation({ couponCode: null, email: userEmail, paymentMethod: quoteMethod }).unwrap();
+            const r2 = await applyCouponMutation({ couponCode: null, email: userEmail, paymentMethod: quoteMethod, appliedOffers }).unwrap();
             if (r2.success && r2.data?.summary)
               setPricingDetails(prev => ({ ...prev, subtotal: r2.data.summary.subtotal || 0, discount: r2.data.summary.discount || 0 }));
           } catch {
@@ -833,7 +834,7 @@ const CheckoutPage = () => {
       }
     };
     fetchPricing();
-  }, [cartItemsLength, cartTotalAmount, applyCouponMutation, appliedCoupon, userEmail, isGuest, quoteMethod]);
+  }, [cartItemsLength, cartTotalAmount, applyCouponMutation, appliedCoupon, userEmail, isGuest, quoteMethod, appliedOffers]);
 
   // Fire begin_checkout ONCE per checkout. React Router remounts this page on
   // navigate-away-and-back, and the Redux cart hydrates asynchronously AFTER mount,
@@ -1033,7 +1034,7 @@ const CheckoutPage = () => {
 
   const handleCouponApplied = async (couponData) => {
     try {
-      const r = await applyCouponMutation({ couponCode: couponData.code, email: userEmail, paymentMethod: quoteMethod }).unwrap();
+      const r = await applyCouponMutation({ couponCode: couponData.code, email: userEmail, paymentMethod: quoteMethod, appliedOffers }).unwrap();
       if (r.success && r.data?.summary) {
         setAppliedCoupon(couponData.code);
         setPricingDetails(prev => ({ ...prev, subtotal: r.data.summary.subtotal || 0, discount: r.data.summary.discount || 0 })); // already net of offers - see fetchPricing
@@ -1117,7 +1118,7 @@ const CheckoutPage = () => {
 
   const handleCouponRemoved = async () => {
     try {
-      const r = await applyCouponMutation({ couponCode: null, email: userEmail, paymentMethod: quoteMethod }).unwrap();
+      const r = await applyCouponMutation({ couponCode: null, email: userEmail, paymentMethod: quoteMethod, appliedOffers }).unwrap();
       if (r.success && r.data?.summary) {
         trackRemoveCoupon({ coupon: appliedCoupon, isGuest });
         setAppliedCoupon(null);
@@ -1236,6 +1237,7 @@ const CheckoutPage = () => {
           paymentMethod,
           magic: useMagic, // server skips address/shipping and sends line_items
         claimedGifts, // free gifts the shopper explicitly claimed; the server re-validates each one
+        appliedOffers, // offers the shopper applied (admin applyMode "manual"); the server re-checks eligibility
           ...(appliedCoupon ? { couponCode: appliedCoupon } : {}),
           // Guests have no server-side cart to read this from - the boolean
           // intent has to come from the request. Price is still never
@@ -1339,6 +1341,7 @@ const CheckoutPage = () => {
         paymentMethod,
         magic: useMagic, // server skips address/shipping and sends line_items
         claimedGifts, // free gifts the shopper explicitly claimed; the server re-validates each one
+        appliedOffers, // offers the shopper applied (admin applyMode "manual"); the server re-checks eligibility
         ...getFbCookies(), // _fbp / _fbc → stored on order for CAPI match quality
         ...getGaIds(), // GA4 client/session id → webhook fallback purchase joins the same GA4 session
       }).unwrap();
@@ -1899,6 +1902,7 @@ const CheckoutPage = () => {
         <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-4 space-y-3">
           <FreeShippingStrip cartTotal={cartTotalAmount} />
           <PromotionBannerList promotions={checkoutPromotions} pricing={checkoutPromotionsData?.data?.pricing} />
+          <ManualOfferList promotions={checkoutPromotions} />
         </div>
       )}
       {/* Once unlocked, PromotionBannerList (other active offers) still needs
@@ -1906,6 +1910,7 @@ const CheckoutPage = () => {
       {currentStep === reviewStep && cartTotalAmount >= (Number(freeShippingOfferData?.data?.thresholdAmount) || Infinity) && checkoutPromotions.length > 0 && (
         <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-4">
           <PromotionBannerList promotions={checkoutPromotions} pricing={checkoutPromotionsData?.data?.pricing} />
+          <ManualOfferList promotions={checkoutPromotions} />
         </div>
       )}
       {/* COD fee + the way back to prepaid, on every step of the COD path.

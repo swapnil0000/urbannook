@@ -16,6 +16,9 @@
  *   --exclusive-only: ONLY set exclusive:false, leave the conditions alone.
  *     Safe on the current production code, no deploy needed (an exclusive
  *     offer drops every other offer in the cart, e.g. the free posters).
+ *   --manual-apply / --auto-apply: ONLY set applyMode ("manual" = the shopper
+ *     must tap Apply before checkout gives the offer). Old code ignores the
+ *     field (offer stays automatic), so this is safe before the deploy too.
  *
  * Safety (DEPLOYMENT rules 7 + 8):
  *  - NODE_ENV must be "production" or "staging" and must match the database:
@@ -93,9 +96,12 @@ async function main() {
   const id = argValue("--id");
   const apply = arg("--apply");
   const undo = arg("--undo");
-  const exclusiveOnly = arg("--exclusive-only");
-  const notExclusive = exclusiveOnly || arg("--not-exclusive");
-  if (exclusiveOnly && undo) throw new Error("--exclusive-only cannot be combined with --undo");
+  const applyMode = arg("--manual-apply") ? "manual" : arg("--auto-apply") ? "auto" : null;
+  if (arg("--manual-apply") && arg("--auto-apply")) throw new Error("Pick one of --manual-apply / --auto-apply");
+  // settings only: leave the conditions alone
+  const exclusiveOnly = arg("--exclusive-only") || Boolean(applyMode);
+  const notExclusive = arg("--exclusive-only") || arg("--not-exclusive");
+  if (exclusiveOnly && undo) throw new Error("--exclusive-only / --manual-apply / --auto-apply cannot be combined with --undo");
   const nodeEnv = process.env.NODE_ENV;
   const host = dbHost(process.env.DB_URI);
 
@@ -112,13 +118,15 @@ async function main() {
     if (!before) throw new Error(`No promotion ${id}`);
 
     const conditionTree = exclusiveOnly ? before.conditionTree : undo ? removePrepaidRule(before.conditionTree) : addPrepaidRule(before.conditionTree);
-    const set = { conditionTree, ...(notExclusive ? { exclusive: false } : {}) };
-    const changed = JSON.stringify(conditionTree) !== JSON.stringify(before.conditionTree) || (notExclusive && before.exclusive !== false);
+    const set = { conditionTree, ...(notExclusive ? { exclusive: false } : {}), ...(applyMode ? { applyMode } : {}) };
+    const changed = JSON.stringify(conditionTree) !== JSON.stringify(before.conditionTree) || (notExclusive && before.exclusive !== false)
+      || (applyMode && (before.applyMode || "auto") !== applyMode);
 
-    console.log(`\nPromotion "${before.name}" (${id}) isActive=${before.isActive} exclusive=${before.exclusive}`);
+    console.log(`\nPromotion "${before.name}" (${id}) isActive=${before.isActive} exclusive=${before.exclusive} applyMode=${before.applyMode || "auto"}`);
     console.log("\nFULL DOCUMENT BEFORE (keep this as a backup):\n" + JSON.stringify(before, null, 2));
     console.log("\nconditionTree AFTER:\n" + JSON.stringify(conditionTree, null, 2));
     if (notExclusive) console.log(`exclusive AFTER: false`);
+    if (applyMode) console.log(`applyMode AFTER: ${applyMode}`);
     if (!changed) { console.log("\nNothing to change."); return; }
     if (!apply) { console.log("\nDRY RUN - nothing written. Add --apply --snapshot-taken to write."); return; }
 
@@ -131,7 +139,8 @@ async function main() {
       { $set: { ...set, updatedAt: new Date(), updatedBy: "script:setPromotionPrepaidOnly" } },
     );
     if (result.modifiedCount !== 1) throw new Error("Not written: the promotion changed meanwhile. Run the dry run again.");
-    console.log(`\nWritten. ${exclusiveOnly ? "exclusive is now false." : undo ? "Prepaid rule removed." : "Offer is now prepaid orders only."} The server reads promotions live (no cache), so it applies on the next request.`);
+    const what = applyMode ? `applyMode is now ${applyMode}${notExclusive ? ", exclusive false" : ""}.` : exclusiveOnly ? "exclusive is now false." : undo ? "Prepaid rule removed." : "Offer is now prepaid orders only.";
+    console.log(`\nWritten. ${what} The server reads promotions live (no cache), so it applies on the next request.`);
   } finally {
     await mongoose.disconnect();
   }

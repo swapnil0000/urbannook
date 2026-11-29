@@ -80,7 +80,8 @@ const addToCartService = async ({ userId, productId, productQuanity, variant, co
 
 // paymentMethod: the cart is priced as prepaid (checkout's default) unless checkout
 // asks for the COD price - prepaid-only promotions depend on it.
-const getCartService = async ({ userId, paymentMethod = "PREPAID" }) => {
+// appliedOffers: applyMode "manual" promotions the shopper applied (checkout's quote sends them).
+const getCartService = async ({ userId, paymentMethod = "PREPAID", appliedOffers }) => {
   if (!userId) throw new AuthenticationError("Unauthorized");
 
   const cartData = await Cart.aggregate([
@@ -358,6 +359,7 @@ const getCartService = async ({ userId, paymentMethod = "PREPAID" }) => {
     // Prepaid unless checkout asked for the COD quote; the order itself is
     // always charged for its real method (rp.payment.controller.js).
     paymentMethod,
+    appliedOffers,
   });
   const promotionResult = evaluatePromotions(ruleEvalItems, promoCtx, activePromotions);
   // Same shared-budget tracker real checkout builds from this exact result

@@ -11,7 +11,7 @@ import { asyncHandler } from "../middleware/errorHandler.middleware.js";
 
 const applyCouponCodeController = asyncHandler(async (req, res) => {
   const { userId } = req.user;
-  const { couponCodeName, email, mobile, paymentMethod } = req.body;
+  const { couponCodeName, email, mobile, paymentMethod, appliedOffers } = req.body;
 
   const result = await applyCouponCodeService({
     userId,
@@ -19,6 +19,7 @@ const applyCouponCodeController = asyncHandler(async (req, res) => {
     email,
     mobile,
     paymentMethod,
+    appliedOffers,
   });
 
   return res

@@ -744,6 +744,8 @@ const razorpayCreateOrderController = asyncHandler(async (req, res) => {
     // unless this order is COD. Same rule as computeOrderCharge's isCOD:
     // Magic is always paid online.
     paymentMethod: promoPaymentMethod(isMagic, reqPaymentMethod),
+    // applyMode "manual" offers count only when the shopper applied them (request's appliedOffers).
+    appliedOffers: req.body.appliedOffers,
   });
   const promotionResult = evaluatePromotions(promoCartItems, promoCtx, activePromotions);
   const ruleBudgets = createRuleBudgetTracker(promotionResult.discountCandidatesByProduct);
@@ -2310,6 +2312,8 @@ const guestCreateOrderController = asyncHandler(async (req, res) => {
     appliedCouponCode: rawCouponCode?.trim() || null,
     // Prepaid-only promotions - see the matching comment in razorpayCreateOrderController.
     paymentMethod: promoPaymentMethod(isMagic, reqPaymentMethod),
+    // applyMode "manual" offers count only when the shopper applied them (request's appliedOffers).
+    appliedOffers: req.body.appliedOffers,
   });
   const promotionResult = evaluatePromotions(promoCartItems, promoCtx, activePromotions);
   const ruleBudgets = createRuleBudgetTracker(promotionResult.discountCandidatesByProduct);

@@ -153,7 +153,11 @@ export const normalizePaymentMethod = (method) => {
   return m === "prepaid" || m === "cod" ? m : null;
 };
 
-export const buildCartContext = (cartItems, { subtotal, productMeta, customerType, orderCount, deliveryAddress, appliedCouponCode, paymentMethod } = {}) => ({
+// Promotion ids the shopper applied themselves (applyMode "manual" offers), from
+// the request's `appliedOffers`. Only ever an opt-in, so trusting the client is fine.
+export const normalizeAppliedOffers = (ids) => new Set((Array.isArray(ids) ? ids : []).slice(0, 20).map((id) => String(id || "").trim()).filter(Boolean));
+
+export const buildCartContext = (cartItems, { subtotal, productMeta, customerType, orderCount, deliveryAddress, appliedCouponCode, paymentMethod, appliedOffers } = {}) => ({
   qtyByProduct: quantityByProduct(cartItems),
   qtyByProductVariant: quantityByProductVariant(cartItems),
   subtotal: Number(subtotal) || 0,
@@ -174,6 +178,7 @@ export const buildCartContext = (cartItems, { subtotal, productMeta, customerTyp
   // pass "PREPAID", the checkout default, so a prepaid-only offer shows its
   // price; checkout display sends the method the shopper picked.
   paymentMethod: normalizePaymentMethod(paymentMethod),
+  appliedOffers: normalizeAppliedOffers(appliedOffers),
 });
 
 // A promotion with a `linkedCouponCode` is only allowed to match when the
@@ -661,6 +666,10 @@ function resolveTierValue(reward, conditionTree, ctx) {
 // already fully gated by promotionCouponGateOk above, and setting both
 // fields on the same promotion would be contradictory, so linkedCouponCode
 // always wins this check.
+// An applyMode "manual" promotion counts only once the shopper applied it.
+export const promotionApplyModeOk = (promotion, ctx) =>
+  promotion.applyMode !== "manual" || Boolean(ctx.appliedOffers?.has(String(promotion._id)));
+
 const promotionCombinesWithCouponsOk = (promotion, ctx) =>
   promotion.combinesWithCoupons !== false || !ctx.appliedCouponCode || Boolean(promotion.linkedCouponCode);
 
@@ -801,7 +810,7 @@ function resolveProductWinners(discountCandidatesByProduct, freeGifts, promoMeta
 export const evaluatePromotions = (cartItems, ctx, activePromotions) => {
   const matched = resolveStacking(
     activePromotions.filter(
-      (p) => promotionCouponGateOk(p, ctx) && promotionCombinesWithCouponsOk(p, ctx) && evaluateConditionTree(p.conditionTree, ctx),
+      (p) => promotionCouponGateOk(p, ctx) && promotionCombinesWithCouponsOk(p, ctx) && promotionApplyModeOk(p, ctx) && evaluateConditionTree(p.conditionTree, ctx),
     ),
   );
 

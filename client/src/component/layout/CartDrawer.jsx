@@ -21,6 +21,7 @@ import { offerName } from '../../utils/offerName';
 import { useGetProductsQuery } from '../../store/api/productsApi';
 import { requestCheckout } from '../../utils/checkoutIntent';
 import GiftClaimList from '../promotions/GiftClaimList';
+import ManualOfferList from '../promotions/ManualOfferList';
 import { CartGiftProgress } from '../offers/CartValueGift';
 import { useCartPromotions } from '../../hooks/useCartPromotions';
 // The old combo-banner/cart-rule discount preview (FreeShippingBanner,
@@ -369,6 +370,8 @@ const CartDrawer = ({ isOpen, onClose }) => {
               <OfferProgress location="cart" className="mb-3" fallback={<FreeShippingStrip cartTotal={subtotal} variant="compact" className="mb-3" />} />
               {/* Other active Promotion V2 offers - renders nothing when none apply */}
               <CartGiftProgress promotions={cartPromotions} className="mb-3" />
+              {/* offers the shopper applies themselves (e.g. ₹100 off): Apply / Remove */}
+              <ManualOfferList promotions={cartPromotions} className="mb-3" />
               {/* free gifts: claim card, then a FREE GIFT line once claimed - never added automatically */}
               <GiftClaimList className="mb-3" />
               <div className="divide-y divide-hair">

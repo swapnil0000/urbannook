@@ -64,7 +64,8 @@ const getPromotionsForProductController = asyncHandler(async (req, res) => {
 // paymentMethod: previews assume "PREPAID" (checkout's default choice, and
 // Magic is always prepaid), so a prepaid-only promotion shows its price on the
 // PDP and in the cart. Checkout's preview passes the method the shopper picked.
-async function resolveItemsAndContext(items, { subtotal, customerType, orderCount, deliveryAddress, couponCode, paymentMethod = "PREPAID" } = {}) {
+// appliedOffers: ids of applyMode "manual" promotions the shopper applied (cart / checkout send them).
+async function resolveItemsAndContext(items, { subtotal, customerType, orderCount, deliveryAddress, couponCode, paymentMethod = "PREPAID", appliedOffers } = {}) {
   if (!Array.isArray(items)) throw new ValidationError("items must be an array of { productId, quantity }");
 
   const productIds = [...new Set(items.map((i) => String(i.productId)))];
@@ -101,6 +102,7 @@ async function resolveItemsAndContext(items, { subtotal, customerType, orderCoun
     // same as any other display caller not yet supplying context it needs.
     appliedCouponCode: couponCode,
     paymentMethod,
+    appliedOffers,
   });
   return { resolvedItems, ctx, productById };
 }
@@ -286,6 +288,7 @@ function contextBeforeAdd(resolvedItems, ctx, addedItem) {
     productMeta: ctx.productMeta,
     appliedCouponCode: ctx.appliedCouponCode,
     paymentMethod: ctx.paymentMethod,
+    appliedOffers: [...ctx.appliedOffers],
   });
 }
 
@@ -589,7 +592,7 @@ const getCartDisplayController = asyncHandler(async (req, res) => {
   const relevant = all.filter((p) => (p.placements || []).includes(placement)
     && (previewIds.has(String(p._id)) || isPromotionRelevantToCart(p, cartProductIds)));
 
-  const { resolvedItems, ctx, productById } = await resolveItemsAndContext(cartItems, { subtotal, couponCode });
+  const { resolvedItems, ctx, productById } = await resolveItemsAndContext(cartItems, { subtotal, couponCode, appliedOffers: req.body.appliedOffers });
   const beforeCtx = contextBeforeAdd(resolvedItems, ctx, addedItem);
   const matchedResult = evaluatePromotions(resolvedItems, ctx, all);
   const pricing = buildPromotionPricePreview(resolvedItems, productById, matchedResult);
@@ -651,7 +654,7 @@ const getCheckoutDisplayController = asyncHandler(async (req, res) => {
   const cartProductIds = [...new Set(cartItems.map((i) => String(i.productId)))];
   const relevant = all.filter((p) => (p.placements || []).includes("checkout") && isPromotionRelevantToCart(p, cartProductIds));
 
-  const { resolvedItems, ctx, productById } = await resolveItemsAndContext(cartItems, { subtotal, customerType, orderCount, deliveryAddress, couponCode, paymentMethod });
+  const { resolvedItems, ctx, productById } = await resolveItemsAndContext(cartItems, { subtotal, customerType, orderCount, deliveryAddress, couponCode, paymentMethod, appliedOffers: req.body.appliedOffers });
   const matchedResult = evaluatePromotions(resolvedItems, ctx, all);
   const pricing = buildPromotionPricePreview(resolvedItems, productById, matchedResult);
   // How much more prepaid-only promotions take off when paying online instead

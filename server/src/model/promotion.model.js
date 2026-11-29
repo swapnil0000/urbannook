@@ -176,6 +176,10 @@ const promotionSchema = new mongoose.Schema(
     // If true, no other promotion (V2 or, best-effort, legacy cart_rule) may
     // also apply to the same order.
     exclusive: { type: Boolean, default: false },
+    // "manual": the shopper must tap Apply (product page / cart / checkout)
+    // before checkout gives this offer; the choice travels as `appliedOffers`
+    // with every pricing call and the order. "auto" (default): applies by itself.
+    applyMode: { type: String, enum: ["auto", "manual"], default: "auto" },
     priority: { type: Number, default: 0 }, // conflict tie-break, higher wins
     promotionGroup: { type: String, default: "", trim: true }, // same-group = mutually exclusive with each other
     maxPromotionsPerOrder: { type: Number, default: null },

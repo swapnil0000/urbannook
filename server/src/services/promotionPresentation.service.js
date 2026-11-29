@@ -1,4 +1,4 @@
-import { evaluateConditionTree, promotionCouponGateOk, variantKey, quantityForConditionLeaf, conditionRequiresPrepaid } from "../utils/promotionEngine.util.js";
+import { evaluateConditionTree, promotionCouponGateOk, variantKey, quantityForConditionLeaf, conditionRequiresPrepaid, promotionApplyModeOk } from "../utils/promotionEngine.util.js";
 
 /**
  * Promotion Engine V2 — Presentation Layer (Phases 2, 4, 6, 7 of the
@@ -439,7 +439,9 @@ export function buildPromotionDisplayModel(promotion, ctx, { placement, appliedP
   const rewardTargetPending = qualifying && (!appliedPromotionIds || appliedPromotionIds.has(id))
     && rewards.length > 0 && rewards.every(targetedDiscount)
     && !rewards.some(rewardHasCartTarget);
-  const applied = !rewardTargetPending && fullyFunctional && (appliedPromotionIds ? appliedPromotionIds.has(id) : qualifying);
+  // applyMode "manual": eligible (qualifying) is not enough - the shopper has to apply it first.
+  const shopperApplied = promotionApplyModeOk(promotion, ctx);
+  const applied = !rewardTargetPending && fullyFunctional && shopperApplied && (appliedPromotionIds ? appliedPromotionIds.has(id) : qualifying);
   const displayType = buildDisplayType(promotion);
 
   // Admin's per-surface wording (promotion.placementCards[placement]); blank fields keep the standard text.
@@ -480,6 +482,8 @@ export function buildPromotionDisplayModel(promotion, ctx, { placement, appliedP
     explanation: explainConditionTree(promotion.conditionTree, ctx),
     // Only a prepaid (online) payment gets this offer - the UI says "on online payment".
     prepaidOnly: conditionRequiresPrepaid(promotion.conditionTree),
+    // "manual" = shown with an Apply button; checkout gives it only once applied (appliedOffers).
+    applyMode: promotion.applyMode === "manual" ? "manual" : "auto",
     // Not part of the Phase 2 shape, but necessary honesty: a promotion
     // using a reward type checkout doesn't apply yet must never be shown
     // as if it fully works — now also reflected in qualifying/applied above

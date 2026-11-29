@@ -43,13 +43,14 @@ const freeStand = {
   placements: ["pdp", "cart", "checkout"],
 };
 
+let getCartDisplayController;
 let guestCreateOrderController, razorpayCreateOrderController, getCheckoutDisplayController, getProductDisplayController, applyCouponCodeService, Product, Promotion, Order, User, Cart;
 beforeAll(async () => {
   ({ guestCreateOrderController, razorpayCreateOrderController } = await import("../controller/rp.payment.controller.js"));
   ({ applyCouponCodeService } = await import("../services/coupon.code.service.js"));
   ({ default: User } = await import("../model/user.model.js"));
   ({ default: Cart } = await import("../model/user.cart.model.js"));
-  ({ getCheckoutDisplayController, getProductDisplayController } = await import("../controller/promotion.controller.js"));
+  ({ getCheckoutDisplayController, getProductDisplayController, getCartDisplayController } = await import("../controller/promotion.controller.js"));
   ({ default: Product } = await import("../model/product.model.js"));
   ({ default: Promotion } = await import("../model/promotion.model.js"));
   ({ default: Order } = await import("../model/order.model.js"));
@@ -68,10 +69,10 @@ const call = (controller, req) => new Promise((resolve, reject) => {
   const res = { status() { return res; }, json(p) { resolve(p.data); return res; } };
   controller(req, res, reject);
 });
-const order = async (items, { paymentMethod = "PREPAID", magic = false } = {}) => {
+const order = async (items, { paymentMethod = "PREPAID", magic = false, appliedOffers } = {}) => {
   const d = await call(guestCreateOrderController, {
     body: {
-      items, paymentMethod, ...(magic ? { magic: true } : {}),
+      items, paymentMethod, ...(magic ? { magic: true } : {}), ...(appliedOffers ? { appliedOffers } : {}),
       guestInfo: { name: "T", email: "t@example.com", mobile: "9999999999" },
       deliveryAddress: { formattedAddress: "addr", pinCode: "560001" },
     },
@@ -182,5 +183,60 @@ describe("signed in - prepaid orders only", () => {
     expect((await memberOrder("PREPAID")).amount).toBe(1499 + SHIP);
     const cod = await memberOrder("COD");
     expect(cod.amount).toBe(1599 + SHIP + cod.codDetails.codFee);
+  });
+});
+
+// The ₹100 is only given after the shopper taps Apply (admin applyMode "manual").
+describe("tap-to-apply (applyMode manual)", () => {
+  const flashId = async () => String((await Promotion.findOne({ name: "Exclusive Flash Sale" }).lean())._id);
+  const cartItems = [{ productId: KATANA, quantity: 1, selectedVariant: "Zoro Shusui Wooden Katana" }];
+
+  it("order without Apply: full price; with Apply: ₹100 off", async () => {
+    await seed(flashSale({ applyMode: "manual" }));
+    const id = await flashId();
+    expect((await order([ZORO()])).amount).toBe(1599 + SHIP);
+    expect((await order([ZORO()], { appliedOffers: [id] })).amount).toBe(1499 + SHIP);
+  });
+
+  it("cart preview: eligible but not applied until Apply, then applied with the saving", async () => {
+    await seed(flashSale({ applyMode: "manual" }));
+    const id = await flashId();
+    const before = await call(getCartDisplayController, { body: { items: cartItems, subtotal: 1599 } });
+    expect(before.promotions.find((p) => p.id === id)).toMatchObject({ applyMode: "manual", qualifying: true, applied: false });
+    expect(before.pricing.savings).toBe(0);
+    const after = await call(getCartDisplayController, { body: { items: cartItems, subtotal: 1599, appliedOffers: [id] } });
+    expect(after.promotions.find((p) => p.id === id)).toMatchObject({ applyMode: "manual", applied: true });
+    expect(after.pricing.savings).toBe(100);
+  });
+
+  it("checkout preview follows Apply too", async () => {
+    await seed(flashSale({ applyMode: "manual" }));
+    const id = await flashId();
+    const no = await call(getCheckoutDisplayController, { body: { items: cartItems, subtotal: 1599, paymentMethod: "PREPAID" } });
+    const yes = await call(getCheckoutDisplayController, { body: { items: cartItems, subtotal: 1599, paymentMethod: "PREPAID", appliedOffers: [id] } });
+    expect([no.pricing.savings, yes.pricing.savings]).toEqual([0, 100]);
+  });
+
+  it("applied + prepaid-only: COD still pays full price, online gets ₹100 off", async () => {
+    await seed(flashSale({ applyMode: "manual", ...PREPAID_ONLY }));
+    const id = await flashId();
+    const cod = await order([ZORO()], { paymentMethod: "COD", appliedOffers: [id] });
+    expect(cod.amount).toBe(1599 + SHIP + cod.codDetails.codFee);
+    expect((await order([ZORO()], { appliedOffers: [id] })).amount).toBe(1499 + SHIP);
+  });
+
+  it("an id that is not a manual offer changes nothing; an automatic offer needs no Apply", async () => {
+    await seed(flashSale());
+    expect((await order([ZORO()], { appliedOffers: ["000000000000000000000000"] })).amount).toBe(1499 + SHIP);
+  });
+
+  it("signed-in checkout quote follows Apply", async () => {
+    await seed(flashSale({ applyMode: "manual" }));
+    const id = await flashId();
+    await User.collection.insertOne({ userId: "u-m2", name: "M", email: "m2@gmail.com", mobileNumber: 9876500000 });
+    await Cart.collection.insertOne({ userId: "u-m2", products: { [`${KATANA}:Zoro Shusui Wooden Katana`]: { quantity: 1, selectedVariant: "Zoro Shusui Wooden Katana" } } });
+    const quote = async (appliedOffers) => (await applyCouponCodeService({ userId: "u-m2", couponCodeName: "", appliedOffers })).data.summary.subtotal;
+    expect(await quote(undefined)).toBe(1599);
+    expect(await quote([id])).toBe(1499);
   });
 });

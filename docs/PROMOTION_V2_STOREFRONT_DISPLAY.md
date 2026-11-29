@@ -583,3 +583,25 @@ the same cart. Use `exclusive: false` unless that is intended.
 
 Tests: `server/src/__tests__/prepaidOnlyPromotion.test.js`,
 `client/src/utils/__tests__/pdpOfferPrice.test.js`.
+
+## 10. Tap-to-apply offers - `applyMode: "manual"` (2026-11-29)
+
+A promotion with `applyMode: "manual"` is only given after the shopper taps
+**Apply**; `"auto"` (default, also when the field is missing) applies by itself.
+
+- Client: `cart.appliedOffers` (promotion ids, localStorage `appliedOffers`,
+  cleared with the cart) is sent as `appliedOffers` with
+  `POST /promotions/display/cart`, `POST /promotions/display/checkout`,
+  `POST /coupon/apply` (signed-in checkout quote) and both create-order calls.
+- Server: `promotionApplyModeOk` in `evaluatePromotions` - a manual offer
+  matches only when its id is in `appliedOffers`. Eligibility is still the
+  engine's: applying an offer the cart doesn't qualify for (or COD on a
+  prepaid-only offer) gives nothing.
+- Display: `applyMode` on every promotion; for a manual offer `qualifying` =
+  eligible, `applied` = eligible AND applied.
+- UI: Apply next to the highlighted "₹100 OFF" line on the PDP and in the PDP
+  offers box; `ManualOfferList` (Apply / Remove) in the cart drawer and on the
+  checkout review step.
+- Switch: `scripts/setPromotionPrepaidOnly.js --id <id> --manual-apply`
+  (`--auto-apply` to undo); dry run first, then `--apply --snapshot-taken`.
+  Safe before the deploy: old code ignores `applyMode`.
