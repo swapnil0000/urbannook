@@ -161,10 +161,11 @@ export const userApi = apiSlice.injectEndpoints({
 
     // Coupon APIs
     applyCoupon: builder.mutation({
-      query: ({ couponCode, email }) => ({
+      // paymentMethod: the quote (summary.subtotal) is priced for it - prepaid-only offers.
+      query: ({ couponCode, email, paymentMethod }) => ({
         url: "coupon/apply",
         method: "POST",
-        body: { couponCodeName: couponCode, email },
+        body: { couponCodeName: couponCode, email, paymentMethod },
       }),
       invalidatesTags: ["User"],
     }),

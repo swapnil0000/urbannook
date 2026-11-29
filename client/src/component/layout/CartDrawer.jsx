@@ -385,6 +385,7 @@ const CartDrawer = ({ isOpen, onClose }) => {
                     {savings > 0 && (
                       <p className="flex items-center gap-2 border-b border-brand/15 bg-brand/[0.07] px-3 py-1.5 text-[12px] font-bold text-brand">
                         You saved ₹{savings.toLocaleString('en-IN')} with this offer
+                        {promo.prepaidOnly && <span className="font-semibold text-muted">· on online payment</span>}
                       </p>
                     )}
                     <div className="px-3">

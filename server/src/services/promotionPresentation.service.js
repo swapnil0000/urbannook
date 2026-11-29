@@ -1,4 +1,4 @@
-import { evaluateConditionTree, promotionCouponGateOk, variantKey, quantityForConditionLeaf } from "../utils/promotionEngine.util.js";
+import { evaluateConditionTree, promotionCouponGateOk, variantKey, quantityForConditionLeaf, conditionRequiresPrepaid } from "../utils/promotionEngine.util.js";
 
 /**
  * Promotion Engine V2 — Presentation Layer (Phases 2, 4, 6, 7 of the
@@ -210,6 +210,9 @@ function describeLeaf(leaf, ctx) {
     case "country":
       text = `Needs delivery ${leaf.field} to match an eligible list.`;
       break;
+    case "paymentMethod":
+      text = ctx.paymentMethod === "cod" ? "Only on prepaid orders - pay online to get it." : "Only on prepaid (online payment) orders.";
+      break;
     case "dayOfWeek":
       text = "Needs today to be an eligible day.";
       break;
@@ -299,6 +302,8 @@ function buildProgressText(conditionTree, ctx, rewardLabel) {
       const remaining = Number(node.value) - ctx.totalQty;
       if (remaining > 0) return `Add ${remaining} more item(s) to unlock ${rewardLabel}.`;
     }
+    // prepaid-only offer while COD is picked
+    if (node.field === "paymentMethod" && ctx.paymentMethod === "cod") return `Pay online to get ${rewardLabel}.`;
     return null;
   };
   return walk(conditionTree);
@@ -473,6 +478,8 @@ export function buildPromotionDisplayModel(promotion, ctx, { placement, appliedP
     priceLabel: card.priceLabel || null,
     cta: card.ctaAction && card.ctaAction !== "cart" ? { action: card.ctaAction, url: card.ctaUrl || null, choices: card.ctaChoices || [] } : null,
     explanation: explainConditionTree(promotion.conditionTree, ctx),
+    // Only a prepaid (online) payment gets this offer - the UI says "on online payment".
+    prepaidOnly: conditionRequiresPrepaid(promotion.conditionTree),
     // Not part of the Phase 2 shape, but necessary honesty: a promotion
     // using a reward type checkout doesn't apply yet must never be shown
     // as if it fully works — now also reflected in qualifying/applied above

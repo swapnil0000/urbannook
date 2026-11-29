@@ -18,7 +18,7 @@ import CommunityShots from '../../component/CommunityShots';
 import { motion, AnimatePresence } from 'motion/react';
 import { ScrollColorBand, MotionRoot } from '../../component/motion';
 import { useGetPhotoReviewsQuery } from '../../store/api/statsApi';
-import { variantSku, trackViewItem, trackAddToCart, trackRemoveFromCart, trackAddToWishlist, trackVariantSelect, trackShare, trackDeliveryCheck } from '../../utils/analytics';
+import { variantSku, trackViewItem, trackAddToCart, trackRemoveFromCart, trackAddToWishlist, trackShare, trackDeliveryCheck } from '../../utils/analytics';
 import { productsApi, useGetProductByIdQuery, useGetProductsQuery, useGetBlogPostsQuery } from '../../store/api/productsApi';
 import { useAddToCartMutation, useUpdateCartMutation, useCalculateShippingMutation, useGetFreeShippingOfferQuery, useGetHomeComboOffersQuery, useGetProductPromotionsQuery } from '../../store/api/userApi';
 import { buildOfferLines } from '../../utils/productOfferLines';
@@ -38,7 +38,6 @@ import SaleTag from '../../component/festive/SaleTag';
 import { useSiteCampaignState } from '../../hooks/useSiteCampaign';
 import SaleDealBox from '../../component/festive/SaleDealBox';
 import { shortVariantNames } from '../../utils/variantShortName';
-import ScrollRow from '../../component/ScrollRow';
 
 import ProductQuestions from '../../component/support/ProductQuestions';
 
@@ -240,6 +239,12 @@ const ProductDetailPage = () => {
   const pdpPromos = pdpPromoRes?.data?.promotions || [];
   const pdpGift = pdpPromos.find((p) => p.displayType === 'free_gift');
   const pdpDeals = pdpPromos.filter((p) => p.displayType !== 'free_gift' && p.displayType !== 'free_shipping');
+  // The live discount on THIS product (not on another item such as a stand:
+  // rewardTargetPending), worded from the server: "₹100 OFF on prepaid orders".
+  const productDeal = pdpPromos.find((p) => p.fullyFunctional !== false && p.qualifying && !p.rewardTargetPending && p.displayType === 'discount' && p.savingsText);
+  const productDealLabel = productDeal
+    ? `${productDeal.savingsText.replace(/\boff\b/i, 'OFF')} ${productDeal.prepaidOnly ? 'on prepaid orders' : 'on this product'}`
+    : '';
   const related = useMemo(() => productList(relRes).filter((p) => p.productId !== productId).slice(0, 4), [relRes, productId]);
 
   // Product FAQs - use CMS-provided product.faqs if present, else generate helpful
@@ -437,16 +442,6 @@ const ProductDetailPage = () => {
 
   const isInCart = !!cartItem;
   const currentCartQty = cartItem ? Number(itemQty(cartItem.quantity)) || 0 : 0;
-
-  const onSelectVariant = (v) => {
-    setSelectedVariant(v.variantName);
-    setPinStatus(null); // quote was priced for the previous variant - require a re-check
-    trackVariantSelect?.({ itemId: product.productId, itemName: product.productName, itemVariant: v.variantName, price: v.variantPrice });
-    // keepScroll: picking a design must not jump the page back to the top
-    if (v.sku) navigate(`/product/${product.productId}/${v.sku}`, { replace: true, state: { keepScroll: true } });
-    // glide back up so the new design's photo and price are in view
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
 
   const variantImage = (name) => {
     const v = product?.variantDetails?.find((x) => x.variantName === name);
@@ -863,23 +858,6 @@ const ProductDetailPage = () => {
         )),
   };
 
-  const variantLinks = [...activeVariants]
-    .sort((a, b) => Number(isVariantOutOfStock(a)) - Number(isVariantOutOfStock(b)))
-    .map((variant) => {
-      const selected = variant.variantName === selectedVariant;
-      const outOfStock = isVariantOutOfStock(variant);
-      return (
-        <Link key={variant.sku || variant.variantName}
-          to={variant.sku ? `/product/${product.productId}/${variant.sku}` : `/product/${product.productId}`}
-          onClick={(event) => { event.preventDefault(); onSelectVariant(variant); }}
-          aria-current={selected ? 'true' : undefined}
-          title={variant.variantName}
-          className={`pdp-variant-pill pdp-purchase-design-option rounded-full border px-3.5 py-2 font-archivo text-[13px] leading-none transition-colors ${selected ? 'border-ink bg-ink font-bold text-paper' : 'border-hair bg-white font-semibold text-ink hover:border-ink'} ${outOfStock ? 'text-muted line-through' : ''}`}>
-          {shortNames.get(variant.variantName) || variant.variantName}
-        </Link>
-      );
-    });
-
   const purchaseOffers = <>
     {sections.offers && <SaleDealBox className="mt-4" />}
     <div id="pdp-offers" className="scroll-mt-24" />
@@ -974,24 +952,24 @@ const ProductDetailPage = () => {
                 <>
                   <div className="my-3" />
 
-                  {/* Picture swatches with the picked design's name on the label
-                      row. Each tile is a real link to that variant's own URL
-                      (crawlable); a normal click stays on this page and swaps
-                      the variant in place via onSelectVariant. The row scrolls
-                      rather than wraps, so many variants stay one line. */}
-                  {/* Designs as plain name pills: each design (Insoku, Rengoku…) is its
-                      own piece, so photo tiles labelled "Variant" misled shoppers.
-                      Real links to each design's URL; a click swaps in place. */}
+                  {/* The picked design + "View all" (every design, each with its own
+                      page). No design slider here: it made the buy box busy. */}
                   {activeVariants.length > 1 && (
                     <div className="pdp-purchase-designs">
                         <div className="pdp-purchase-variant-meta">
-                          <span>Choose variant</span>
-                          <span>Selected: {shortNames.get(selectedVariant) || selectedVariant}</span>
+                          <div className="flex w-full items-baseline justify-between gap-3">
+                            <p className="min-w-0 text-[13px] font-normal text-muted">Selected: <strong className="font-semibold text-ink">{shortNames.get(selectedVariant) || selectedVariant}</strong></p>
+                            <Link to={`/products/${product.productId}`} className="shrink-0 text-[12.5px] font-bold text-ink underline underline-offset-2 hover:text-brand">View all</Link>
+                          </div>
                         </div>
-                        <ScrollRow className="pdp-purchase-options-scroll" fade="from-[#faf8f4]" activeKey={selectedVariant}>{variantLinks}</ScrollRow>
                     </div>
                   )}
                 </>
+              )}
+
+              {/* Highlighted live discount on this product ("₹100 OFF on prepaid orders"), text only. */}
+              {productDealLabel && (
+                <p className="mt-1 mb-3 inline-block rounded-md bg-sale/10 px-2.5 py-1.5 text-[13.5px] font-extrabold leading-snug text-sale">{productDealLabel}</p>
               )}
 
               {sections.variantPicker && <VersionPicker

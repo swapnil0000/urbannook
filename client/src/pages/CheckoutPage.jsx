@@ -415,7 +415,7 @@ const CheckoutPage = () => {
   const [createOrder, { isLoading: isOrderingAuth }] = useCreateOrderMutation();
   const [createGuestOrder, { isLoading: isOrderingGuest }] = useCreateGuestOrderMutation();
   const isOrdering = isGuest ? isOrderingGuest : isOrderingAuth;
-  const [applyCouponMutation] = useApplyCouponMutation();
+  const [applyCouponMutation, { isLoading: isQuotingCart }] = useApplyCouponMutation();
   const [deleteAddressMutation] = useDeleteAddressMutation();
   const [updateCart] = useUpdateCartMutation();
   const [syncGuestCart] = useSyncGuestCartMutation();
@@ -433,8 +433,9 @@ const CheckoutPage = () => {
   // early (before that effect) so it's already initialized wherever it's
   // referenced. Fetched only once address/pincode is in so pincode/state-
   // gated promotions can evaluate for real.
-  const { currentData: checkoutPromotionsData } = useGetCheckoutPromotionsQuery(
-    { items: buildPromotionCartItems(cartItems), subtotal: cartItems.reduce((s, i) => s + Number(i.price || 0) * Number(i.quantity || 0), 0), customerType: isGuest ? 'guest' : 'registered', deliveryAddress: pinCode ? { pincode: pinCode } : undefined, couponCode: appliedCoupon || undefined },
+  const { currentData: checkoutPromotionsData, isFetching: isPricingPromotions } = useGetCheckoutPromotionsQuery(
+    // paymentMethod: a "prepaid orders only" offer is priced for the method picked here, the same way the order is charged.
+    { items: buildPromotionCartItems(cartItems), subtotal: cartItems.reduce((s, i) => s + Number(i.price || 0) * Number(i.quantity || 0), 0), customerType: isGuest ? 'guest' : 'registered', deliveryAddress: pinCode ? { pincode: pinCode } : undefined, couponCode: appliedCoupon || undefined, paymentMethod: paymentMethod === 'COD' ? 'COD' : 'PREPAID' },
     // Fetched on every step (not only Review & Pay): the order summary beside the
     // address/contact steps must already show the offer discount, or the customer sees
     // the full price until the last step.
@@ -445,6 +446,10 @@ const CheckoutPage = () => {
   // subtracted from the raw/coupon subtotal for display only; order creation
   // independently applies the promotion when calculating the real charge.
   const ruleDiscountSavings = Number(checkoutPromotionsData?.data?.pricing?.savings) || 0;
+  // ₹ that prepaid-only offers add when paying online instead of COD (server-computed).
+  const prepaidOnlySavings = Number(checkoutPromotionsData?.data?.pricing?.prepaidOnlySavings) || 0;
+  // Everything paying online saves vs COD: COD fee + delivery gap + prepaid-only offers.
+  const onlineSaving = codSaving + prepaidOnlySavings;
   // A free_shipping promotion matched (admin can set one per product) - delivery
   // and the COD fee are free, exactly as the order will charge.
   const promoFreeShipping = !!checkoutPromotionsData?.data?.freeShipping;
@@ -790,6 +795,8 @@ const CheckoutPage = () => {
   const { data: couponsRes } = useGetAvailableCouponsQuery({ userId: userProfile?.userId, items: couponItems });
   const hasCoupons = (couponsRes?.data || []).length > 0;
   const openCouponModal = hasCoupons ? () => setShowCouponModal(true) : undefined;
+  // Payment method the server quotes the signed-in cart for (prepaid-only offers).
+  const quoteMethod = paymentMethod === 'COD' ? 'COD' : 'PREPAID';
   const cartTotalAmount =
     cartItems.reduce((s, i) => s + Number(i.price || 0) * Number(i.quantity || 0), 0) - ruleDiscountSavings;
   const userEmail = userProfile?.email;
@@ -805,7 +812,7 @@ const CheckoutPage = () => {
     const fetchPricing = async () => {
       if (!cartItemsLength) return;
       try {
-        const r = await applyCouponMutation({ couponCode: appliedCoupon || null, email: userEmail }).unwrap();
+        const r = await applyCouponMutation({ couponCode: appliedCoupon || null, email: userEmail, paymentMethod: quoteMethod }).unwrap();
         // r.data.summary.subtotal is the server's own cart quote, which is already
         // net of product-level offers (getCartService evaluates them), and the coupon
         // discount is taken off that same figure - so it is used as is. Subtracting
@@ -816,7 +823,7 @@ const CheckoutPage = () => {
         if (err?.data?.statusCode === 400 && appliedCoupon) {
           setAppliedCoupon(null);
           try {
-            const r2 = await applyCouponMutation({ couponCode: null, email: userEmail }).unwrap();
+            const r2 = await applyCouponMutation({ couponCode: null, email: userEmail, paymentMethod: quoteMethod }).unwrap();
             if (r2.success && r2.data?.summary)
               setPricingDetails(prev => ({ ...prev, subtotal: r2.data.summary.subtotal || 0, discount: r2.data.summary.discount || 0 }));
           } catch {
@@ -826,7 +833,7 @@ const CheckoutPage = () => {
       }
     };
     fetchPricing();
-  }, [cartItemsLength, cartTotalAmount, applyCouponMutation, appliedCoupon, userEmail, isGuest]);
+  }, [cartItemsLength, cartTotalAmount, applyCouponMutation, appliedCoupon, userEmail, isGuest, quoteMethod]);
 
   // Fire begin_checkout ONCE per checkout. React Router remounts this page on
   // navigate-away-and-back, and the Redux cart hydrates asynchronously AFTER mount,
@@ -1026,10 +1033,10 @@ const CheckoutPage = () => {
 
   const handleCouponApplied = async (couponData) => {
     try {
-      const r = await applyCouponMutation({ couponCode: couponData.code, email: userEmail }).unwrap();
+      const r = await applyCouponMutation({ couponCode: couponData.code, email: userEmail, paymentMethod: quoteMethod }).unwrap();
       if (r.success && r.data?.summary) {
         setAppliedCoupon(couponData.code);
-        setPricingDetails(prev => ({ ...prev, subtotal: (r.data.summary.subtotal || 0) - ruleDiscountSavings, discount: r.data.summary.discount || 0 }));
+        setPricingDetails(prev => ({ ...prev, subtotal: r.data.summary.subtotal || 0, discount: r.data.summary.discount || 0 })); // already net of offers - see fetchPricing
         showNotification(r.message || "Coupon applied!", "success");
         setShowCouponModal(false);
         trackApplyCoupon({ coupon: couponData.code, discount: r.data.summary.discount || 0, status: "success", isGuest });
@@ -1110,11 +1117,11 @@ const CheckoutPage = () => {
 
   const handleCouponRemoved = async () => {
     try {
-      const r = await applyCouponMutation({ couponCode: null, email: userEmail }).unwrap();
+      const r = await applyCouponMutation({ couponCode: null, email: userEmail, paymentMethod: quoteMethod }).unwrap();
       if (r.success && r.data?.summary) {
         trackRemoveCoupon({ coupon: appliedCoupon, isGuest });
         setAppliedCoupon(null);
-        setPricingDetails(prev => ({ ...prev, subtotal: (r.data.summary.subtotal || 0) - ruleDiscountSavings, discount: r.data.summary.discount || 0 }));
+        setPricingDetails(prev => ({ ...prev, subtotal: r.data.summary.subtotal || 0, discount: r.data.summary.discount || 0 })); // already net of offers - see fetchPricing
         showNotification("Coupon removed", "success");
       }
     } catch (e) { showNotification(e?.data?.message || "Failed to remove coupon", "error"); }
@@ -1447,12 +1454,13 @@ const CheckoutPage = () => {
   const codAdvance = realShippingAmount > 0 ? Math.min(Math.ceil(realShippingAmount) * 2, totalToPay) : 0;
   const codRemaining = Math.max(0, totalToPay - codAdvance);
   // Amount is safe to charge only once shipping has actually settled.
-  const amountsSettled = !isCalculatingShipping && pricingDetails.shipping !== null && !shippingError;
+  // ...and once offers are re-priced: switching COD <-> online changes prepaid-only offers.
+  const amountsSettled = !isCalculatingShipping && !isPricingPromotions && !isQuotingCart && pricingDetails.shipping !== null && !shippingError;
   const payBusy = isOrdering || !!pendingPay;
   // COD fee nudge (desktop card above the form, mobile strip in the sticky bar).
   // On Review it waits for the COD quote so the figure is what the order charges.
-  const showCodFeeNudge = paymentMethod === "COD" && codFee > 0 && (currentStep !== reviewStep || amountsSettled);
-  const codSaveAmount = currentStep === reviewStep ? Math.max(codSaving, codFee) : codFee;
+  const showCodFeeNudge = paymentMethod === "COD" && (codFee > 0 || prepaidOnlySavings > 0) && (currentStep !== reviewStep || amountsSettled);
+  const codSaveAmount = (currentStep === reviewStep ? Math.max(codSaving, codFee) : codFee) + prepaidOnlySavings;
   const codSaveLabel = `${currentStep !== reviewStep && !config.features.enableMagicCheckout ? "Switch to online" : "Pay online"} & save ₹${codSaveAmount.toLocaleString()}`;
 
   // Fire the queued online payment only after the toggle to PREPAID has
@@ -1912,11 +1920,14 @@ const CheckoutPage = () => {
             <div className="flex items-start gap-3 flex-1 min-w-0">
               <i className="fa-solid fa-hand-holding-dollar text-amber-600 text-sm mt-0.5 shrink-0" />
               <div className="min-w-0">
-                <p className="text-sm font-bold text-gray-900">₹{codFee.toLocaleString()} extra for Cash on Delivery</p>
+                <p className="text-sm font-bold text-gray-900">
+                  {codFee > 0 ? `₹${codFee.toLocaleString()} extra for Cash on Delivery` : `₹${prepaidOnlySavings.toLocaleString()} offer is only for online payment`}
+                </p>
                 <p className="text-xs text-gray-600 mt-0.5">
-                  {currentStep === reviewStep && codSaving > codFee
+                  {codFee > 0 && (currentStep === reviewStep && codSaving > codFee
                     ? `COD fee plus a higher COD delivery charge. Pay online and save ₹${codSaving.toLocaleString()}.`
-                    : "This COD fee is added to your total. Pay online and skip it."}
+                    : "This COD fee is added to your total. Pay online and skip it.")}
+                  {prepaidOnlySavings > 0 && `${codFee > 0 ? " " : ""}Paying online also gets ₹${prepaidOnlySavings.toLocaleString()} off - this offer is for prepaid orders only.`}
                 </p>
               </div>
             </div>
@@ -2787,10 +2798,10 @@ const CheckoutPage = () => {
                 {/* Pay Online → primary CTA with fancy Save tooltip.
                     Hidden when COD was already chosen on the way in. */}
                 <div className={`relative ${codOnly ? "hidden" : ""}`}>
-                  {!payBusy && amountsSettled && codSaving > 0 && (
+                  {!payBusy && amountsSettled && onlineSaving > 0 && (
                     <div className="pointer-events-none absolute -top-2.5 right-3 z-10">
                       <span className="savings-tip inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gradient-to-r from-emerald-500 to-emerald-600 text-white text-[10px] font-extrabold shadow-md shadow-emerald-600/40">
-                        <i className="fa-solid fa-bolt text-[8px]" /> SAVE ₹{codSaving}
+                        <i className="fa-solid fa-bolt text-[8px]" /> SAVE ₹{onlineSaving}
                       </span>
                     </div>
                   )}
@@ -2954,10 +2965,10 @@ const CheckoutPage = () => {
 
                   {/* Pay Online - keeps the prepaid savings tooltip */}
                   <div className="relative flex-1 basis-0 min-w-0">
-                    {!payBusy && amountsSettled && codSaving > 0 && (
+                    {!payBusy && amountsSettled && onlineSaving > 0 && (
                       <div className="pointer-events-none absolute -top-[26px] left-1/2 -translate-x-1/2 z-10">
                         <div className="savings-tip relative px-2 py-[3px] rounded-full bg-save text-white text-[9px] font-extrabold tracking-wide shadow-md shadow-save/40 whitespace-nowrap">
-                          <i className="fa-solid fa-bolt text-[8px] mr-0.5" /> SAVE ₹{codSaving}
+                          <i className="fa-solid fa-bolt text-[8px] mr-0.5" /> SAVE ₹{onlineSaving}
                           <span className="absolute left-1/2 -bottom-[3px] -translate-x-1/2 w-1.5 h-1.5 rotate-45 bg-save" />
                         </div>
                       </div>
@@ -3098,7 +3109,7 @@ const CheckoutPage = () => {
               className="mt-3 w-full flex items-center justify-center gap-1.5 rounded-lg bg-emerald-50 border border-emerald-200 py-2 text-[13px] font-bold text-emerald-700 hover:bg-emerald-100 active:scale-[0.99] transition-all disabled:opacity-50"
             >
               <i className="fa-solid fa-bolt text-[11px]" />{" "}
-              {codSaving > 0 ? `Save ₹${codSaving.toLocaleString()} - pay online instead →` : "Pay online instead →"}
+              {onlineSaving > 0 ? `Save ₹${onlineSaving.toLocaleString()} - pay online instead →` : "Pay online instead →"}
             </button>
 
             <button
