@@ -3,17 +3,23 @@ import mongoose from "mongoose";
 const eventSchema = new mongoose.Schema(
   {
     // What happened
-    eventName: { type: String, required: true, index: true },
+    // No single-field indexes on eventName / userId / anonymousId / sessionId: each is the first key of a
+    // compound index below, which serves the same lookups. The old single ones only cost space (Atlas free
+    // tier counts index size in the 512 MB) and write time; they are dropped by the admin repo's
+    // scripts/dropRedundantEventIndexes.js (run by hand). Do not add them back.
+    eventName: { type: String, required: true },
 
     // Who (identity)
-    userId: { type: String, default: null, index: true }, // app userId when logged in
-    anonymousId: { type: String, required: true, index: true }, // persistent device id
-    sessionId: { type: String, default: null, index: true }, // 30-min activity window
+    userId: { type: String, default: null }, // app userId when logged in
+    anonymousId: { type: String, required: true }, // persistent device id
+    sessionId: { type: String, default: null }, // 30-min activity window
 
     // Event payload — flexible per event type (value, items[], coupon, etc.)
     properties: { type: mongoose.Schema.Types.Mixed, default: {} },
 
-    // Page context
+    // Page context. `url` is stored WITHOUT ad click ids / utm_* (see stripTrackingParams in
+    // controller/event.controller.js): those already live in `attribution`, and on ad traffic they were
+    // the biggest part of every event.
     url: { type: String, default: null },
     path: { type: String, default: null },
     referrer: { type: String, default: null },
@@ -36,7 +42,9 @@ const eventSchema = new mongoose.Schema(
     // Sparse: ordinary events leave it unset and are never deduplicated.
     dedupeKey: { type: String, default: undefined },
   },
-  { timestamps: true } // createdAt / updatedAt
+  // createdAt only: events are never updated, so updatedAt and __v were dead weight on every row.
+  // (The server purchase upsert keeps working: createdAt is set on insert.)
+  { timestamps: { createdAt: true, updatedAt: false }, versionKey: false }
 );
 
 // Funnel queries (per event type, time-ordered)
