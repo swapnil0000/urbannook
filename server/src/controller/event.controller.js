@@ -24,6 +24,26 @@ function getClientIp(req) {
   return req.ip || req.socket?.remoteAddress || null;
 }
 
+// Ad click ids and utm_* params. They are already captured once in `attribution` (first touch), so keeping them in
+// every event's url only repeated ~200–400 characters per row on ad traffic. Nothing reads them from `url`; the
+// browser still sends the full page to GA / Meta itself, so third-party tracking is untouched.
+const TRACKING_PARAM_RE = /^(utm_[a-z_]+|fbclid|gclid|gbraid|wbraid|dclid|msclkid|ttclid|twclid|igshid|srsltid|li_fat_id|_gl|_ga|_fbp|_fbc|mc_cid|mc_eid)$/i;
+
+/** Remove tracking params from a url, keep everything else (path, other query params, hash). Bad urls pass through. */
+export function stripTrackingParams(url) {
+  if (!url || typeof url !== "string" || !url.includes("?")) return url;
+  try {
+    const u = new URL(url);
+    let changed = false;
+    for (const key of [...u.searchParams.keys()]) {
+      if (TRACKING_PARAM_RE.test(key)) { u.searchParams.delete(key); changed = true; }
+    }
+    return changed ? u.toString() : url;
+  } catch {
+    return url;
+  }
+}
+
 function normalizeEvent(e, ctx) {
   if (!e || typeof e.eventName !== "string" || !EVENT_NAME_RE.test(e.eventName)) {
     return null;
@@ -35,7 +55,7 @@ function normalizeEvent(e, ctx) {
     sessionId: e.sessionId ? clamp(e.sessionId, 64) : null,
     properties:
       e.properties && typeof e.properties === "object" ? e.properties : {},
-    url: clamp(e.url, 500),
+    url: clamp(stripTrackingParams(e.url), 500),
     path: clamp(e.path, 300),
     referrer: clamp(e.referrer, 500),
     attribution:
