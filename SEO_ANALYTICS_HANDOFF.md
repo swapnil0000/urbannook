@@ -332,3 +332,29 @@ are no longer mounted (`client/src/App.jsx`). From the next deploy:
 - Product page: the design slider was removed earlier the same day, so
   `variant_select` no longer fires from the product page.
 Expect these drops in reports; nothing else in tracking changed.
+
+## 2026-12-03 - Shop All on phones: category rows (branch `feat/shop-mobile-category-rows`)
+
+What changed (storefront client only, no API change):
+- **`/products` on phones (< 768px):** the category pills and the long product grid are
+  hidden with CSS; instead each category is a sideways row (Lamps, LED Katanas, Wooden
+  Katanas, Katana Stands, Action Figures, Decor, Gaming, Superheroes, Kunai) with a
+  "View more" link. Desktop is unchanged. Both versions are in the same HTML (the grid is
+  `hidden md:grid`, the rows `md:hidden`), so the products Shop All loads (the first 24
+  from `getProducts`, prefetched for the HTML; that limit is unchanged) are linked from
+  both. Product cards in the rows are plain `<a href>` links.
+- **Category pages on phones:** the pills row is hidden with CSS (still in the HTML,
+  links still crawlable). Desktop unchanged.
+- **New `?sub=` filter on category pages:** "View more" opens e.g.
+  `/category/anime-katana?sub=ledkatana` (or `katana`, `stands`, `figures`, `kunai`).
+  It shows only that kind and swaps the H1 and breadcrumb (e.g. "LED Katanas").
+  **Canonical stays the plain category URL** (`/category/anime-katana`, no `?sub`), the
+  JSON-LD URLs too, but the JSON-LD ItemList lists only the narrowed products. Because the
+  content differs from the canonical page, `?sub` views are **`noindex, nofollow`**
+  (SEOHead's existing `noIndex`; the product links are on the plain pages anyway). `?sub` is ignored when it is unknown or matches nothing on that category. If
+  you want these indexed as their own pages later, they need their own canonical, title
+  and description - yours to decide.
+- **Analytics:** no new events. Row cards send `select_item` with list `all_products`
+  as before; `view_item_list` still fires once for the whole Shop All list.
+- **Data:** the two katana stand products' `priority` was changed in prod (normal stand
+  3 -> 39, wall mount 39 -> 38) so the normal stand lists first everywhere.

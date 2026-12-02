@@ -45,7 +45,8 @@ const priceSelection = ({ min, max }) => {
   return min !== '' ? `${money(min)}+` : `Up to ${money(max)}`;
 };
 
-const Panel = ({ items, filters, setFilters }) => {
+// `inDrawer`: the phone drawer already says "Filters" in its header, so no second "Filter:" label.
+const Panel = ({ items, filters, setFilters, inDrawer = false }) => {
   const [openSection, setOpenSection] = useState(null);
   const inCount = items.filter((x) => !x.soldOut).length;
   const outCount = items.length - inCount;
@@ -68,7 +69,7 @@ const Panel = ({ items, filters, setFilters }) => {
   return (
     <div>
       <div className="flex items-center justify-between pb-3">
-        <p className="text-[15px] text-muted">Filter:</p>
+        {!inDrawer && <p className="text-[15px] text-muted">Filter:</p>}
         {n > 0 && <button type="button" onClick={() => setFilters(EMPTY_FILTERS)} className="text-xs font-bold text-brand hover:underline">Clear all</button>}
       </div>
       {catCounts.size > 1 && (
@@ -141,7 +142,7 @@ export const ShopFilterButton = ({ items, filters, setFilters, resultCount }) =>
               <p className="font-extrabold text-lg">Filters</p>
               <button type="button" onClick={() => setOpen(false)} aria-label="Close filters" className="text-2xl leading-none">×</button>
             </div>
-            <div className="flex-1"><Panel items={items} filters={filters} setFilters={setFilters} /></div>
+            <div className="flex-1"><Panel items={items} filters={filters} setFilters={setFilters} inDrawer /></div>
             <button type="button" onClick={() => setOpen(false)} className="gl-press mt-4 h-12 bg-brand text-white font-bold text-sm rounded-xl">Show {resultCount} {resultCount === 1 ? 'result' : 'results'}</button>
           </div>
         </div>
@@ -153,25 +154,29 @@ export const ShopFilterButton = ({ items, filters, setFilters, resultCount }) =>
 /** Shop grid sort control. */
 export const ShopSort = ({ value, onChange }) => <SortMenu value={value} options={SORT_OPTIONS} onChange={onChange} />;
 
-/** Applied filters as removable chips above the grid (tap × to drop one). */
-export const ActiveFilterChips = ({ filters, setFilters }) => {
+/** Applied filters as removable chips above the grid (tap × to drop one).
+ *  With `sort` + `setSort`, a chosen sort (anything but the default) is a chip
+ *  too, so it can be undone without reopening the menu; "Clear all" resets both. */
+export const ActiveFilterChips = ({ filters, setFilters, sort, setSort }) => {
+  const sortLabel = setSort && sort && sort !== 'featured' ? SORT_OPTIONS.find((o) => o.key === sort)?.label : null;
   const chips = [
     ...(filters.categories || []).map((c) => ({ key: `c-${c}`, label: CATEGORY_LABEL[c] || c, drop: { categories: filters.categories.filter((x) => x !== c) } })),
     ...(filters.types || []).map((t) => ({ key: `t-${t}`, label: t, drop: { types: filters.types.filter((x) => x !== t) } })),
     filters.inStock && { key: 'in', label: 'In stock', drop: { inStock: false } },
     filters.outOfStock && { key: 'out', label: 'Out of stock', drop: { outOfStock: false } },
     (filters.min !== '' || filters.max !== '') && { key: 'price', label: filters.min && filters.max ? `₹${filters.min} - ₹${filters.max}` : filters.max ? `Up to ₹${filters.max}` : `From ₹${filters.min}`, drop: { min: '', max: '' } },
+    sortLabel && { key: 'sort', label: `Sort: ${sortLabel}`, sort: true },
   ].filter(Boolean);
   if (!chips.length) return null;
   return (
     <div className="mb-3 flex flex-wrap items-center gap-2">
       {chips.map((c) => (
-        <button key={c.key} type="button" onClick={() => setFilters({ ...filters, ...c.drop })} aria-label={`Remove filter ${c.label}`}
+        <button key={c.key} type="button" onClick={() => (c.sort ? setSort('featured') : setFilters({ ...filters, ...c.drop }))} aria-label={c.sort ? `Reset ${c.label}` : `Remove filter ${c.label}`}
           className="inline-flex items-center gap-1.5 rounded-[4px] bg-brand/10 px-3 py-1 text-[12px] font-semibold text-saleDeep hover:bg-brand/20">
           {c.label} <span aria-hidden="true">×</span>
         </button>
       ))}
-      <button type="button" onClick={() => setFilters(EMPTY_FILTERS)} className="text-[12px] font-bold text-brand underline underline-offset-2">Clear all</button>
+      <button type="button" onClick={() => { setFilters(EMPTY_FILTERS); if (sortLabel) setSort('featured'); }} className="text-[12px] font-bold text-brand underline underline-offset-2">Clear all</button>
     </div>
   );
 };
