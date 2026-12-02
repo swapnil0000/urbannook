@@ -1,4 +1,4 @@
-import { useMemo, useEffect } from 'react';
+import { useMemo, useEffect, useRef } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { categoryPath, CATEGORY_LABEL } from '../../utils/categoryUrl';
 import { useGetProductsQuery, useGetCategoriesQuery } from '../../store/api/productsApi';
@@ -14,6 +14,10 @@ import SaleBanner from '../../component/festive/SaleBanner';
 import { ShopFilterSidebar, ShopFilterButton, ShopSort, ActiveFilterChips } from '../../component/ShopFilters';
 import { useSessionState } from '../../hooks/useSessionState';
 import { EMPTY_FILTERS, applyShopFilters, sortShopItems } from '../../utils/shopFilters';
+import { animeRowOf } from '../../utils/shopRows';
+
+// Row order on phones (by row title); rows not listed follow in catalogue order.
+const ROW_ORDER = ['Lamps', 'LED Katanas', 'Wooden Katanas', 'Anime Accessories', 'Action Figures', 'Decor', 'Gaming', 'Superheroes', 'Kunai'];
 
 const productList = (res) => res?.data?.products || res?.data?.listofPublishedProducts || [];
 
@@ -48,6 +52,54 @@ const AllProductsPage = () => {
   const [filters, setFilters] = useSessionState('shop:all:filters', EMPTY_FILTERS);
   const [sort, setSort] = useSessionState('shop:all:sort', 'featured');
   const displayProducts = useMemo(() => sortShopItems(applyShopFilters(chipProducts, filters), sort), [chipProducts, filters, sort]);
+  // Phones, plain Shop All: one sideways row per category, each ending in
+  // "View more" -> that category's page, instead of one long column of every
+  // card (and no pills - the rows are the categories). Desktop keeps the grid;
+  // ?category= / ?tag= links keep the grid on phones too.
+  const rowMode = activeCat === 'All' && !activeTag;
+  // Anime is ~60 cards, mostly katanas, so figures and kunai were buried deep in
+  // one row. It is split by sub-category into its own rows instead, in the order ROW_ORDER sets. Anime products that fit no row go to Anime Accessories (shopRows.js).
+  const rows = useMemo(() => {
+    const m = new Map();
+    const add = (id, title, more, it) => { if (!m.has(id)) m.set(id, { id, title, more, items: [] }); m.get(id).items.push(it); };
+    displayProducts.forEach((it) => {
+      const c = it.p.productCategory || 'Other';
+      // it.group = the product's own name (it.p.productName is the variant's)
+      const sub = c === 'Anime' && animeRowOf({ ...it.p, productName: it.group });
+      if (sub) add(`anime:${sub.key}`, sub.title, sub.more, it);
+      else add(c, CATEGORY_LABEL[c] || c, categoryPath(c), it);
+    });
+    const rank = (r) => { const i = ROW_ORDER.indexOf(r.title); return i === -1 ? ROW_ORDER.length : i; };
+    return [...m.values()].map((r, i) => [r, i]).sort((x, y) => rank(x[0]) - rank(y[0]) || x[1] - y[1]).map(([r]) => r);
+  }, [displayProducts]);
+
+  // A new sort or filter sends every row back to its first card (rows kept
+  // their old sideways scroll, so you stayed mid-row on the new order). Rows slide
+  // back smoothly (only those not already at the start); only the scroll moves - no remount, so nothing re-renders or reloads.
+  const rowsRef = useRef(null);
+  useEffect(() => {
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const frames = [];
+    const rowEls = [...(rowsRef.current?.querySelectorAll('[data-row-scroll]') || [])];
+    rowEls.forEach((el) => {
+      const from = el.scrollLeft;
+      if (from <= 0) return;
+      if (reduce) { el.scrollLeft = 0; return; }
+      // Own rAF slide (~350ms, ease-out) rather than scrollTo smooth: native
+      // smooth scrolling got cancelled by snap-mandatory re-snapping. Snap is
+      // off only while the row slides.
+      el.style.scrollSnapType = 'none';
+      const t0 = performance.now();
+      const step = (t) => {
+        const k = Math.min(1, (t - t0) / 350);
+        el.scrollLeft = from * (1 - (1 - (1 - k) ** 3));
+        if (k < 1) frames.push(requestAnimationFrame(step)); else el.style.scrollSnapType = '';
+      };
+      frames.push(requestAnimationFrame(step));
+    });
+    // a new change mid-slide stops this one; snap goes back on either way
+    return () => { frames.forEach(cancelAnimationFrame); rowEls.forEach((el) => { el.style.scrollSnapType = ''; }); };
+  }, [sort, filters]);
 
   useEffect(() => {
     if (displayProducts.length) trackViewItemList?.({ listName: 'All Products', listId: 'all_products', items: displayProducts.map(({ p }, i) => ({ itemId: p.productId, itemName: p.productName, price: firstVariant(p)?.variantPrice || 0, index: i })) });
@@ -75,7 +127,7 @@ const AllProductsPage = () => {
         {/* the sale, announced once per page (no longer repeated on every card) */}
         <SaleBanner className="mb-4" />
         <h1 className="font-inter text-[32px] md:text-[44px] font-semibold leading-tight tracking-tight">{activeTag === 'best_seller' ? 'Bestsellers' : 'Shop All'}</h1>
-        <nav aria-label="Shop categories">
+        <nav aria-label="Shop categories" className={rowMode ? 'hidden md:block' : undefined}>
           <ScrollRow className="mt-4" activeKey={activeCat} hideControls>
             <button onClick={() => selectCat('All')} aria-current={activeCat === 'All' ? 'page' : undefined} className={chip('All')}>All</button>
             {/* Each pill opens that category's own page (real, indexable URL). */}
@@ -96,7 +148,7 @@ const AllProductsPage = () => {
             <ShopSort value={sort} onChange={setSort} />
           </div>
         )}
-        <ActiveFilterChips filters={filters} setFilters={setFilters} />
+        <ActiveFilterChips filters={filters} setFilters={setFilters} sort={sort} setSort={setSort} />
         {isLoading ? (
           <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2.5 md:gap-4">{[...Array(8)].map((_, i) => <div key={i} className="aspect-[4/5] bg-hair animate-pulse rounded-2xl border border-hair" />)}</div>
         ) : error ? (
@@ -120,13 +172,39 @@ const AllProductsPage = () => {
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2.5 md:gap-4">
+          <>
+          {rowMode && (
+            <div ref={rowsRef} className="md:hidden space-y-6">
+              {rows.map(({ id, title, more, items }) => (
+                <section key={id} aria-label={title}>
+                  {/* header: title left, "View more" on the same line at the right */}
+                  <div className="mb-3 flex items-center justify-between gap-3">
+                    <h2 className="text-[20px] font-semibold leading-tight tracking-tight">{title}</h2>
+                    <Link to={more} aria-label={`View more ${title}`} className="view-more inline-flex min-h-10 shrink-0 items-center text-[11px] font-semibold uppercase tracking-[0.12em] text-ink">
+                      <span>View more</span>
+                    </Link>
+                  </div>
+                  {/* columns sized off the row itself (not 100vw) and the row stays nearly inside the
+                      page padding (-mx-2: a little wider cards), so exactly two cards show and no sliver of a third */}
+                  <div data-row-scroll className="-mx-2 grid grid-flow-col auto-cols-[calc(50%-5px)] gap-2.5 overflow-x-auto gl-hscroll snap-x snap-mandatory">
+                    {items.map(({ key, p, href, soldOut }, i) => (
+                      <div key={key} className="min-w-0 snap-start">
+                        <UnProductCard p={p} href={href} index={i} listId="all_products" listName="All Products" compact outOfStock={soldOut} />
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              ))}
+            </div>
+          )}
+          <div className={`${rowMode ? 'hidden md:grid' : 'grid'} grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2.5 md:gap-4`}>
             {displayProducts.map(({ key, p, href, soldOut }, i) => (
               <RevealCard key={key} index={i}>
               <UnProductCard p={p} href={href} index={i} listId="all_products" listName="All Products" showStock outOfStock={soldOut} />
               </RevealCard>
             ))}
           </div>
+          </>
         )}
         </div>
       </section>

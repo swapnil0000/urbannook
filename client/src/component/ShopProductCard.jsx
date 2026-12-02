@@ -12,11 +12,32 @@ const fitCatalogImage = (event) => {
 
 // One presentation for ordinary product and variant listings. All data and
 // navigation still come from each caller's existing source and handlers.
-const ShopProductCard = ({ href, onClick, title, image, secondaryImage, price, mrp, showStock = false, outOfStock = false }) => {
+// `compact` (Shop All phone rows): only what decides a tap - photo, name,
+// price, MRP, discount (beside the price, never over the photo - it hid
+// part of the lamp shots); "In stock" is dropped (the normal
+// case) and only "Sold out" is shown, on the photo.
+const ShopProductCard = ({ href, onClick, title, image, secondaryImage, price, mrp, showStock = false, outOfStock = false, compact = false }) => {
   const sellingPrice = Number(price || 0);
   const originalPrice = Number(mrp || 0);
   const discounted = sellingPrice > 0 && originalPrice > sellingPrice;
   const discount = discounted ? Math.round(((originalPrice - sellingPrice) / originalPrice) * 100) : 0;
+
+  if (compact) return (
+    <Link to={href} onClick={onClick} className="gl-pcard group flex h-full min-w-0 flex-col overflow-hidden rounded-xl bg-white">
+      <div className="relative aspect-square w-full overflow-hidden bg-white">
+        <img src={image} alt={title} loading="lazy" decoding="async" className={`h-full w-full object-cover ${outOfStock ? 'opacity-50' : ''}`} onLoad={fitCatalogImage} onError={(event) => { event.currentTarget.src = '/assets/logo.webp'; }} />
+        {outOfStock && <span className="absolute left-2 top-2 rounded-full bg-ink px-2 py-0.5 text-[10px] font-semibold text-white">Sold out</span>}
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col px-2.5 pb-2.5 pt-2">
+        <h3 title={title} className="line-clamp-2 break-words text-[13px] font-medium leading-snug text-ink">{title}</h3>
+        <div className="mt-auto flex items-baseline gap-1 whitespace-nowrap pt-1">
+          <span className="text-[14px] font-semibold text-ink">{inr(sellingPrice)}</span>
+          {discounted && <span className="text-[11px] text-faint line-through">{inr(originalPrice)}</span>}
+          {discounted && <span className="ml-1 rounded bg-brand/10 px-1 py-px text-[11px] font-bold text-brand">{discount}% off</span>}
+        </div>
+      </div>
+    </Link>
+  );
 
   return (
     <Link to={href} onClick={onClick} className="gl-pcard shop-product-card group flex h-full min-w-0 flex-col overflow-hidden border border-hair bg-white">
