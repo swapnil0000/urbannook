@@ -338,7 +338,7 @@ Expect these drops in reports; nothing else in tracking changed.
 What changed (storefront client only, no API change):
 - **`/products` on phones (< 768px):** the category pills and the long product grid are
   hidden with CSS; instead each category is a sideways row (Lamps, LED Katanas, Wooden
-  Katanas, Katana Stands, Action Figures, Decor, Gaming, Superheroes, Kunai) with a
+  Katanas, Anime Accessories, Action Figures, Decor, Gaming, Superheroes, Kunai) with a
   "View more" link. Desktop is unchanged. Both versions are in the same HTML (the grid is
   `hidden md:grid`, the rows `md:hidden`), so the products Shop All loads (the first 24
   from `getProducts`, prefetched for the HTML; that limit is unchanged) are linked from
@@ -346,7 +346,8 @@ What changed (storefront client only, no API change):
 - **Category pages on phones:** the pills row is hidden with CSS (still in the HTML,
   links still crawlable). Desktop unchanged.
 - **New `?sub=` filter on category pages:** "View more" opens e.g.
-  `/category/anime-katana?sub=ledkatana` (or `katana`, `stands`, `figures`, `kunai`).
+  `/category/anime-katana?sub=ledkatana` (or `katana`, `accessories`, `figures`, `kunai`;
+  Anime Accessories = katana stands plus any Anime product that fits no other row).
   It shows only that kind and swaps the H1 and breadcrumb (e.g. "LED Katanas").
   **Canonical stays the plain category URL** (`/category/anime-katana`, no `?sub`), the
   JSON-LD URLs too, but the JSON-LD ItemList lists only the narrowed products. Because the

@@ -17,7 +17,7 @@ import { EMPTY_FILTERS, applyShopFilters, sortShopItems } from '../../utils/shop
 import { animeRowOf } from '../../utils/shopRows';
 
 // Row order on phones (by row title); rows not listed follow in catalogue order.
-const ROW_ORDER = ['Lamps', 'LED Katanas', 'Wooden Katanas', 'Katana Stands', 'Action Figures', 'Decor', 'Gaming', 'Superheroes', 'Kunai'];
+const ROW_ORDER = ['Lamps', 'LED Katanas', 'Wooden Katanas', 'Anime Accessories', 'Action Figures', 'Decor', 'Gaming', 'Superheroes', 'Kunai'];
 
 const productList = (res) => res?.data?.products || res?.data?.listofPublishedProducts || [];
 
@@ -58,7 +58,7 @@ const AllProductsPage = () => {
   // ?category= / ?tag= links keep the grid on phones too.
   const rowMode = activeCat === 'All' && !activeTag;
   // Anime is ~60 cards, mostly katanas, so figures and kunai were buried deep in
-  // one row. It is split by sub-category into its own rows instead, in the order ROW_ORDER sets. Sub-categories not listed here stay in the plain Anime row.
+  // one row. It is split by sub-category into its own rows instead, in the order ROW_ORDER sets. Anime products that fit no row go to Anime Accessories (shopRows.js).
   const rows = useMemo(() => {
     const m = new Map();
     const add = (id, title, more, it) => { if (!m.has(id)) m.set(id, { id, title, more, items: [] }); m.get(id).items.push(it); };
