@@ -1004,3 +1004,9 @@ html::-webkit-scrollbar,.un-scroll::-webkit-scrollbar{width:8px;height:8px}
 html::-webkit-scrollbar-track,.un-scroll::-webkit-scrollbar-track{background:transparent}
 html::-webkit-scrollbar-thumb,.un-scroll::-webkit-scrollbar-thumb{background:rgb(var(--gl-ink)/.35);border-radius:999px;border:2px solid transparent;background-clip:padding-box}
 html::-webkit-scrollbar-thumb:hover,.un-scroll::-webkit-scrollbar-thumb:hover{background:rgb(var(--gl-brand));background-clip:padding-box}
+
+/* Shop All phone rows: "View more" next to the row title. Small caps-style
+   label; a tap gives a small press. Plain CSS. */
+.view-more{transition:transform .15s ease}
+.view-more:active{transform:scale(.96)}
+@media (prefers-reduced-motion:reduce){.view-more{transition:none}}

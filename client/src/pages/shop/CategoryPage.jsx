@@ -14,6 +14,7 @@ import { shopPills } from '../../utils/shopPills';
 import { CATEGORY_LABEL } from '../../utils/categoryUrl';
 import NotFound from '../NotFound';
 import { trackViewItemList } from '../../utils/analytics';
+import { subRow } from '../../utils/shopRows';
 
 const SITE = 'https://www.urbannook.in';
 
@@ -55,7 +56,13 @@ const CategoryPage = () => {
   const stories = storiesRes?.data || [];
 
   const category = data?.data;
-  const allItems = useMemo(() => toItems(category?.products), [category]);
+  // ?sub=ledkatana (Shop All's "LED Katanas" row → View more): only that
+  // sub-category's products. Unknown values are ignored (whole page shows).
+  // ignored when nothing on this category matches (e.g. /category/lamp?sub=kunai)
+  const asked = subRow(searchParams.get('sub'));
+  const row = asked && (category?.products || []).some((p) => asked.match(p)) ? asked : null;
+  const sub = row?.key || null;
+  const allItems = useMemo(() => toItems((category?.products || []).filter((p) => !row || row.match(p))), [category, row]);
   // Availability / price filters: client state only (see ShopFilters), reset per category.
   const [filters, setFilters] = useSessionState(`shop:${slug}:filters`, EMPTY_FILTERS);
   const [sort, setSort] = useSessionState(`shop:${slug}:sort`, 'featured');
@@ -96,7 +103,9 @@ const CategoryPage = () => {
   const { name, indexable } = category;
   const copy = pageCopy(category);
   const basePath = `/category/${category.slug}`;
+  // canonical/SEO URL never carries ?sub (same page, narrowed); in-page links keep it
   const pagePath = (n) => (n > 1 ? `${basePath}?page=${n}` : basePath);
+  const navPath = (n) => (sub ? `${basePath}?sub=${sub}${n > 1 ? `&page=${n}` : ''}` : pagePath(n));
 
   // Defaults (pageCopy above); Admin → SEO Pages (/category/<slug>) can override
   // them, and adds the intro text + FAQs above the footer (SeoPageContent).
@@ -128,19 +137,23 @@ const CategoryPage = () => {
         url={pagePath(page)}
         image={category.image || undefined}
         // Fewer than 3 items is a thin page: keep it out of the index until it grows.
-        noIndex={!indexable}
+        // ?sub views show a narrowed list under the plain canonical: noindex (SEOHead: noindex, nofollow)
+        noIndex={!indexable || !!row}
         structuredData={structuredData}
       />
 
       <div className="max-w-[1280px] mx-auto px-5 pt-5 md:pt-8">
         <nav aria-label="Breadcrumb" className="text-[12px] md:text-[13px] text-faint mb-3">
-          <Link to="/" className="hover:text-brand">Home</Link> / <Link to="/products" className="hover:text-brand">Shop</Link> / <span className="text-ink">{name}</span>
+          <Link to="/" className="hover:text-brand">Home</Link> / <Link to="/products" className="hover:text-brand">Shop</Link> / {row
+            ? <><Link to={basePath} className="hover:text-brand">{name}</Link> / <span className="text-ink">{row.title}</span></>
+            : <span className="text-ink">{name}</span>}
         </nav>
         {/* the sale, announced once per page (no longer repeated on every card) */}
         <SaleBanner className="mb-4" />
-        <h1 className="font-inter text-[32px] md:text-[44px] font-semibold leading-tight tracking-tight">{copy.h1}</h1>
+        <h1 className="font-inter text-[32px] md:text-[44px] font-semibold leading-tight tracking-tight">{row ? row.title : copy.h1}</h1>
+        {/* phones: no pills (same as Shop All); desktop keeps them */}
         {pills.length > 0 && (
-          <nav aria-label="Shop categories">
+          <nav aria-label="Shop categories" className="hidden md:block">
             <ScrollRow className="mt-4" activeKey={slug} hideControls>
               <Link to="/products" className="shop-category-pill gl-press flex min-h-10 shrink-0 items-center justify-center px-3 py-2 text-center text-[13px] font-medium leading-tight whitespace-nowrap bg-white border border-hair hover:border-ink">All</Link>
               {/* same fixed order as Shop All; the current one is highlighted in place */}
@@ -161,7 +174,7 @@ const CategoryPage = () => {
           <p className="ml-auto whitespace-nowrap text-xs text-muted sm:text-sm">{items.length} of {allItems.length} items</p>
           <ShopSort value={sort} onChange={setSort} />
         </div>
-        <ActiveFilterChips filters={filters} setFilters={setFilters} />
+        <ActiveFilterChips filters={filters} setFilters={setFilters} sort={sort} setSort={setSort} />
         {items.length === 0 && (
           <div className="text-center py-20 border border-hair bg-white">
             <p className="font-extrabold text-lg">No products match these filters</p>
@@ -186,13 +199,13 @@ const CategoryPage = () => {
 
         {totalPages > 1 && (
           <nav aria-label="Pagination" className="flex items-center justify-center gap-2 mt-10">
-            {page > 1 && <Link to={pagePath(page - 1)} rel="prev" className="px-4 py-2 border border-hair rounded-lg text-sm font-semibold hover:border-ink">Previous</Link>}
+            {page > 1 && <Link to={navPath(page - 1)} rel="prev" className="px-4 py-2 border border-hair rounded-lg text-sm font-semibold hover:border-ink">Previous</Link>}
             {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
               n === page
                 ? <span key={n} aria-current="page" className="px-3.5 py-2 rounded-lg text-sm font-bold bg-ink text-white">{n}</span>
-                : <Link key={n} to={pagePath(n)} className="px-3.5 py-2 border border-hair rounded-lg text-sm font-semibold hover:border-ink">{n}</Link>
+                : <Link key={n} to={navPath(n)} className="px-3.5 py-2 border border-hair rounded-lg text-sm font-semibold hover:border-ink">{n}</Link>
             ))}
-            {page < totalPages && <Link to={pagePath(page + 1)} rel="next" className="px-4 py-2 border border-hair rounded-lg text-sm font-semibold hover:border-ink">Next</Link>}
+            {page < totalPages && <Link to={navPath(page + 1)} rel="next" className="px-4 py-2 border border-hair rounded-lg text-sm font-semibold hover:border-ink">Next</Link>}
           </nav>
         )}
         </div>
