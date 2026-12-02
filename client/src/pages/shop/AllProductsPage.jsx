@@ -180,7 +180,7 @@ const AllProductsPage = () => {
                   {/* header: title left, "View more" on the same line at the right */}
                   <div className="mb-3 flex items-center justify-between gap-3">
                     <h2 className="text-[20px] font-semibold leading-tight tracking-tight">{title}</h2>
-                    <Link to={more} aria-label={`View more ${title}`} className="view-more inline-flex min-h-10 shrink-0 items-center gap-1.5 text-[13px] font-semibold text-ink">
+                    <Link to={more} aria-label={`View more ${title}`} className="view-more inline-flex min-h-10 shrink-0 items-center text-[11px] font-semibold uppercase tracking-[0.12em] text-ink">
                       <span>View more</span>
                     </Link>
                   </div>
