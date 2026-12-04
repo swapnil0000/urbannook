@@ -41,7 +41,7 @@ import SaleTag from '../../component/festive/SaleTag';
 import { useSiteCampaignState } from '../../hooks/useSiteCampaign';
 import SaleDealBox from '../../component/festive/SaleDealBox';
 import { shortVariantNames } from '../../utils/variantShortName';
-import { variantOptionGroups, pickVariant } from '../../utils/variantOptions';
+import { variantOptionGroups, pickVariant, optionVariantTitle } from '../../utils/variantOptions';
 
 import ProductQuestions from '../../component/support/ProductQuestions';
 
@@ -753,12 +753,11 @@ const ProductDetailPage = () => {
   const variantPage = hasDesignVariants && urlVariant ? urlVariant : null;
   // Option-style names ("Size: Small (66 cm) · Bud colour: Pink") read as
   // "Cigarette Floor Lamp – Small (66 cm) · Pink" wherever a title is needed.
-  const optName = (n) => {
-    const c = optionGroups?.choices.find((x) => x.variant.variantName === n);
-    return c ? `${product.productName} – ${c.values.join(' · ')}` : n;
-  };
+  const optName = (n) => optionVariantTitle(product.productName, optionGroups, n);
+  // The option values already say what a sub tag would ("Pink · 66 cm"), so
+  // option-style variants get no "(sub tag)" suffix.
   const seoTitle = variantPage
-    ? `${optName(variantPage.variantName)}${variantPage.variantSubTag ? ` (${variantPage.variantSubTag})` : ''}`
+    ? `${optName(variantPage.variantName)}${variantPage.variantSubTag && !optionGroups ? ` (${variantPage.variantSubTag})` : ''}`
     : urlVariantSku && selectedVariant && selectedVariant !== 'N/A' ? optName(selectedVariant) : product.productName;
   const seoUrl = variantPage ? `/product/${product.productId}/${encodeURIComponent(variantPage.sku)}` : `/product/${product.productId}`;
   // The selected design is the shopper-facing title on both the product URL

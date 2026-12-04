@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { variantOptionGroups, pickVariant } from '../variantOptions';
+import { variantOptionGroups, pickVariant, optionVariantTitle } from '../variantOptions';
 
 const v = (variantName, sku) => ({ variantName, sku });
 const lamp = [
@@ -24,6 +24,14 @@ describe('variantOptionGroups', () => {
     expect(variantOptionGroups([v('Size: S · Bud colour: Pink'), v('Bud colour: Pink · Size: S')])).toBeNull();
     expect(variantOptionGroups([v('Size: S · Bud colour: Pink'), v('Size: M')])).toBeNull();
     expect(variantOptionGroups([lamp[0]])).toBeNull();
+  });
+});
+
+describe('optionVariantTitle', () => {
+  it('titles option-style variants with the product name and leaves others alone', () => {
+    const g = variantOptionGroups(lamp);
+    expect(optionVariantTitle('Cigarette Floor Lamp', g, lamp[3].variantName)).toBe('Cigarette Floor Lamp – Medium (100 cm) · Yellow');
+    expect(optionVariantTitle('Brake Caliper Lamp', null, 'BMW-Inspired Brake Caliper Lamp')).toBe('BMW-Inspired Brake Caliper Lamp');
   });
 });
 
