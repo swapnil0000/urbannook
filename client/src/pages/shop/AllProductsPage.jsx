@@ -1,6 +1,6 @@
 import { useMemo, useEffect, useRef } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
-import { categoryPath, CATEGORY_LABEL } from '../../utils/categoryUrl';
+import { categoryPath, CATEGORY_LABEL, toCategorySlug, sortByCategoryPriority } from '../../utils/categoryUrl';
 import { useGetProductsQuery, useGetCategoriesQuery } from '../../store/api/productsApi';
 import SEOHead from '../../component/SEOHead';
 import UnProductCard from '../../component/UnProductCard';
@@ -14,10 +14,8 @@ import SaleBanner from '../../component/festive/SaleBanner';
 import { ShopFilterSidebar, ShopFilterButton, ShopSort, ActiveFilterChips } from '../../component/ShopFilters';
 import { useSessionState } from '../../hooks/useSessionState';
 import { EMPTY_FILTERS, applyShopFilters, sortShopItems } from '../../utils/shopFilters';
-import { animeRowOf } from '../../utils/shopRows';
+import { animeRowOf, ANIME_ROWS } from '../../utils/shopRows';
 
-// Row order on phones (by row title); rows not listed follow in catalogue order.
-const ROW_ORDER = ['Lamps', 'LED Katanas', 'Wooden Katanas', 'Anime Accessories', 'Action Figures', 'Decor', 'Gaming', 'Superheroes', 'Kunai'];
 
 const productList = (res) => res?.data?.products || res?.data?.listofPublishedProducts || [];
 
@@ -57,21 +55,44 @@ const AllProductsPage = () => {
   // card (and no pills - the rows are the categories). Desktop keeps the grid;
   // ?category= / ?tag= links keep the grid on phones too.
   const rowMode = activeCat === 'All' && !activeTag;
-  // Anime is ~60 cards, mostly katanas, so figures and kunai were buried deep in
-  // one row. It is split by sub-category into its own rows instead, in the order ROW_ORDER sets. Anime products that fit no row go to Anime Accessories (shopRows.js).
-  const rows = useMemo(() => {
-    const m = new Map();
-    const add = (id, title, more, it) => { if (!m.has(id)) m.set(id, { id, title, more, items: [] }); m.get(id).items.push(it); };
+  // Phone rows are grouped by category (CATEGORY_PRIORITY order: Lamps, Anime,
+  // Decor, Gaming, then the rest). A category is one row, unless it is split into
+  // sub rows under its own heading:
+  //  - Anime: by kind (shopRows.js: LED Katanas, Wooden Katanas, Action Figures, Kunai, Anime Accessories);
+  //  - a category whose sub-categories the admin turned on (Admin → Categories →
+  //    "Show sub-categories on the website", e.g. Lamps → Desk Lamps, Floor Lamps):
+  //    one row per sub, in the admin's sub order, no code change. Its products that
+  //    fit no sub go to a last "More <category>" row.
+  const catMeta = useMemo(() => new Map((catRes?.data || []).filter((c) => c.kind === 'category').map((c) => [c.slug, c])), [catRes]);
+  const groups = useMemo(() => {
+    const g = new Map();
+    const group = (c) => {
+      if (!g.has(c)) {
+        const subs = catMeta.get(toCategorySlug(c))?.subcategories || [];
+        g.set(c, { id: c, title: CATEGORY_LABEL[c] || c, more: categoryPath(c), split: c === 'Anime' || subs.length > 0, subs, rows: new Map() });
+      }
+      return g.get(c);
+    };
+    const add = (gr, id, title, more, rank, it) => { if (!gr.rows.has(id)) gr.rows.set(id, { id, title, more, rank, items: [] }); gr.rows.get(id).items.push(it); };
     displayProducts.forEach((it) => {
       const c = it.p.productCategory || 'Other';
-      // it.group = the product's own name (it.p.productName is the variant's)
-      const sub = c === 'Anime' && animeRowOf({ ...it.p, productName: it.group });
-      if (sub) add(`anime:${sub.key}`, sub.title, sub.more, it);
-      else add(c, CATEGORY_LABEL[c] || c, categoryPath(c), it);
+      const gr = group(c);
+      if (c === 'Anime') {
+        // it.group = the product's own name (it.p.productName is the variant's)
+        const r = animeRowOf({ ...it.p, productName: it.group });
+        if (r) return add(gr, `anime:${r.key}`, r.title, r.more, ANIME_ROWS.indexOf(r), it);
+      }
+      if (gr.subs.length) {
+        const key = toCategorySlug(it.p.productSubCategory);
+        const i = gr.subs.findIndex((x) => (x.matchKeys || []).includes(key));
+        if (i !== -1) { const x = gr.subs[i]; return add(gr, `${c}:${x.slug}`, x.name, `${gr.more}/${x.slug}`, i, it); }
+        return add(gr, `${c}:_more`, `More ${gr.title}`, gr.more, gr.subs.length, it);
+      }
+      add(gr, c, gr.title, gr.more, 0, it);
     });
-    const rank = (r) => { const i = ROW_ORDER.indexOf(r.title); return i === -1 ? ROW_ORDER.length : i; };
-    return [...m.values()].map((r, i) => [r, i]).sort((x, y) => rank(x[0]) - rank(y[0]) || x[1] - y[1]).map(([r]) => r);
-  }, [displayProducts]);
+    return sortByCategoryPriority([...g.values()], (x) => x.id)
+      .map((x) => ({ ...x, rows: [...x.rows.values()].map((r, i) => [r, i]).sort((a, b) => a[0].rank - b[0].rank || a[1] - b[1]).map(([r]) => r) }));
+  }, [displayProducts, catMeta]);
 
   // A new sort or filter sends every row back to its first card (rows kept
   // their old sideways scroll, so you stayed mid-row on the new order). Rows slide
@@ -113,6 +134,28 @@ const AllProductsPage = () => {
   };
 
   const chip = (c) => `shop-category-pill gl-press flex min-h-10 shrink-0 items-center justify-center px-3 py-2 text-center text-[13px] font-medium leading-tight whitespace-nowrap transition-colors ${activeCat === c ? 'bg-brand text-white' : 'bg-white border border-hair hover:border-ink'}`;
+
+
+  const row = ({ id, title, more, items }, H = 'h2') => (
+    <section key={id} aria-label={title}>
+      {/* header: title left, "View more" on the same line at the right */}
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <H className={H === 'h2' ? 'text-[28px] font-bold leading-tight tracking-tight' : 'text-[16px] font-semibold leading-tight'}>{title}</H>
+        <Link to={more} aria-label={`View more ${title}`} className="view-more inline-flex min-h-10 shrink-0 items-center text-[11px] font-semibold uppercase tracking-[0.12em] text-ink">
+          <span>View more</span>
+        </Link>
+      </div>
+      {/* columns sized off the row itself (not 100vw) and the row stays nearly inside the
+          page padding (-mx-2: a little wider cards), so exactly two cards show and no sliver of a third */}
+      <div data-row-scroll className="-mx-2 grid grid-flow-col auto-cols-[calc(50%-5px)] gap-2.5 overflow-x-auto gl-hscroll snap-x snap-mandatory">
+        {items.map(({ key, p, href, soldOut }, i) => (
+          <div key={key} className="min-w-0 snap-start">
+            <UnProductCard p={p} href={href} index={i} listId="all_products" listName="All Products" compact outOfStock={soldOut} />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
 
   return (
     <div className="shop-listing-page font-inter bg-paper text-ink min-h-screen">
@@ -175,26 +218,13 @@ const AllProductsPage = () => {
           <>
           {rowMode && (
             <div ref={rowsRef} className="md:hidden space-y-6">
-              {rows.map(({ id, title, more, items }) => (
-                <section key={id} aria-label={title}>
-                  {/* header: title left, "View more" on the same line at the right */}
-                  <div className="mb-3 flex items-center justify-between gap-3">
-                    <h2 className="text-[20px] font-semibold leading-tight tracking-tight">{title}</h2>
-                    <Link to={more} aria-label={`View more ${title}`} className="view-more inline-flex min-h-10 shrink-0 items-center text-[11px] font-semibold uppercase tracking-[0.12em] text-ink">
-                      <span>View more</span>
-                    </Link>
-                  </div>
-                  {/* columns sized off the row itself (not 100vw) and the row stays nearly inside the
-                      page padding (-mx-2: a little wider cards), so exactly two cards show and no sliver of a third */}
-                  <div data-row-scroll className="-mx-2 grid grid-flow-col auto-cols-[calc(50%-5px)] gap-2.5 overflow-x-auto gl-hscroll snap-x snap-mandatory">
-                    {items.map(({ key, p, href, soldOut }, i) => (
-                      <div key={key} className="min-w-0 snap-start">
-                        <UnProductCard p={p} href={href} index={i} listId="all_products" listName="All Products" compact outOfStock={soldOut} />
-                      </div>
-                    ))}
-                  </div>
+              {groups.map((gr) => (gr.split ? (
+                // split category: just its name, then one row per sub (each with its own "View more")
+                <section key={gr.id} aria-label={gr.title} className="space-y-3">
+                  <h2 className="text-[28px] font-bold leading-tight tracking-tight">{gr.title}</h2>
+                  {gr.rows.map((r) => row(r, 'h3'))}
                 </section>
-              ))}
+              ) : gr.rows.map((r) => row(r))))}
             </div>
           )}
           <div className={`${rowMode ? 'hidden md:grid' : 'grid'} grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2.5 md:gap-4`}>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { useGetCategoryBySlugQuery, useGetCategoriesQuery, useGetBlogPostsQuery } from '../../store/api/productsApi';
 import SEOHead from '../../component/SEOHead';
 import UnProductCard from '../../component/UnProductCard';
@@ -11,7 +11,7 @@ import { useSessionState } from '../../hooks/useSessionState';
 import { EMPTY_FILTERS, applyShopFilters, sortShopItems } from '../../utils/shopFilters';
 import { toItems } from '../../utils/shopItems';
 import { shopPills } from '../../utils/shopPills';
-import { CATEGORY_LABEL } from '../../utils/categoryUrl';
+import { CATEGORY_LABEL, toCategorySlug } from '../../utils/categoryUrl';
 import NotFound from '../NotFound';
 import { trackViewItemList } from '../../utils/analytics';
 import { subRow } from '../../utils/shopRows';
@@ -46,7 +46,8 @@ const pageCopy = ({ kind, slug, name, itemCount }) => {
 const PER_PAGE = 24;
 
 const CategoryPage = () => {
-  const { slug } = useParams();
+  // :sub = a sub-category page (/category/lamp/desk-lamps), subs from Admin → Categories
+  const { slug, sub: subParam } = useParams();
   const [searchParams] = useSearchParams();
   const { data, isLoading, error } = useGetCategoryBySlugQuery(slug);
   const { data: allRes } = useGetCategoriesQuery();
@@ -56,16 +57,25 @@ const CategoryPage = () => {
   const stories = storiesRes?.data || [];
 
   const category = data?.data;
+  // DB sub-categories (server buildSubcategories; empty unless the admin turned them on for this category)
+  const subs = category?.subcategories || [];
+  const dbSub = subParam ? subs.find((x) => x.slug === subParam) : null;
+  // a renamed sub's old URL → its current one
+  const movedSub = subParam && !dbSub ? subs.find((x) => (x.previousSlugs || []).includes(subParam)) : null;
+  // old-style ?sub=<admin slug or name> on a category that has DB subs → that sub's own page
+  const legacySub = !subParam ? searchParams.get('sub') : null;
+  const legacyDbSub = legacySub ? subs.find((x) => (x.matchKeys || []).includes(toCategorySlug(legacySub)) || x.slug === legacySub) : null;
+  const subIds = useMemo(() => (dbSub ? new Set(dbSub.productIds || []) : null), [dbSub]);
   // ?sub=ledkatana (Shop All's "LED Katanas" row → View more): only that
   // sub-category's products. Unknown values are ignored (whole page shows).
   // ignored when nothing on this category matches (e.g. /category/lamp?sub=kunai)
-  const asked = subRow(searchParams.get('sub'));
+  const asked = subParam ? null : subRow(searchParams.get('sub'));
   const row = asked && (category?.products || []).some((p) => asked.match(p)) ? asked : null;
   const sub = row?.key || null;
-  const allItems = useMemo(() => toItems((category?.products || []).filter((p) => !row || row.match(p))), [category, row]);
+  const allItems = useMemo(() => toItems((category?.products || []).filter((p) => (!row || row.match(p)) && (!subIds || subIds.has(p.productId)))), [category, row, subIds]);
   // Availability / price filters: client state only (see ShopFilters), reset per category.
-  const [filters, setFilters] = useSessionState(`shop:${slug}:filters`, EMPTY_FILTERS);
-  const [sort, setSort] = useSessionState(`shop:${slug}:sort`, 'featured');
+  const [filters, setFilters] = useSessionState(`shop:${slug}${subParam ? `/${subParam}` : ''}:filters`, EMPTY_FILTERS);
+  const [sort, setSort] = useSessionState(`shop:${slug}${subParam ? `/${subParam}` : ''}:sort`, 'featured');
   // Filters and sort start fresh on every category.
   const items = useMemo(() => sortShopItems(applyShopFilters(allItems, filters), sort), [allItems, filters, sort]);
   const totalPages = Math.max(1, Math.ceil(items.length / PER_PAGE));
@@ -74,20 +84,22 @@ const CategoryPage = () => {
   // Chips: every other page that is worth a visit (indexable), categories first.
   const pills = useMemo(() => shopPills(allRes?.data || [], slug), [allRes, slug]);
 
-  useEffect(() => { window.scrollTo(0, 0); }, [slug, page]);
+  useEffect(() => { window.scrollTo(0, 0); }, [slug, subParam, page]);
   useEffect(() => {
     if (!category || !pageItems.length) return;
     trackViewItemList?.({
-      listName: `Category: ${category.name}`,
-      listId: `category_${category.slug}`,
+      listName: `Category: ${category.name}${dbSub ? ` > ${dbSub.name}` : ''}`,
+      listId: `category_${category.slug}${dbSub ? `_${dbSub.slug}` : ''}`,
       items: pageItems.map(({ p }, i) => ({ itemId: p.productId, itemName: p.productName, price: p.variantDetails?.[0]?.variantPrice || 0, index: i })),
     });
-  }, [category, pageItems]);
+  }, [category, dbSub, pageItems]);
 
   if (isLoading) {
     return <div className="min-h-[70vh] grid place-items-center bg-surface"><div className="w-12 h-12 border-2 border-brand border-t-transparent rounded-full animate-spin" /></div>;
   }
-  if (error?.status === 404 || (!error && !category)) return <NotFound />;
+  if (category && movedSub) return <Navigate replace to={`/category/${category.slug}/${movedSub.slug}`} />;
+  if (category && legacyDbSub) return <Navigate replace to={`/category/${category.slug}/${legacyDbSub.slug}`} />;
+  if (error?.status === 404 || (!error && !category) || (subParam && !dbSub)) return <NotFound />;
   if (error) {
     return (
       <div className="min-h-[70vh] grid place-items-center bg-surface font-inter text-center px-5">
@@ -100,9 +112,12 @@ const CategoryPage = () => {
     );
   }
 
-  const { name, indexable } = category;
-  const copy = pageCopy(category);
-  const basePath = `/category/${category.slug}`;
+  const { name: catName } = category;
+  const name = dbSub ? dbSub.name : catName;
+  const indexable = dbSub ? dbSub.indexable : category.indexable;
+  const copy = dbSub ? pageCopy({ kind: 'category', slug: dbSub.slug, name: dbSub.name, itemCount: dbSub.itemCount }) : pageCopy(category);
+  const catPath = `/category/${category.slug}`;
+  const basePath = dbSub ? `${catPath}/${dbSub.slug}` : catPath;
   // canonical/SEO URL never carries ?sub (same page, narrowed); in-page links keep it
   const pagePath = (n) => (n > 1 ? `${basePath}?page=${n}` : basePath);
   const navPath = (n) => (sub ? `${basePath}?sub=${sub}${n > 1 ? `&page=${n}` : ''}` : pagePath(n));
@@ -124,7 +139,8 @@ const CategoryPage = () => {
       itemListElement: [
         { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE}/` },
         { '@type': 'ListItem', position: 2, name: 'Shop', item: `${SITE}/products` },
-        { '@type': 'ListItem', position: 3, name, item: `${SITE}${basePath}` },
+        { '@type': 'ListItem', position: 3, name: CATEGORY_LABEL[catName] || catName, item: `${SITE}${catPath}` },
+        ...(dbSub ? [{ '@type': 'ListItem', position: 4, name, item: `${SITE}${basePath}` }] : []),
       ],
     },
   ];
@@ -144,13 +160,28 @@ const CategoryPage = () => {
 
       <div className="max-w-[1280px] mx-auto px-5 pt-5 md:pt-8">
         <nav aria-label="Breadcrumb" className="text-[12px] md:text-[13px] text-faint mb-3">
-          <Link to="/" className="hover:text-brand">Home</Link> / <Link to="/products" className="hover:text-brand">Shop</Link> / {row
+          <Link to="/" className="hover:text-brand">Home</Link> / <Link to="/products" className="hover:text-brand">Shop</Link> / {dbSub
+            ? <><Link to={catPath} className="hover:text-brand">{CATEGORY_LABEL[catName] || catName}</Link> / <span className="text-ink">{name}</span></>
+            : row
             ? <><Link to={basePath} className="hover:text-brand">{name}</Link> / <span className="text-ink">{row.title}</span></>
             : <span className="text-ink">{name}</span>}
         </nav>
         {/* the sale, announced once per page (no longer repeated on every card) */}
         <SaleBanner className="mb-4" />
         <h1 className="font-inter text-[32px] md:text-[44px] font-semibold leading-tight tracking-tight">{row ? row.title : copy.h1}</h1>
+        {/* sub-categories of this category (Admin → Categories), on every screen size: All · Desk Lamps · Floor Lamps */}
+        {subs.length > 0 && (
+          <nav aria-label={`${CATEGORY_LABEL[catName] || catName} types`}>
+            <ScrollRow className="mt-4" activeKey={dbSub?.slug || 'all'} hideControls>
+              <Link to={catPath} aria-current={!dbSub ? 'page' : undefined}
+                className={`shop-category-pill gl-press flex min-h-10 shrink-0 items-center justify-center px-3 py-2 text-center text-[13px] font-medium leading-tight whitespace-nowrap border ${!dbSub ? 'bg-brand text-white border-brand' : 'bg-white border-hair hover:border-ink'}`}>All {CATEGORY_LABEL[catName] || catName}</Link>
+              {subs.map((x) => (
+                <Link key={x.slug} to={`${catPath}/${x.slug}`} aria-current={dbSub?.slug === x.slug ? 'page' : undefined}
+                  className={`shop-category-pill gl-press flex min-h-10 shrink-0 items-center justify-center px-3 py-2 text-center text-[13px] font-medium leading-tight whitespace-nowrap border ${dbSub?.slug === x.slug ? 'bg-brand text-white border-brand' : 'bg-white border-hair hover:border-ink'}`}>{x.name}</Link>
+              ))}
+            </ScrollRow>
+          </nav>
+        )}
         {/* phones: no pills (same as Shop All); desktop keeps them */}
         {pills.length > 0 && (
           <nav aria-label="Shop categories" className="hidden md:block">

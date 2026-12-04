@@ -55,10 +55,66 @@ export const buildCategories = (products, categoryDocs = []) => {
   }
 
   const categories = [...out.values()]
-    .map((c) => ({ ...c, kind: "category", indexable: c.itemCount >= MIN_INDEXABLE_ITEMS }))
+    .map((c) => ({ ...c, kind: "category", indexable: c.itemCount >= MIN_INDEXABLE_ITEMS, ...buildSubcategories(c, products, docOf(byId, products, c) || bySlug.get(c.slug)) }))
     .sort((a, b) => a.displayOrder - b.displayOrder || a.name.localeCompare(b.name));
   const taken = new Set(categories.map((c) => c.slug));
   return [...categories, ...buildCollections(products).filter((c) => !taken.has(c.slug))];
+};
+
+// The admin Category doc of a built category: by slug first, else by the
+// categoryId its products carry (a category whose doc slug differs from the
+// product text, e.g. doc "lamps" for products "Lamp").
+const docOf = (byId, products, c) => {
+  const ids = new Set(c.productIds);
+  const p = products.find((x) => ids.has(x.productId) && x.categoryId && byId.has(x.categoryId));
+  return p ? byId.get(p.categoryId) : null;
+};
+
+/**
+ * Sub-category pages (/category/<cat>/<sub>), straight from the admin Category
+ * doc's `subcategories` (Admin → Categories): adding, renaming or reordering a
+ * sub there needs no code change here. A product belongs to a sub when its
+ * productSubCategory TEXT (or the sub's slug) matches the sub (same rule as
+ * promotions, which also match by name). Only subs that have published
+ * products are listed. The URL slug comes from the sub's NAME (renames keep the
+ * admin slug as an identity, so "Brake Caliper Lamp" → "Desk Lamps" keeps
+ * slug brake_caliper_lamp; the URL still reads desk-lamps); old URL slugs of
+ * renamed subs (admin `previousUrlSlugs`) redirect to the current one.
+ * Off unless the admin turned on `showSubcategories` for the category (Admin →
+ * Categories): then its sub pages, the sub chips on its page, its Shop All
+ * phone rows (one per sub) and its sitemap entries appear together. Every
+ * other category stays exactly as before.
+ * @returns {{ subcategories: object[] }}
+ */
+export const buildSubcategories = (c, products, doc) => {
+  if (!doc?.showSubcategories) return { subcategories: [] };
+  const subs = (doc.subcategories || [])
+    .map((s, i) => ({ s, i }))
+    // 0 / unset = creation order (same as the admin Categories workspace)
+    .sort((a, b) => (a.s.displayOrder || 1e9) - (b.s.displayOrder || 1e9) || a.i - b.i)
+    .map(({ s }) => s)
+    .filter((s) => s && s.name);
+  const ids = new Set(c.productIds);
+  const mine = products.filter((p) => ids.has(p.productId));
+  const list = [];
+  for (const s of subs) {
+    const keys = new Set([toCategorySlug(s.name), toCategorySlug(s.slug)].filter(Boolean));
+    const ps = mine.filter((p) => keys.has(toCategorySlug(p.productSubCategory)));
+    if (!ps.length) continue;
+    const slug = toCategorySlug(s.name);
+    if (list.some((x) => x.slug === slug)) continue;
+    const itemCount = ps.reduce((n, p) => n + (activeVariants(p).length || 1), 0);
+    list.push({
+      slug,
+      name: s.name,
+      matchKeys: [...keys],
+      previousSlugs: (s.previousUrlSlugs || []).map(toCategorySlug).filter((x) => x && x !== slug),
+      productIds: ps.map((p) => p.productId),
+      itemCount,
+      indexable: itemCount >= MIN_INDEXABLE_ITEMS,
+    });
+  }
+  return { subcategories: list };
 };
 
 // Katana variants: the wooden and LED katana products (sub-category "katana" /

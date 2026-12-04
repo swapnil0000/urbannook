@@ -154,6 +154,8 @@ async function main() {
   const pages = [
     ...STATIC_PAGES.map(([p]) => p),
     ...categories.map((c) => `/category/${c.slug}`),
+    // sub-category pages (Lamps → Desk Lamps), from Admin → Categories
+    ...categories.flatMap((c) => (c.subcategories || []).map((s) => `/category/${c.slug}/${s.slug}`)),
     ...posts.map((b) => `/blog/${b.slug}`),
     ...products.flatMap((p) => [
       `/products/${p.productId}`,
@@ -195,6 +197,8 @@ async function main() {
     ...STATIC_PAGES.filter(([p]) => rendered(p)).map(([loc, priority]) => ({ loc, priority })),
     // Categories with too few products are noindex (API sets indexable: false): keep them out.
     ...categories.filter((c) => c.indexable !== false && rendered(`/category/${c.slug}`)).map((c) => ({ loc: `/category/${c.slug}`, priority: 0.8 })),
+    // Sub pages: same thin-page rule, per sub (fewer than 3 items = noindex, not listed).
+    ...categories.flatMap((c) => (c.subcategories || []).filter((s) => s.indexable && rendered(`/category/${c.slug}/${s.slug}`)).map((s) => ({ loc: `/category/${c.slug}/${s.slug}`, priority: 0.7 }))),
     ...posts.filter((b) => rendered(`/blog/${b.slug}`)).map((b) => ({ loc: `/blog/${b.slug}`, priority: 0.6, images: b.coverImage ? [b.coverImage] : [] })),
     ...products.filter((p) => rendered(`/product/${p.productId}`)).map((p) => ({
       loc: `/product/${p.productId}`,

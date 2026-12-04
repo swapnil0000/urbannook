@@ -16,7 +16,7 @@ const loadCatalog = () =>
         .sort({ priority: -1, createdAt: -1 })
         .select("-_id -createdAt -updatedAt -__v")
         .lean(),
-      Category.find({}).select("-_id name slug categoryId image displayOrder isActive").lean(),
+      Category.find({}).select("-_id name slug categoryId image displayOrder isActive showSubcategories subcategories.name subcategories.slug subcategories.displayOrder subcategories.previousUrlSlugs").lean(),
     ]);
     const sales = await recentSalesByProduct(catalogProducts.map((p) => p.productId));
     const products = withRecentSales(catalogProducts, sales);
@@ -26,7 +26,10 @@ const loadCatalog = () =>
 // GET /categories - every category that has published products (no product data).
 const listCategories = asyncHandler(async (req, res) => {
   const { categories } = await loadCatalog();
-  const data = categories.map(({ productIds, variantSkus, ...c }) => c);
+  const data = categories.map(({ productIds, variantSkus, subcategories, ...c }) => ({
+    ...c,
+    ...(subcategories ? { subcategories: subcategories.map(({ productIds: _ids, ...s }) => s) } : {}),
+  }));
   return res.status(200).json(new ApiRes(200, "Category List", data, true));
 });
 
