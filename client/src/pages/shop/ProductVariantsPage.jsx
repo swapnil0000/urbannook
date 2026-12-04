@@ -6,7 +6,7 @@ import RevealCard from "../../component/RevealCard";
 import VariantCard from "../../component/VariantCard";
 import { useSiteCampaign } from "../../hooks/useSiteCampaign";
 import { trackViewItemList } from "../../utils/analytics";
-import { variantOptionGroups } from "../../utils/variantOptions";
+import { variantOptionGroups, optionVariantTitle } from "../../utils/variantOptions";
 
 const EMPTY_VARIANTS = [];
 
@@ -28,13 +28,10 @@ const ProductVariantsPage = () => {
 
   const product = productResponse?.data;
   const variants = product?.variantDetails || EMPTY_VARIANTS;
-  // Option-style names ("Size: … · Bud: …") show just their values under the
-  // product heading: "Small (66 cm) · Pink". Grouped from the active variants,
-  // the same set the product page uses.
-  const optionTitles = useMemo(() => {
-    const g = variantOptionGroups(variants.filter((v) => v && v.isActive !== false));
-    return g ? new Map(g.choices.map((c) => [c.variant.variantName, c.values.join(' · ')])) : null;
-  }, [variants]);
+  // Option-style names ("Size: … · Bud: …") get the same card title as the shop
+  // grid: "Cigarette Floor Lamp – Small (66 cm) · Pink". Grouped from the active
+  // variants, the same set the product page uses.
+  const optionGroups = useMemo(() => variantOptionGroups(variants.filter((v) => v && v.isActive !== false)), [variants]);
   // Share/search image: the product's own photo, not the site logo (Google showed the
   // logo as this URL's thumbnail). First active variant's first image; an admin SEO override still wins.
   const seoImage = (variants.find((v) => v.isActive !== false && v.variantImage?.length) || variants.find((v) => v.variantImage?.length))?.variantImage?.[0]
@@ -123,7 +120,7 @@ const ProductVariantsPage = () => {
                   <VariantCard
                     productId={product.productId}
                     productName={product.productName}
-                    title={optionTitles?.get(variant.variantName)}
+                    title={optionVariantTitle(product.productName, optionGroups, variant.variantName)}
                     variant={variant}
                     index={index}
                   />

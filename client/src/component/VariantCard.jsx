@@ -3,7 +3,7 @@ import ShopProductCard from './ShopProductCard';
 import { isVariantOutOfStock } from '../utils/variantStock';
 
 // Variant-list page keeps each design's own crawlable PDP URL and analytics.
-// `title` overrides the card heading (option-style variants pass their short values).
+// `title` overrides the card heading (option-style variants pass "<product> – values").
 const VariantCard = ({ productId, productName, variant, index, listId = 'product_variants', listName, title }) => {
   const price = Number(variant?.variantPrice || 0);
   const href = `/product/${productId}/${encodeURIComponent(variant?.sku || variant?.variantName)}`;
