@@ -1,4 +1,5 @@
 import Product from "../model/product.model.js";
+import { findVariant } from "../utils/variantMatch.js";
 import Cart from "../model/user.cart.model.js";
 import User from "../model/user.model.js";
 import { cartDetailsMissing } from "../utils/ValidateRes.js";
@@ -38,10 +39,15 @@ const addToCartService = async ({ userId, productId, productQuanity, variant, co
     vName = product.variantDetails?.[0]?.variantName || product.color?.[0] || "Standard Variant";
   }
 
+  // The product's own spelling of the variant (spacing / case differences resolve to it) and its sku,
+  // stored on the line so a later rename never orphans it (utils/variantMatch.js).
+  const resolvedV = findVariant(product, { name: vName });
+  if (resolvedV) vName = resolvedV.variantName;
+
   // 2. DETERMINE IMAGE
   let vImage = image;
   if (!vImage) {
-    const matchedV = product.variantDetails?.find(v => v.variantName === vName);
+    const matchedV = resolvedV;
     vImage = matchedV?.variantImage?.[0] || product.productImg || product.variantDetails?.[0]?.variantImage?.[0] || "https://urbannook.in/assets/logo.webp";
   }
 
@@ -64,7 +70,8 @@ const addToCartService = async ({ userId, productId, productQuanity, variant, co
   const item = { 
       quantity: Number(productQuanity) || 1, 
       selectedVariant: vName, 
-      image: vImage 
+      image: vImage,
+      ...(resolvedV?.sku ? { sku: resolvedV.sku } : {}),
   };
   
   if (cart.products instanceof Map) cart.products.set(cartKey, item);
@@ -141,7 +148,7 @@ const getCartService = async ({ userId, paymentMethod = "PREPAID", appliedOffers
                     $filter: {
                       input: "$$vDetails",
                       as: "vd",
-                      cond: { $eq: ["$$vd.variantName", "$$currentV"] }
+                      cond: { $or: [{ $and: [{ $gt: [{ $strLenCP: { $ifNull: [{ $cond: [{ $eq: [{ $type: "$items.v" }, "object"] }, "$items.v.sku", ""] }, ""] } }, 0] }, { $eq: ["$$vd.sku", "$items.v.sku"] }] }, { $eq: ["$$vd.variantName", "$$currentV"] }] }
                     }
                   }
                 },
@@ -166,7 +173,7 @@ const getCartService = async ({ userId, paymentMethod = "PREPAID", appliedOffers
                 in: {
                     $let: {
                         vars: {
-                            matched: { $filter: { input: "$$vDetails", as: "vd", cond: { $eq: ["$$vd.variantName", "$$currentV"] } } }
+                            matched: { $filter: { input: "$$vDetails", as: "vd", cond: { $or: [{ $and: [{ $gt: [{ $strLenCP: { $ifNull: [{ $cond: [{ $eq: [{ $type: "$items.v" }, "object"] }, "$items.v.sku", ""] }, ""] } }, 0] }, { $eq: ["$$vd.sku", "$items.v.sku"] }] }, { $eq: ["$$vd.variantName", "$$currentV"] }] } } }
                         },
                         in: {
                             $let: {
@@ -195,7 +202,7 @@ const getCartService = async ({ userId, paymentMethod = "PREPAID", appliedOffers
             },
             in: {
               $let: {
-                vars: { matched: { $filter: { input: "$$vDetails", as: "vd", cond: { $eq: ["$$vd.variantName", "$$currentV"] } } } },
+                vars: { matched: { $filter: { input: "$$vDetails", as: "vd", cond: { $or: [{ $and: [{ $gt: [{ $strLenCP: { $ifNull: [{ $cond: [{ $eq: [{ $type: "$items.v" }, "object"] }, "$items.v.sku", ""] }, ""] } }, 0] }, { $eq: ["$$vd.sku", "$items.v.sku"] }] }, { $eq: ["$$vd.variantName", "$$currentV"] }] } } } },
                 in: { $ifNull: [{ $arrayElemAt: ["$$matched.sku", 0] }, ""] }
               }
             }
@@ -239,7 +246,7 @@ const getCartService = async ({ userId, paymentMethod = "PREPAID", appliedOffers
                         $let: {
                           vars: {
                             matched: {
-                              $filter: { input: "$$vDetails", as: "vd", cond: { $eq: ["$$vd.variantName", "$$currentV"] } }
+                              $filter: { input: "$$vDetails", as: "vd", cond: { $or: [{ $and: [{ $gt: [{ $strLenCP: { $ifNull: [{ $cond: [{ $eq: [{ $type: "$items.v" }, "object"] }, "$items.v.sku", ""] }, ""] } }, 0] }, { $eq: ["$$vd.sku", "$items.v.sku"] }] }, { $eq: ["$$vd.variantName", "$$currentV"] }] } }
                             }
                           },
                           in: {

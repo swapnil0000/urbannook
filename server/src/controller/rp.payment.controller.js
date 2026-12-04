@@ -220,14 +220,17 @@ const decrementStockForOrder = async (order) => {
   for (const item of order.items || []) {
     const qty = item?.productSnapshot?.quantity;
     const variantName = item?.productSnapshot?.selectedVariant;
+    // sku first: it survives a rename between order creation and payment; name for older orders.
+    const variantSku = item?.productSnapshot?.variantSku || "";
+    const which = variantSku ? { sku: variantSku } : { variantName };
     if (!item.productId || !qty || qty < 1) continue;
-    if (!variantName || variantName === "N/A") continue; // single-design / no variant
+    if (!variantSku && (!variantName || variantName === "N/A")) continue; // single-design / no variant
     try {
       // Read first to tell "untracked" (variantQuantity null — correctly a
       // no-op) apart from "tracked but not enough left" (the case the write
       // guard below exists for) so only the latter gets logged as a problem.
       const productDoc = await Product.findOne(
-        { productId: item.productId, "variantDetails.variantName": variantName },
+        { productId: item.productId, ...(variantSku ? { "variantDetails.sku": variantSku } : { "variantDetails.variantName": variantName }) },
         { "variantDetails.$": 1 },
       ).lean();
       const trackedVariant = productDoc?.variantDetails?.[0];
@@ -236,7 +239,7 @@ const decrementStockForOrder = async (order) => {
       const res = await Product.updateOne(
         {
           productId: item.productId,
-          variantDetails: { $elemMatch: { variantName, variantQuantity: { $ne: null, $gte: qty } } },
+          variantDetails: { $elemMatch: { ...which, variantQuantity: { $ne: null, $gte: qty } } },
         },
         // Decrement the variant AND the product-level total (kept = sum of
         // tracked variant quantities) so both stay consistent between admin saves.
@@ -307,7 +310,7 @@ const isVariantOutOfStock = (variant) =>
 const assertVariantAvailable = (product, variantName, qty) => {
   if (!product?.variantDetails?.length) return;
   if (!variantName || variantName === "N/A") return;
-  const variant = product.variantDetails.find((v) => v.variantName === variantName);
+  const variant = findVariant(product, { name: variantName });
   if (!variant) return;
   if (isVariantOutOfStock(variant)) {
     throw new ValidationError(`"${product.productName} — ${variantName}" is out of stock.`);
@@ -345,6 +348,7 @@ import { getPublicOfferConfig } from "../utils/offer.util.js";
 import { sendMetaCapiEvent } from "../services/meta.capi.service.js";
 import { recordServerPurchase } from "../services/purchaseEvent.service.js";
 import { sanitizeOrderAttribution } from "../utils/orderAttribution.util.js";
+import { findVariant, resolveOrderVariant } from "../utils/variantMatch.js";
 import { sendGa4ServerPurchase } from "../services/ga4.mp.service.js";
 import { validateGiftClaims, buildGiftOrderLines, GIFT_CLAIM_ERROR } from "../services/giftClaims.service.js";
 
@@ -584,10 +588,16 @@ const razorpayCreateOrderController = asyncHandler(async (req, res) => {
 
     // Find the cart item to get its specific image
     let itemImage = null;
-    const itemVariant = item.variant || item.color || "N/A";
+    const sentVariant = item.variant || item.color || "N/A";
+    // The variant this line means: sku first, then name (utils/variantMatch.js). A name this
+    // product no longer has is refused — it used to be charged the first variant's price.
+    const cartLine = cart.products?.[`${item.productId}:${sentVariant}`];
+    const lineSku = item.sku || (cartLine && typeof cartLine === "object" ? cartLine.sku : "") || "";
+    const resolvedVariant = resolveOrderVariant(product, { sku: lineSku, name: sentVariant }, (m) => new ValidationError(m));
+    const itemVariant = resolvedVariant?.variantName || sentVariant;
     // Block out-of-stock / over-ordered variants before the order is created.
     assertVariantAvailable(product, itemVariant, item.quantity);
-    const cartKey = `${item.productId}:${itemVariant}`;
+    const cartKey = `${item.productId}:${sentVariant}`;
 
     // 1. Try to get image from Cart Snapshot (Most accurate for what user saw)
     const getCartProduct = (key) => {
@@ -607,11 +617,7 @@ const razorpayCreateOrderController = asyncHandler(async (req, res) => {
 
     // 2. Fallback to Product Variant Details (if snapshot fails or is empty)
     if (!itemImage && product.variantDetails && product.variantDetails.length > 0) {
-      const variant = product.variantDetails.find(v =>
-        v.variantName === itemVariant ||
-        v.variantName === item.variant ||
-        v.variantName === item.color
-      );
+      const variant = resolvedVariant;
       if (variant && variant.variantImage && variant.variantImage.length > 0) {
         itemImage = variant.variantImage[0];
       }
@@ -631,11 +637,7 @@ const razorpayCreateOrderController = asyncHandler(async (req, res) => {
     let priceAtPurchase = 0;
     let matchedVariant = null;
     if (product.variantDetails && product.variantDetails.length > 0) {
-      matchedVariant = product.variantDetails.find(v =>
-        v.variantName === itemVariant ||
-        v.variantName === item.variant ||
-        v.variantName === item.color
-      );
+      matchedVariant = resolvedVariant;
       if (matchedVariant && matchedVariant.variantPrice) {
         priceAtPurchase = matchedVariant.variantPrice;
       } else {
@@ -2230,14 +2232,16 @@ const guestCreateOrderController = asyncHandler(async (req, res) => {
 
   const orderItems = items.map((item) => {
     const product = products.find((p) => p.productId === item.productId);
-    const itemVariant = item.variant || "N/A";
+    // sku first, then name (utils/variantMatch.js); an unknown name is refused, never priced as the first variant.
+    const resolvedVariant = resolveOrderVariant(product, { sku: item.sku, name: item.variant || "N/A" }, (m) => new ValidationError(m));
+    const itemVariant = resolvedVariant?.variantName || item.variant || "N/A";
     // Block out-of-stock / over-ordered variants before the order is created.
     assertVariantAvailable(product, itemVariant, item.quantity);
 
     let priceAtPurchase = 0;
     let matchedVariant = null;
     if (product.variantDetails && product.variantDetails.length > 0) {
-      matchedVariant = product.variantDetails.find((v) => v.variantName === itemVariant);
+      matchedVariant = resolvedVariant;
       priceAtPurchase = matchedVariant?.variantPrice || product.variantDetails[0].variantPrice || 0;
     }
     // Shipping-rate calculation uses the pre-discount price (weight/rate
@@ -2247,7 +2251,7 @@ const guestCreateOrderController = asyncHandler(async (req, res) => {
 
     let itemImage = null;
     if (product.variantDetails?.length > 0) {
-      const variant = product.variantDetails.find((v) => v.variantName === itemVariant);
+      const variant = resolvedVariant;
       if (variant?.variantImage?.length > 0) itemImage = variant.variantImage[0];
     }
     if (!itemImage) itemImage = product.productImg || "https://urbannook.in/assets/logo.webp";
