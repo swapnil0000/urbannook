@@ -1,5 +1,5 @@
 /**
- * Archive + purge old `events` documents.
+ * Export old `events` documents to a local .jsonl file (the purge step is disabled).
  *
  * Exports every Event with createdAt STRICTLY BEFORE the cutoff below into a
  * timestamped .jsonl file, then deletes those same documents from the collection.
@@ -12,8 +12,7 @@
  * Change CUTOFF_ISO to reuse this script for a different date.
  *
  * Run (from server/):
- *   NODE_ENV=production node scripts/archive-events.js          # export + delete
- *   NODE_ENV=production node scripts/archive-events.js --dry-run # export only, no delete
+ *   NODE_ENV=production node scripts/archive-events.js   # export only (deleting is disabled, see DRY_RUN)
  */
 import fs from "fs";
 import path from "path";
@@ -28,7 +27,11 @@ const CUTOFF_ISO = "2026-07-30T18:30:00.000Z"; // = 2026-07-01 00:00 IST
 const DATE_FIELD = "createdAt";
 // ─────────────────────────────────────────────────────────────────────────
 
-const DRY_RUN = process.argv.includes("--dry-run");
+// Deleting is disabled (Dec 2026): old events leave MongoDB only through the admin
+// API's nightly `event_archive` job (S3 archive, verified, keeps the last 7 days) or
+// the admin Archive panel (retention-guarded, audit-logged). This script now only
+// exports, so it can never remove events the storefront still reads.
+const DRY_RUN = true;
 const BATCH = 1000;
 
 function askConfirm(question) {
