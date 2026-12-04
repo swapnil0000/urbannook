@@ -398,3 +398,18 @@ who block analytics, so many orders showed no source (and none at all once their
 - **Server `purchase` event:** its channel now comes from `order.attribution.firstTouch` when present; older orders
   still fall back to the device's earliest event. No GA4 / Meta payload change, no new events.
 - **Not changed:** consent behaviour, GTM/GA4/Pixel calls, `captureAttribution()` rules.
+
+## 2026-12-04 - Our own events DB: crawlers not stored, `view_item_list` stored small (branch `feat/events-slim-bots`)
+
+Only our first-party `events` collection changes (`server/src/controller/event.controller.js`). GA4, GTM and the Meta
+Pixel get exactly what they got before, from the browser.
+
+- **Crawlers are not stored:** `POST /events` answers 204 and stores nothing when the user agent is a crawler or test
+  tool (`isBotUserAgent`: Googlebot, AdsBot, Storebot, Meta's ad checker `meta-externalads` / `meta-webindexer`,
+  OAI-SearchBot, Bytespider, Lighthouse, headless browsers, scripts, any UA with a `+http://` link, or an empty UA).
+  Checked against every user agent in prod on 4 Dec: 887 of 25,777 events (3%) matched, all crawlers; Instagram /
+  Facebook in-app browsers of real people are kept. Admin view / visitor counts drop by that much.
+- **`view_item_list` keeps only** `item_list_id`, `item_list_name`, `item_count` and `items: [{ item_id }]` (max 60;
+  item_id = the variant sku, else the productId). It was 7,595 rows / 31 MB of 56 MB in the collection on 4 Dec.
+  Nothing in our DB read more (admin funnels read items only from view_item / add_to_cart / purchase).
+  Rows stored before the deploy keep the old shape until they are archived.
