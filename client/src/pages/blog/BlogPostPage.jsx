@@ -7,6 +7,7 @@ import UnProductCard from '../../component/UnProductCard';
 import NotFound from '../NotFound';
 import { isVariantOutOfStock } from '../../utils/variantStock';
 import { trackSelectItem } from '../../utils/analytics';
+import BlogTracker from './BlogTracker';
 
 
 // The two Japanese fonts cover thousands of glyphs split into ~100 files per
@@ -92,10 +93,10 @@ const toPicks = (products = [], skus = []) => {
 // One shoppable pick: compact row (sidebar, mobile strip) linking to the
 // variant's own page. A real <a href>, so crawlers follow it from the
 // pre-rendered post to the product.
-const PickCard = ({ pick, index, listId, listName, compact }) => (
+const PickCard = ({ pick, index, listId, listName, placement, compact }) => (
   <Link
     to={pick.href}
-    onClick={() => trackSelectItem({ itemId: pick.productId, sku: pick.sku, itemName: pick.productName, itemVariant: pick.name, price: pick.price, listId, listName, index })}
+    onClick={() => trackSelectItem({ itemId: pick.productId, sku: pick.sku, itemName: pick.productName, itemVariant: pick.name, price: pick.price, listId, listName, index, placement })}
     className={`jp-pick group ${compact ? 'jp-pick-compact' : ''}`}
   >
     <img src={pick.image} alt={pick.name} loading="lazy" className="jp-pick-img" />
@@ -215,11 +216,11 @@ const BlogPostPage = () => {
 
           {/* Mobile / tablet: the pieces right under the intro, swipeable. */}
           {picks.length > 0 && (
-            <div className="lg:hidden mt-8 -mx-5 px-5 overflow-x-auto gl-hscroll" data-anim="picks-strip">
+            <div className="lg:hidden mt-8 -mx-5 px-5 overflow-x-auto gl-hscroll" data-anim="picks-strip" data-blog-zone="strip">
               <p className="jp-kicker mb-3">In this story · この物語の品</p>
               <div className="flex gap-3 w-max pb-2">
                 {picks.map((pick, i) => (
-                  <div key={pick.key} className="w-[260px]"><PickCard pick={pick} index={i} listId={listId} listName={listName} compact /></div>
+                  <div key={pick.key} className="w-[260px]"><PickCard pick={pick} index={i} listId={listId} listName={listName} placement="strip" compact /></div>
                 ))}
               </div>
             </div>
@@ -228,18 +229,18 @@ const BlogPostPage = () => {
           {/* Video first, while the reader is still deciding to stay. */}
           {post.videoId && <VideoFacade id={post.videoId} title={post.title} />}
           <div className="jp-enso" aria-hidden="true">◯</div>
-          <div className="jp-prose" data-anim="prose" dangerouslySetInnerHTML={{ __html: post.contentHtml || '' }} />
+          <div className="jp-prose" data-anim="prose" data-blog-prose dangerouslySetInnerHTML={{ __html: post.contentHtml || '' }} />
 
           {/* End-of-story nudge: the main piece, big. */}
           {firstPick && (
-            <aside className="jp-endcard" data-anim="endcard">
+            <aside className="jp-endcard" data-anim="endcard" data-blog-zone="endcard">
               <img src={firstPick.image} alt={firstPick.name} loading="lazy" />
               <div>
                 <p className="jp-kicker">Bring it home · 持ち帰る</p>
                 <p className="jp-h2 !text-2xl !mt-1">{firstPick.name}</p>
                 <p className="mt-2"><span className="font-bold text-lg">{inr(firstPick.price)}</span>{firstPick.mrp > firstPick.price && <span className="ml-2 line-through opacity-60">{inr(firstPick.mrp)}</span>}</p>
                 <p className="text-sm opacity-75 mt-1">Gift wrap · Partial COD · Delivered across India</p>
-                <Link to={firstPick.href} onClick={() => trackSelectItem({ itemId: firstPick.productId, sku: firstPick.sku, itemName: firstPick.productName, itemVariant: firstPick.name, price: firstPick.price, listId, listName, index: 0 })} className="jp-btn mt-4">{firstPick.oos ? 'View this piece' : 'Shop now'}</Link>
+                <Link to={firstPick.href} onClick={() => trackSelectItem({ itemId: firstPick.productId, sku: firstPick.sku, itemName: firstPick.productName, itemVariant: firstPick.name, price: firstPick.price, listId, listName, index: 0, placement: 'endcard' })} className="jp-btn mt-4">{firstPick.oos ? 'View this piece' : 'Shop now'}</Link>
               </div>
             </aside>
           )}
@@ -257,12 +258,12 @@ const BlogPostPage = () => {
 
         {/* Desktop: sticky sidebar that stays beside the story while reading. */}
         {picks.length > 0 && (
-          <aside className="hidden lg:block" aria-label="Products in this story">
+          <aside className="hidden lg:block" aria-label="Products in this story" data-blog-zone="sidebar">
             <div className="sticky top-24">
               <p className="jp-kicker mb-1">In this story</p>
               <p className="jp-h2 !text-xl !mt-0 mb-4">Shop the pieces</p>
               <div className="flex flex-col gap-3">
-                {picks.map((pick, i) => <PickCard key={pick.key} pick={pick} index={i} listId={listId} listName={listName} />)}
+                {picks.map((pick, i) => <PickCard key={pick.key} pick={pick} index={i} listId={listId} listName={listName} placement="sidebar" />)}
               </div>
               <p className="text-xs opacity-70 mt-4 leading-relaxed">Gift wrap available · Partial COD</p>
             </div>
@@ -274,7 +275,7 @@ const BlogPostPage = () => {
       {firstPick && (
         <Link
           to={firstPick.href}
-          onClick={() => trackSelectItem({ itemId: firstPick.productId, sku: firstPick.sku, itemName: firstPick.productName, itemVariant: firstPick.name, price: firstPick.price, listId, listName, index: 0 })}
+          onClick={() => trackSelectItem({ itemId: firstPick.productId, sku: firstPick.sku, itemName: firstPick.productName, itemVariant: firstPick.name, price: firstPick.price, listId, listName, index: 0, placement: 'sticky' })}
           className="jp-sticky lg:hidden"
         >
           <img src={firstPick.image} alt="" className="w-11 h-11 object-cover rounded" />
@@ -314,16 +315,18 @@ const BlogPostPage = () => {
 
       {/* ── Shop ── */}
       {products.length > 0 && (
-        <section className="max-w-[1100px] mx-auto px-5 py-16" data-anim="shop">
+        <section className="max-w-[1100px] mx-auto px-5 py-16" data-anim="shop" data-blog-zone="shop">
           <p className="jp-kicker text-center">武器庫 · The armoury</p>
           <h2 className="jp-h2 text-center mb-10">Shop the pieces in this story</h2>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
             {products.map((p, i) => (
-              <UnProductCard key={p.productId} p={p} href={`/product/${p.productId}`} index={i} listId={`blog_${post.slug}`} listName={`Blog: ${post.title}`} />
+              <UnProductCard key={p.productId} p={p} href={`/product/${p.productId}`} index={i} listId={listId} listName={listName} placement="shop" />
             ))}
           </div>
         </section>
       )}
+
+      <BlogTracker slug={post.slug} listId={listId} listName={listName} picks={picks} products={products} />
 
       {zoom && (
         <div role="dialog" aria-modal="true" aria-label="Customer photo" className="fixed inset-0 z-50 bg-black/85 grid place-items-center p-4" onClick={() => setZoom(null)}>

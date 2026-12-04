@@ -59,7 +59,8 @@ export function isBotUserAgent(ua) {
 // view_item_list fires on every list a shopper scrolls past and carried the full GA4 item of every card
 // (~3 KB per event, 56% of the events collection). Nothing in our DB reads more than which products were
 // shown (admin funnels read items only from view_item / add_to_cart / purchase), so only item_id (the
-// variant's sku, else the productId — client toItem) is kept. GA4 / Meta still get the full list.
+// variant's sku, else the productId — client toItem) is kept, plus the list's placement (blog product blocks: strip / sidebar / endcard / shop).
+// GA4 / Meta still get the full list.
 const MAX_LIST_ITEMS = 60;
 export function slimListProperties(props) {
   if (!props || !Array.isArray(props.items)) return props;
@@ -69,6 +70,7 @@ export function slimListProperties(props) {
   return {
     ...(props.item_list_id != null ? { item_list_id: clamp(props.item_list_id, 100) } : {}),
     ...(props.item_list_name != null ? { item_list_name: clamp(props.item_list_name, 150) } : {}),
+    ...(props.placement != null ? { placement: clamp(props.placement, 40) } : {}),
     item_count: props.items.length,
     items,
   };
