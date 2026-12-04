@@ -41,6 +41,7 @@ import SaleTag from '../../component/festive/SaleTag';
 import { useSiteCampaignState } from '../../hooks/useSiteCampaign';
 import SaleDealBox from '../../component/festive/SaleDealBox';
 import { shortVariantNames } from '../../utils/variantShortName';
+import { variantOptionGroups, pickVariant } from '../../utils/variantOptions';
 
 import ProductQuestions from '../../component/support/ProductQuestions';
 
@@ -120,6 +121,41 @@ const VersionPicker = ({ variant, onOpen }) => {
       </div>
     </div>
   );
+};
+
+// One row of toggles per option (Size, Bud colour, …) when the variant names
+// follow "Label: value · Label: value" (utils/variantOptions.js). Same buttons
+// as VersionPicker's Type toggle; picking one opens that variant's own URL.
+const OptionPicker = ({ options, selected, onPick }) => {
+  if (!options) return null;
+  const current = options.choices.find((c) => c.variant.variantName === selected)?.values
+    || options.choices[0].values;
+  return options.groups.map((g, gi) => (
+    <div key={g.label} className="mt-4">
+      <p className="gl-lbl text-[10px] text-muted mb-2">{g.label}</p>
+      <div role="group" aria-label={g.label} className="flex flex-wrap items-stretch gap-2">
+        {g.values.map((value) => {
+          const isCurrent = current[gi] === value;
+          const target = pickVariant(options.choices, current, gi, value);
+          const soldOut = !!target && isVariantOutOfStock(target);
+          return (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={isCurrent}
+              aria-label={soldOut ? `${value}, out of stock` : value}
+              onClick={() => !isCurrent && onPick(target)}
+              className={`pdp-version-option flex min-h-11 min-w-[4.5rem] flex-col items-center justify-center px-3 py-1.5 rounded-lg border text-sm font-bold leading-tight transition-colors ${
+                isCurrent ? 'border-ink bg-ink text-paper' : soldOut ? 'border-hair text-faint bg-surface hover:border-ink' : 'border-hair text-ink bg-white hover:border-ink'
+              }`}
+            >
+              <span>{value}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  ));
 };
 
 // At or below this many tracked units left, show an urgency "limited stock"
@@ -335,7 +371,10 @@ const ProductDetailPage = () => {
     const id = typeof window.requestIdleCallback === 'function' ? window.requestIdleCallback(run, { timeout: 2000 }) : setTimeout(run, 800);
     return () => (typeof window.cancelIdleCallback === 'function' ? window.cancelIdleCallback(id) : clearTimeout(id));
   }, [activeVariants]);
-  const shortNames = useMemo(() => { const n = activeVariants.map((v) => v.variantName); const sh = shortVariantNames(n); return new Map(n.map((x, i) => [x, sh[i]])); }, [activeVariants]);
+  const optionGroups = useMemo(() => variantOptionGroups(activeVariants), [activeVariants]);
+  const shortNames = useMemo(() => optionGroups
+    ? new Map(optionGroups.choices.map((c) => [c.variant.variantName, c.values.join(' · ')]))
+    : (() => { const n = activeVariants.map((v) => v.variantName); const sh = shortVariantNames(n); return new Map(n.map((x, i) => [x, sh[i]])); })(), [activeVariants, optionGroups]);
 
   // Admin-curated combo + recommendation rows (empty => sections render nothing).
   const recommendedProducts = product?.recommendedProductsDetails || [];
@@ -712,16 +751,23 @@ const ProductDetailPage = () => {
     && (product.variantDetails || []).filter((v) => v.isActive !== false).length > 1;
   const urlVariant = urlVariantSku ? (product.variantDetails || []).find((v) => v.sku === urlVariantSku) : null;
   const variantPage = hasDesignVariants && urlVariant ? urlVariant : null;
+  // Option-style names ("Size: Small (66 cm) · Bud colour: Pink") read as
+  // "Cigarette Floor Lamp – Small (66 cm) · Pink" wherever a title is needed.
+  const optName = (n) => {
+    const c = optionGroups?.choices.find((x) => x.variant.variantName === n);
+    return c ? `${product.productName} – ${c.values.join(' · ')}` : n;
+  };
   const seoTitle = variantPage
-    ? `${variantPage.variantName}${variantPage.variantSubTag ? ` (${variantPage.variantSubTag})` : ''}`
-    : urlVariantSku && selectedVariant && selectedVariant !== 'N/A' ? selectedVariant : product.productName;
+    ? `${optName(variantPage.variantName)}${variantPage.variantSubTag ? ` (${variantPage.variantSubTag})` : ''}`
+    : urlVariantSku && selectedVariant && selectedVariant !== 'N/A' ? optName(selectedVariant) : product.productName;
   const seoUrl = variantPage ? `/product/${product.productId}/${encodeURIComponent(variantPage.sku)}` : `/product/${product.productId}`;
   // The selected design is the shopper-facing title on both the product URL
   // and its variant URL. The product-group name remains in the SEO metadata.
   const sections = pdpDisplay.sections;
-  const heading = pdpDisplay.titleMode === 'variant' && selectedVariant && selectedVariant !== 'N/A' ? selectedVariant : product.productName;
+  // With option toggles the toggles already show the pick, so the heading stays the product name.
+  const heading = !optionGroups && pdpDisplay.titleMode === 'variant' && selectedVariant && selectedVariant !== 'N/A' ? selectedVariant : product.productName;
   // Image alt text: the selected variant's name ("BMW Brake Caliper Lamp") when there is one.
-  const imageTitle = selectedVariant && selectedVariant !== 'N/A' ? selectedVariant : product.productName;
+  const imageTitle = selectedVariant && selectedVariant !== 'N/A' ? optName(selectedVariant) : product.productName;
   // One ProductGroup with an Offer per variant, on the product page and on each
   // variant page (Google's multi-page variant pattern: offer url = variant page).
   const productUrl = `https://www.urbannook.in/product/${product.productId}`;
@@ -742,7 +788,7 @@ const ProductDetailPage = () => {
       const price = Number(v.variantPrice) || 0;
       return {
         '@type': 'Product',
-        name: v.variantName || product.productName,
+        name: optName(v.variantName) || product.productName,
         ...(v.sku ? { sku: v.sku } : {}),
         ...(v.variantDes ? { description: v.variantDes } : {}),
         image: v.variantImage?.length ? v.variantImage : galleryImages,
@@ -759,7 +805,7 @@ const ProductDetailPage = () => {
       };
     }),
   };
-  const variantCrumb = urlVariantSku && selectedVariant && selectedVariant !== 'N/A' && selectedVariant !== product.productName ? selectedVariant : null;
+  const variantCrumb = urlVariantSku && selectedVariant && selectedVariant !== 'N/A' && selectedVariant !== product.productName ? ((optionGroups && shortNames.get(selectedVariant)) || selectedVariant) : null;
   const breadcrumbData = {
     '@context': 'https://schema.org', '@type': 'BreadcrumbList',
     itemListElement: [
@@ -1024,6 +1070,12 @@ const ProductDetailPage = () => {
                   ))}
                 </div>
               )}
+
+              {sections.variantPicker && <OptionPicker
+                options={optionGroups}
+                selected={selectedVariant}
+                onPick={(v) => { if (!v) return; if (v.sku) navigate(`/product/${product.productId}/${v.sku}`, { state: { keepScroll: true } }); else setSelectedVariant(v.variantName); }}
+              />}
 
               {sections.variantPicker && <VersionPicker
                 variant={selectedVariantObj}
