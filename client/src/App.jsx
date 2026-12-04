@@ -149,13 +149,12 @@ const RouteTracker = () => {
   }, []);
 
   useEffect(() => {
-    // The on-page Google tag already counts the landing page_view, so skip the
-    // initial mount and only fire on subsequent SPA navigations (avoids double-count).
-    if (firstLoad.current) {
-      firstLoad.current = false;
-      return;
-    }
-    trackPageView({ pagePath: location.pathname + location.search });
+    // The on-page Google tag (and Meta pixel) already count the landing page_view,
+    // so the first one goes to our own DB only (landing: true); later SPA
+    // navigations go everywhere. No double count in GA4 / Meta.
+    const landing = firstLoad.current;
+    firstLoad.current = false;
+    trackPageView({ pagePath: location.pathname + location.search, landing });
   }, [location.pathname, location.search]);
 
   return null;

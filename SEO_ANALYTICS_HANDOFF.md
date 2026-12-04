@@ -413,3 +413,26 @@ Pixel get exactly what they got before, from the browser.
   item_id = the variant sku, else the productId). It was 7,595 rows / 31 MB of 56 MB in the collection on 4 Dec.
   Nothing in our DB read more (admin funnels read items only from view_item / add_to_cart / purchase).
   Rows stored before the deploy keep the old shape until they are archived.
+
+## 2026-12-05 - Landing page saved in our DB, blog reading and blog product blocks tracked (branch `feat/blog-tracking`)
+
+GA4 and Meta get nothing new for the landing page (no double count); they do get the new blog events below.
+
+- **Landing `page_view` in our DB:** `RouteTracker` (`client/src/App.jsx`) used to skip the first page of a visit
+  because the Google tag and the Meta pixel base code already count it. So our `events` collection never had the
+  page a visitor landed on: a one-page visit (most Google blog visits) had no `page_view` at all. Now the first page
+  calls `trackPageView({ landing: true })`, which writes `page_view` with `properties.landing: true` to our DB only
+  (no gtag, no pixel). Later navigations are unchanged. Effect in Admin from the deploy day: page views, "Total
+  Visitors", top pages, exit pages and campaign visitors go up (they were missing every landing page); landing
+  pages can be read with `eventName: "page_view", "properties.landing": true`.
+- **`blog_read`** `{ blog_slug, percent }` (GA4 + our DB): the reader scrolled past 25 / 50 / 75 / 100 % of the
+  story text (`[data-blog-prose]`), once per step per page view (`client/src/pages/blog/BlogTracker.jsx`).
+- **Blog product blocks seen:** `view_item_list` with `item_list_id: blog_<slug>` and `placement`
+  `strip` (mobile row under the intro) | `sidebar` (desktop) | `endcard` (end of story) | `shop` (grid at the
+  bottom), once per block when it reaches the upper three quarters of the screen. Blocks hidden by CSS never
+  fire. Our DB keeps `placement` in the slim list shape (`slimListProperties`).
+- **Blog clicks** (`select_item`, `item_list_id: blog_<slug>`) now carry the same `placement`, plus `sticky`
+  (the mobile bar at the bottom, always on screen, so it has no "seen" event).
+- Funnel per blog: landing `page_view` (path `/blog/<slug>`) → `blog_read` depth → `view_item_list` by placement →
+  `select_item` by placement → `view_item` → order (order `attribution` keeps the blog as landing page).
+- GA4: `placement`, `blog_slug` and `percent` need to be registered as custom dimensions to show in reports.

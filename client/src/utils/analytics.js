@@ -562,7 +562,10 @@ export function getGaIds() {
  * Page / navigation  (React Router does NOT auto-fire pageviews in an SPA)
  * ------------------------------------------------------------------------ */
 
-export function trackPageView({ pagePath, pageTitle } = {}) {
+// landing=true: the first page of a visit. The on-page Google tag and the Meta
+// pixel base code already count it, so it goes to our own DB only (with
+// `landing: true`), never to GA4 / Meta again.
+export function trackPageView({ pagePath, pageTitle, landing = false } = {}) {
   try {
     captureAttribution(); // lock first-touch before any navigation wipes the query string
     const params = {
@@ -571,6 +574,10 @@ export function trackPageView({ pagePath, pageTitle } = {}) {
       page_path: pagePath || (typeof window !== 'undefined' ? window.location.pathname : ''),
       ...getAttribution(),
     };
+    if (landing) {
+      recordEvent('page_view', { ...params, landing: true }); // our own DB only
+      return;
+    }
     pushEvent({ event: 'page_view', ...params }); // for future GTM
     sendGtag('page_view', params);                 // direct to GA4 now
     pushPixelEvent('PageView');                     // Meta PageView on SPA navigation
@@ -584,11 +591,14 @@ export function trackPageView({ pagePath, pageTitle } = {}) {
  * Product discovery & consideration
  * ------------------------------------------------------------------------ */
 
-export function trackViewItemList({ items = [], listId, listName }) {
+// placement (optional): where on the page the list sat, e.g. the blog's
+// "strip" / "sidebar" / "endcard" / "shop" blocks.
+export function trackViewItemList({ items = [], listId, listName, placement }) {
   try {
     pushEcommerce('view_item_list', {
       item_list_id: listId,
       item_list_name: listName,
+      ...(placement ? { placement } : {}),
       items: items.map((it, index) => toItem({ ...it, index })),
     });
   } catch (error) {
@@ -596,11 +606,12 @@ export function trackViewItemList({ items = [], listId, listName }) {
   }
 }
 
-export function trackSelectItem({ itemId, sku, itemName, itemVariant, price, listId, listName, index }) {
+export function trackSelectItem({ itemId, sku, itemName, itemVariant, price, listId, listName, index, placement }) {
   try {
     pushEcommerce('select_item', {
       item_list_id: listId,
       item_list_name: listName,
+      ...(placement ? { placement } : {}),
       items: [toItem({ itemId, sku, itemName, itemVariant, price, index })],
     });
   } catch (error) {

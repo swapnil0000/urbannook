@@ -83,5 +83,8 @@ describe("crawlers and list events", () => {
     const out = slimListProperties({ item_list_id: "category_anime", item_list_name: "Category: Anime", items, extra: "dropped" });
     expect(out).toEqual({ item_list_id: "category_anime", item_list_name: "Category: Anime", item_count: 80, items: items.slice(0, 60).map((it) => ({ item_id: it.item_id })) });
     expect(slimListProperties({ foo: 1 })).toEqual({ foo: 1 });
+    // Blog product blocks say where they sat on the page.
+    expect(slimListProperties({ item_list_id: "blog_x", placement: "endcard", items: [{ item_id: "A", price: 1 }] }))
+      .toEqual({ item_list_id: "blog_x", placement: "endcard", item_count: 1, items: [{ item_id: "A" }] });
   });
 });
