@@ -378,3 +378,23 @@ What changed (storefront client only, no API change):
   Google/Meta feed `product_type` is unchanged on purpose (ad product sets may filter on it).
 - **Worker:** `APP_ROUTES` now accepts `/category/<cat>/<sub>` so a sub page not yet prerendered is served as the SPA, not a 404.
 
+
+## 2026-12-04 - Every order carries its own source (branch `feat/order-attribution`)
+
+Why: an order's source was only recoverable from the `events` collection, which keeps a few days and misses shoppers
+who block analytics, so many orders showed no source (and none at all once their events were archived).
+
+- **Visit list in the browser (`un_touches`, localStorage, last 10):** `client/src/utils/attribution.js` records one
+  entry per arrival on the site: channel (same `classifyChannel` as before, moved here unchanged), utm_*, gclid,
+  fbclid, referrer host, landing page, time. Same channel within 30 min = one visit; repeated direct visits collapse.
+  Internal navigation, and returns from Razorpay / Paytm / PhonePe / Cashfree / PayU / Shipmozo pages, are **not** a
+  new visit (fixes the post-payment self-referral too). `un_attribution` (first touch) is unchanged.
+- **Sent with the order:** both create-order calls (guest and signed in, Magic included) send
+  `attribution: { firstTouch, lastTouch, touches }`; lastTouch = the last non-direct visit. The signed-in call now
+  also sends `anonymousId` (stored in `metaTracking.anonymousId`, as guests already did).
+- **Stored on the order:** `order.attribution` (server cleans it in `server/src/utils/orderAttribution.util.js`:
+  whitelisted keys, short strings, max 15 visits, `capturedAt`). Works with analytics off or blocked, and is kept as
+  long as the order.
+- **Server `purchase` event:** its channel now comes from `order.attribution.firstTouch` when present; older orders
+  still fall back to the device's earliest event. No GA4 / Meta payload change, no new events.
+- **Not changed:** consent behaviour, GTM/GA4/Pixel calls, `captureAttribution()` rules.

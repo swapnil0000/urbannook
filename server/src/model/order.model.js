@@ -284,6 +284,11 @@ const orderSchema = new mongoose.Schema(
       previousUserId: String,
       claimedAt: Date,
     },
+    // Where the shopper came from, sent by the browser at checkout and cleaned by
+    // utils/orderAttribution.util.js: { firstTouch, lastTouch, touches[], capturedAt }.
+    // Absent on orders placed before Dec 2026 and when the browser sent nothing.
+    // Shared DB: the admin's Order model declares the same field.
+    attribution: { type: mongoose.Schema.Types.Mixed, default: undefined },
     metaTracking: {
       fbp: { type: String, default: null },
       fbc: { type: String, default: null },
