@@ -228,7 +228,11 @@ There is **no server rendering at request time** and no extra process on the pro
    `/category/<slug>` covers the product categories and the collection pages the API builds from variants
    (`server/src/utils/category.util.js` → `buildCollections`, franchise table in `series.util.js`):
    `anime-katana` and one page per franchise (`demon-slayer`, `one-piece`, `naruto`, … `video-game-swords`);
-   under 3 items they render but are noindex and stay out of the sitemap. It never fails the build: a page that can't render, or the whole step when the API is
+   under 3 items they render but are noindex and stay out of the sitemap. Sub-category pages
+   `/category/<cat>/<sub>` (only for categories with Admin → Categories → *Show subcategories on the website*
+   on; `GET /categories` lists them under `subcategories`) are prerendered and listed the same way (3+ items).
+   A sub added in admin between deploys works at once (the Worker serves the SPA for `/category/<cat>/<sub>`)
+   and gets its prerendered page + sitemap entry on the next deploy. It never fails the build: a page that can't render, or the whole step when the API is
    down, falls back to the SPA shell.
 2. `jenkins/scripts/upload-client.sh` syncs `dist-prerender/ssg/` → `s3://urbannook-prod-frontend/ssg/`
    with `--delete`, `text/html`, `no-cache` (same rule as `index.html`). An empty folder (API down, or a
