@@ -359,3 +359,22 @@ What changed (storefront client only, no API change):
   as before; `view_item_list` still fires once for the whole Shop All list.
 - **Data:** the two katana stand products' `priority` was changed in prod (normal stand
   3 -> 39, wall mount 39 -> 38) so the normal stand lists first everywhere.
+
+## 2026-12-04 - Sub-category pages from Admin (Lamps → Desk Lamps, Floor Lamps) (branch `feat/lamps-subcategories`)
+
+- **Data-driven, off by default.** A category's admin subcategories reach the website only after Admin → Categories →
+  *Show subcategories on the website* (`Category.showSubcategories`). Then, no code change: `/category/<cat>/<sub>` pages
+  (slug from the sub's name: Desk Lamps → `desk-lamps`), chips *All Lamps · Desk Lamps · …* on the category page, Shop All
+  (phones) shows the category name with one row per sub, sitemap + prerender on the next deploy. Subs with no published
+  products are hidden; products matching no sub go to a last *More <category>* row.
+- **SEO:** sub pages are indexable with a self-canonical once they have 3+ items (else noindex, not in the sitemap);
+  breadcrumb Home › Shop › Lamps › Desk Lamps on the page and in JSON-LD. Title/description/intro/FAQs: Admin → SEO Pages,
+  path `/category/<cat>/<sub>`. Old `?sub=<admin slug or name>` links and a renamed sub's old URL (`previousUrlSlugs`)
+  redirect client-side to the new page. Anime's `?sub=` rows (shopRows.js) are unchanged and stay noindex.
+- **Shop All phones:** every category name uses the same 28px heading; sub rows use a 16px title; order is
+  `CATEGORY_PRIORITY` (Lamps, Anime, Decor, Gaming, then the rest). `ROW_ORDER` is gone.
+- **Analytics:** `view_item_list` on a sub page uses `item_list_id` `category_<cat>_<sub>` and name `Category: <Cat> > <Sub>`.
+  GA4 purchase items already send `item_category` / `item_category2` (= the product's sub, so it changes when a sub is renamed).
+  Google/Meta feed `product_type` is unchanged on purpose (ad product sets may filter on it).
+- **Worker:** `APP_ROUTES` now accepts `/category/<cat>/<sub>` so a sub page not yet prerendered is served as the SPA, not a 404.
+

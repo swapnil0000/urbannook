@@ -115,6 +115,15 @@ const AppRoutes = () => {
           </Suspense>
         }
       />
+      {/* sub-category page (Lamps → Desk Lamps), subs come from Admin → Categories */}
+      <Route
+        path="/category/:slug/:sub"
+        element={
+          <Suspense fallback={<MinimalLoader />}>
+            <CategoryPage />
+          </Suspense>
+        }
+      />
       <Route
         path="/products/:productId"
         element={

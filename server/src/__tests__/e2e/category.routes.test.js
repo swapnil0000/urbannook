@@ -86,3 +86,52 @@ describe("GET /api/v1/category/:slug", () => {
     await request(app).get("/api/v1/category/nope").expect(404);
   });
 });
+
+describe("sub-category pages (admin Category.subcategories)", () => {
+  beforeEach(async () => {
+    await Product.collection.updateOne({ productId: "lamp" }, { $set: { productSubCategory: "Desk Lamps", categoryId: "CAT-008" } });
+    await Category.collection.insertOne({
+      name: "Lamp", slug: "lamp", categoryId: "CAT-008", displayOrder: 1, isActive: true, showSubcategories: true,
+      subcategories: [
+        { name: "Floor Lamps", slug: "floor_lamps", displayOrder: 2 },
+        { name: "Desk Lamps", slug: "brake_caliper_lamp", displayOrder: 1, previousUrlSlugs: ["brake-caliper-lamp"] },
+      ],
+    });
+  });
+
+  it("lists only subs with products, URL slug from the name, old slugs kept for redirects", async () => {
+    const res = await request(app).get("/api/v1/categories").expect(200);
+    const lamp = res.body.data.find((c) => c.slug === "lamp");
+    expect(lamp.subcategories).toEqual([
+      expect.objectContaining({ slug: "desk-lamps", name: "Desk Lamps", itemCount: 4, indexable: true, previousSlugs: ["brake-caliper-lamp"] }),
+    ]);
+    expect(lamp.subcategories[0].productIds).toBeUndefined();
+    const anime = res.body.data.find((c) => c.slug === "anime");
+    expect(anime).toMatchObject({ subcategories: [] });
+  });
+
+  it("category details carry each sub's productIds", async () => {
+    const res = await request(app).get("/api/v1/category/lamp").expect(200);
+    expect(res.body.data.subcategories[0].productIds).toEqual(["lamp"]);
+  });
+
+  it("mid-rename (product still has the old text) it stays in the sub via the sub's stable admin slug", async () => {
+    await Product.collection.updateOne({ productId: "lamp" }, { $set: { productSubCategory: "Brake Caliper Lamp" } });
+    apiCache.clear();
+    const res = await request(app).get("/api/v1/categories").expect(200);
+    expect(res.body.data.find((c) => c.slug === "lamp").subcategories[0]).toMatchObject({ slug: "desk-lamps", itemCount: 4 });
+  });
+
+  it("stays off (no subs) until the admin turns on showSubcategories", async () => {
+    await Category.collection.updateOne({ slug: "lamp" }, { $set: { showSubcategories: false } });
+    const res = await request(app).get("/api/v1/categories").expect(200);
+    expect(res.body.data.find((c) => c.slug === "lamp").subcategories).toEqual([]);
+  });
+
+  it("a product whose sub-category text matches no sub stays only on the parent page", async () => {
+    await Product.collection.updateOne({ productId: "lamp" }, { $set: { productSubCategory: "Pendant" } });
+    apiCache.clear();
+    const res = await request(app).get("/api/v1/categories").expect(200);
+    expect(res.body.data.find((c) => c.slug === "lamp")).toMatchObject({ itemCount: 4, subcategories: [] });
+  });
+});
