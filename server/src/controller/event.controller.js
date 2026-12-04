@@ -44,17 +44,47 @@ export function stripTrackingParams(url) {
   }
 }
 
+// Crawlers and test tools that run our JavaScript (Googlebot, Meta's ad checker "meta-externalads",
+// Lighthouse, headless browsers, …). Their events are not shoppers: they inflated views and filled the
+// database, so they are not stored at all. Measured 4 Dec 2026: ~3% of events. Real in-app browsers
+// (Instagram, Facebook) are kept — Meta's checker is matched by its own "crawler" / "meta-external" tag.
+const BOT_UA_RE = /\+https?:\/\/|bot\/|bot;|googlebot|bingbot|adsbot|storebot|applebot|yandex|baiduspider|duckduck|petalbot|ahrefs|semrush|gptbot|claudebot|perplexity|amazonbot|crawl|spider|slurp|headless|lighthouse|pagespeed|gtmetrix|pingdom|uptime|meta-external|meta-webindexer|facebookexternalhit|bytespider|python|curl\/|wget|httpclient|node-fetch|axios\/|go-http|java\/|phantomjs|selenium|puppeteer|playwright|prerender|scrapy/i;
+
+/** True for crawler / tool user agents (and an empty one: every real browser sends one). */
+export function isBotUserAgent(ua) {
+  if (!ua || typeof ua !== "string" || !ua.trim()) return true;
+  return BOT_UA_RE.test(ua);
+}
+
+// view_item_list fires on every list a shopper scrolls past and carried the full GA4 item of every card
+// (~3 KB per event, 56% of the events collection). Nothing in our DB reads more than which products were
+// shown (admin funnels read items only from view_item / add_to_cart / purchase), so only item_id (the
+// variant's sku, else the productId — client toItem) is kept. GA4 / Meta still get the full list.
+const MAX_LIST_ITEMS = 60;
+export function slimListProperties(props) {
+  if (!props || !Array.isArray(props.items)) return props;
+  const items = props.items.slice(0, MAX_LIST_ITEMS)
+    .filter((it) => it && typeof it === "object" && it.item_id != null)
+    .map((it) => ({ item_id: clamp(it.item_id, 64) }));
+  return {
+    ...(props.item_list_id != null ? { item_list_id: clamp(props.item_list_id, 100) } : {}),
+    ...(props.item_list_name != null ? { item_list_name: clamp(props.item_list_name, 150) } : {}),
+    item_count: props.items.length,
+    items,
+  };
+}
+
 function normalizeEvent(e, ctx) {
   if (!e || typeof e.eventName !== "string" || !EVENT_NAME_RE.test(e.eventName)) {
     return null;
   }
+  const props = e.properties && typeof e.properties === "object" ? e.properties : {};
   return {
     eventName: e.eventName,
     userId: e.userId ? clamp(e.userId, 64) : null,
     anonymousId: e.anonymousId ? clamp(e.anonymousId, 64) : "unknown",
     sessionId: e.sessionId ? clamp(e.sessionId, 64) : null,
-    properties:
-      e.properties && typeof e.properties === "object" ? e.properties : {},
+    properties: e.eventName === "view_item_list" ? slimListProperties(props) : props,
     url: clamp(stripTrackingParams(e.url), 500),
     path: clamp(e.path, 300),
     referrer: clamp(e.referrer, 500),
@@ -82,6 +112,9 @@ async function track(req, res) {
       ip: getClientIp(req),
       userAgent: clamp(req.headers["user-agent"], 500),
     };
+
+    // Crawlers: acknowledge, store nothing.
+    if (isBotUserAgent(ctx.userAgent)) return res.status(204).end();
 
     const docs = raw
       .slice(0, MAX_BATCH)
