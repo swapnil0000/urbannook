@@ -5,7 +5,7 @@
  */
 import Event from "../../model/event.model.js";
 import { storeEvents, storeAuthoritativeEvent } from "../../services/event.service.js";
-import { stripTrackingParams } from "../../controller/event.controller.js";
+import { stripTrackingParams, isBotUserAgent, slimListProperties } from "../../controller/event.controller.js";
 
 describe("stripTrackingParams", () => {
   test("drops click ids and utm_*, keeps path, other params and hash", () => {
@@ -54,5 +54,34 @@ describe("stored event shape", () => {
       "sessionId_1_createdAt_1",
       "userId_1_createdAt_-1",
     ]);
+  });
+});
+
+describe("crawlers and list events", () => {
+  test("crawler user agents are recognised, shoppers (incl. Instagram in-app) are not", () => {
+    const bots = [
+      "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Googlebot/2.1; +http://www.google.com/bot.html) Chrome/157.0 Safari/537.36",
+      "meta-externalads/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)",
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/21G93 Instagram 350.0.0.0.0 (iPhone14,5; iOS 17_6_1) (compatible; meta-externalads/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler))",
+      "Mozilla/5.0 (Linux; Android 11; moto g power (2022)) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Mobile Safari/537.36 Chrome-Lighthouse",
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/146.0 Safari/537.36",
+      "AdsBot-Google (+http://www.google.com/adsbot.html)",
+      "", null,
+    ];
+    const people = [
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/21G93 Instagram 350.0.0.0.0 (iPhone14,5; iOS 17_6_1; en_US; en; scale=3.00; 1170x2532)",
+      "Mozilla/5.0 (Linux; Android 14; SM-A146B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+      "Mozilla/5.0 (Linux; Android 13; RMX3630 Build/TP1A.220905.001; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/130.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/490.0.0.48.82;]",
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+    ];
+    for (const ua of bots) expect([ua, isBotUserAgent(ua)]).toEqual([ua, true]);
+    for (const ua of people) expect([ua, isBotUserAgent(ua)]).toEqual([ua, false]);
+  });
+
+  test("view_item_list keeps only the list and item ids", () => {
+    const items = Array.from({ length: 80 }, (_, i) => ({ item_id: `SKU${i}`, item_name: "Anime LED Katana Collection", item_variant: "Zoro", price: 3199, index: i, item_list_id: "x" }));
+    const out = slimListProperties({ item_list_id: "category_anime", item_list_name: "Category: Anime", items, extra: "dropped" });
+    expect(out).toEqual({ item_list_id: "category_anime", item_list_name: "Category: Anime", item_count: 80, items: items.slice(0, 60).map((it) => ({ item_id: it.item_id })) });
+    expect(slimListProperties({ foo: 1 })).toEqual({ foo: 1 });
   });
 });
