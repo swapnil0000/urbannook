@@ -14,9 +14,11 @@
  */
 
 import config from '../config/env';
+import { classifyChannel, visitTouch, addTouch, orderAttribution } from './attribution';
 
 const CURRENCY = 'INR';
 const ATTRIBUTION_KEY = 'un_attribution'; // first-touch utm / click-ids, persisted
+const TOUCHES_KEY = 'un_touches'; // one entry per arrival on the site (last 10), see attribution.js
 
 /* ---------------------------------------------------------------------------
  * Low-level helpers
@@ -367,69 +369,41 @@ export function setMetaAdvancedMatching({ email, phone, firstName, lastName, use
 }
 
 /**
- * Capture first-touch marketing attribution (utm_*, gclid, fbclid, referrer).
- * MUST run before the first page_view — in an SPA the landing query string is
- * wiped on the first client-side route change. Idempotent: only the first visit is stored.
+ * This page load's source, added to the visit list once per load (the first call
+ * runs on the landing hit, before client-side routing wipes the query string).
  */
-/** Hostname of a referrer string, '' if unparseable. Handles android-app:// too. */
-function referrerHost(ref) {
+let _touchRecorded = false;
+function recordVisitTouch() {
+  if (_touchRecorded || typeof window === 'undefined') return;
+  _touchRecorded = true;
   try {
-    return new URL(ref).hostname.toLowerCase().replace(/^www\./, '');
-  } catch {
-    return '';
-  }
+    const touch = visitTouch({
+      search: window.location.search,
+      referrer: document.referrer,
+      hostname: window.location.hostname,
+      path: window.location.pathname,
+    });
+    const list = JSON.parse(localStorage.getItem(TOUCHES_KEY) || '[]');
+    localStorage.setItem(TOUCHES_KEY, JSON.stringify(addTouch(list, touch)));
+  } catch { /* attribution must never break the page */ }
 }
 
 /**
- * Collapse the raw landing signals into ONE channel string, so queries never
- * have to re-implement referrer regex. This is the field to group/filter by.
- *
- * Google organic vs Google paid: Google Ads auto-tagging always appends `gclid`
- * (or `gbraid`/`wbraid` on iOS app campaigns), so a google.* referrer WITHOUT
- * one of those and without a paid utm_medium is genuine organic search.
- * ⚠️ If auto-tagging is ever turned off in Google Ads AND no utm_medium is set,
- * paid clicks become indistinguishable from organic — keep auto-tagging on.
- *
- * Returns one of: google_organic | google_ads | google_shopping_free |
- * other_search | meta_ads | meta_organic | whatsapp | email | referral | direct
- * | <utm_source> (for any campaign we tagged ourselves).
+ * The order's source, sent with the order at checkout and stored on it
+ * (order.attribution: firstTouch, lastTouch, touches). Works with analytics off or
+ * blocked: it only reads what this browser already recorded.
  */
-function classifyChannel({ utmSource, utmMedium, gclid, fbclid, srsltid, referrer }) {
-  const src = (utmSource || '').toLowerCase();
-  const med = (utmMedium || '').toLowerCase();
-  const isPaidMedium = /^(cpc|ppc|paid|paidsocial|paid_social|display|cpm)$/.test(med);
-
-  // 1. Paid click IDs are unambiguous and beat everything else.
-  if (gclid) return 'google_ads';
-
-  // 2. Campaigns we tagged ourselves.
-  if (src) {
-    if (src === 'google') return isPaidMedium ? 'google_ads' : 'google_organic';
-    if (/^(facebook|fb|instagram|ig|meta)$/.test(src)) return isPaidMedium ? 'meta_ads' : 'meta_organic';
-    return src; // our own named source (whatsapp, newsletter, influencer, …)
+export function getOrderAttribution() {
+  if (typeof window === 'undefined') return null;
+  try {
+    recordVisitTouch();
+    return orderAttribution({
+      firstTouch: getAttribution(),
+      touches: JSON.parse(localStorage.getItem(TOUCHES_KEY) || '[]'),
+    });
+  } catch {
+    return null;
   }
-
-  // 3. fbclid with no utm = a Meta link (organic post or ad without utm tagging).
-  if (fbclid) return 'meta_ads';
-
-  // 4. Google Merchant Center free product listings.
-  if (srsltid) return 'google_shopping_free';
-
-  // 5. Fall back to where the browser says it came from.
-  const host = referrerHost(referrer);
-  if (!host) return 'direct';
-  // Search only — the host must BE google.<tld> (www already stripped), plus
-  // Google News and the Google app on Android. Deliberately anchored so that
-  // mail.google.com / drive.google.com / docs.google.com are NOT counted as
-  // organic search: a Gmail click is email traffic, not a Google search.
-  if (/^google\.[a-z.]+$/.test(host) || host === 'news.google.com' || host.includes('googlequicksearchbox')) {
-    return 'google_organic';
-  }
-  if (host.includes('mail.google') || /(^|\.)(mail|outlook|gmail)\./.test(host)) return 'email';
-  if (/(^|\.)(bing|yahoo|duckduckgo|ecosia|brave|yandex)\./.test(host)) return 'other_search';
-  if (/(^|\.)(facebook|fb|instagram)\./.test(host) || host === 'fb.me') return 'meta_organic';
-  if (host.includes('whatsapp') || host === 'wa.me') return 'whatsapp';
-  return 'referral';
 }
 
 /**
@@ -446,6 +420,7 @@ function classifyChannel({ utmSource, utmMedium, gclid, fbclid, srsltid, referre
  */
 export function captureAttribution() {
   if (typeof window === 'undefined') return null;
+  recordVisitTouch();
   try {
     const stored = localStorage.getItem(ATTRIBUTION_KEY);
     const existing = stored ? JSON.parse(stored) : null;

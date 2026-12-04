@@ -44,7 +44,7 @@ import { buildPromotionCartItems } from "../utils/promotionCartItems";
 import useOfferTerms from "../hooks/useOfferTerms";
 import { useShippingDelayNotice, useSiteShippingNotice } from "../hooks/useShippingDelayNotice";
 import { calcLocalDiscount } from "../utils/couponDiscount";
-import { trackBeginCheckout, trackPurchase, trackAddShippingInfo, trackAddPaymentInfo, trackPaymentFailed, trackPaymentModalDismissed, trackCheckoutStep, trackOrderCreated, trackSelectPaymentMethod, trackDeliveryCheck, trackApplyCoupon, trackRemoveCoupon, getFbCookies, getGaIds, getAnonymousId, cacheAddressForCapi, setMetaAdvancedMatching } from "../utils/analytics";
+import { trackBeginCheckout, trackPurchase, trackAddShippingInfo, trackAddPaymentInfo, trackPaymentFailed, trackPaymentModalDismissed, trackCheckoutStep, trackOrderCreated, trackSelectPaymentMethod, trackDeliveryCheck, trackApplyCoupon, trackRemoveCoupon, getFbCookies, getGaIds, getAnonymousId, getOrderAttribution, cacheAddressForCapi, setMetaAdvancedMatching } from "../utils/analytics";
 
 const CouponList = lazy(() => import("../component/CouponList"));
 const MobileNumberModal = lazy(() => import("../component/MobileNumberModal"));
@@ -1248,6 +1248,7 @@ const CheckoutPage = () => {
           ...getFbCookies(), // _fbp / _fbc → stored on order for CAPI match quality
           anonymousId: getAnonymousId(), // fallback externalId for guest CAPI
           ...getGaIds(), // GA4 client/session id → webhook fallback purchase joins the same GA4 session
+          attribution: getOrderAttribution(), // where this shopper came from → order.attribution
         }).unwrap();
 
         trackOrderCreated({
@@ -1343,7 +1344,9 @@ const CheckoutPage = () => {
         claimedGifts, // free gifts the shopper explicitly claimed; the server re-validates each one
         appliedOffers, // offers the shopper applied (admin applyMode "manual"); the server re-checks eligibility
         ...getFbCookies(), // _fbp / _fbc → stored on order for CAPI match quality
+        anonymousId: getAnonymousId(), // links the order to this device's visits (Order Journey)
         ...getGaIds(), // GA4 client/session id → webhook fallback purchase joins the same GA4 session
+        attribution: getOrderAttribution(), // where this shopper came from → order.attribution
       }).unwrap();
 
       trackOrderCreated({

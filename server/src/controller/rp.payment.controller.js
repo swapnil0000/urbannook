@@ -344,6 +344,7 @@ import {
 import { getPublicOfferConfig } from "../utils/offer.util.js";
 import { sendMetaCapiEvent } from "../services/meta.capi.service.js";
 import { recordServerPurchase } from "../services/purchaseEvent.service.js";
+import { sanitizeOrderAttribution } from "../utils/orderAttribution.util.js";
 import { sendGa4ServerPurchase } from "../services/ga4.mp.service.js";
 import { validateGiftClaims, buildGiftOrderLines, GIFT_CLAIM_ERROR } from "../services/giftClaims.service.js";
 
@@ -1377,6 +1378,8 @@ const razorpayCreateOrderController = asyncHandler(async (req, res) => {
       isApplied,
     },
     metaTracking: collectMetaTracking(req),
+    // Where the shopper came from (first / last touch, every visit) — see utils/orderAttribution.util.js.
+    attribution: sanitizeOrderAttribution(req.body?.attribution),
     note: "Amount is the final amount paid by the user",
   });
 
@@ -2730,6 +2733,8 @@ const guestCreateOrderController = asyncHandler(async (req, res) => {
     guestInfo: { name: guestInfo?.name?.trim() || "", email: guestEmail, mobile: cleanMobile },
     coupon: { couponCodeId, couponCodeName, discountAmount, isApplied },
     metaTracking: collectMetaTracking(req),
+    // Where the shopper came from (first / last touch, every visit) — see utils/orderAttribution.util.js.
+    attribution: sanitizeOrderAttribution(req.body?.attribution),
   });
 
   return res.status(200).json(

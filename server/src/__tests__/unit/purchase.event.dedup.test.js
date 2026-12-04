@@ -128,6 +128,18 @@ describe("purchase event dedup (browser + webhook)", () => {
     expect(row.attribution.channel).toBe("google_organic");
   });
 
+  test("the order's own first touch (order.attribution) wins over the device's events", async () => {
+    await storeEvents([
+      { eventName: "view_item", anonymousId: "anon_device_1", properties: {}, attribution: { channel: "direct" } },
+    ]);
+
+    await recordServerPurchase(fakeOrder({ attribution: { firstTouch: { channel: "meta_ads", utm_campaign: "katana_dec" }, touches: [] } }));
+
+    const row = await Event.findOne({ eventName: "purchase" }).lean();
+    expect(row.attribution.channel).toBe("meta_ads");
+    expect(row.attribution.utm_campaign).toBe("katana_dec");
+  });
+
   test("ordinary events without a dedupeKey are never deduplicated", async () => {
     const atc = () => ({
       eventName: "add_to_cart",
