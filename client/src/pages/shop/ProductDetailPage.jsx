@@ -22,7 +22,7 @@ import { variantSku, trackViewItem, trackAddToCart, trackRemoveFromCart, trackAd
 import { productsApi, useGetProductByIdQuery, useGetProductsQuery, useGetBlogPostsQuery } from '../../store/api/productsApi';
 import { useAddToCartMutation, useUpdateCartMutation, useCalculateShippingMutation, useGetFreeShippingOfferQuery, useGetHomeComboOffersQuery, useGetProductPromotionsQuery } from '../../store/api/userApi';
 import { buildOfferLines } from '../../utils/productOfferLines';
-import { shippingDetails, RETURN_POLICY } from '../../utils/productSchema';
+import { shippingDetails, RETURN_POLICY, variantsForPage } from '../../utils/productSchema';
 import { useGetProductReviewsQuery, useSubmitProductReviewMutation, useUpdateProductReviewMutation } from '../../store/api/testimonialsApi';
 import { addItem, updateQuantity, removeItem, updateSelection, applyOffer } from '../../store/slices/cartSlice';
 import { offerLabel } from '../../utils/manualOfferLabel';
@@ -768,7 +768,8 @@ const ProductDetailPage = () => {
   // Image alt text: the selected variant's name ("BMW Brake Caliper Lamp") when there is one.
   const imageTitle = selectedVariant && selectedVariant !== 'N/A' ? optName(selectedVariant) : product.productName;
   // One ProductGroup with an Offer per variant, on the product page and on each
-  // variant page (Google's multi-page variant pattern: offer url = variant page).
+  // variant page (Google's multi-page variant pattern: every variant carries the
+  // url of its own page, which Google uses to tell which variant a page is).
   const productUrl = `https://www.urbannook.in/product/${product.productId}`;
   const structuredData = {
     '@context': 'https://schema.org',
@@ -783,11 +784,15 @@ const ProductDetailPage = () => {
     ...(totalReviews > 0 && avgRating > 0
       ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: Number(avgRating).toFixed(1), reviewCount: totalReviews, bestRating: 5, worstRating: 1 } }
       : {}),
-    hasVariant: (product.variantDetails || []).filter((v) => v.isActive !== false).map((v) => {
+    // Each variant names its own page (`url`), and a variant page lists its own
+    // variant first, so Google shows that variant's photos and price for it.
+    hasVariant: variantsForPage(product.variantDetails, { productUrl, ownPages: hasDesignVariants, pageSku: variantPage?.sku }).map(({ variant: v, url }) => {
       const price = Number(v.variantPrice) || 0;
       return {
         '@type': 'Product',
         name: optName(v.variantName) || product.productName,
+        url,
+        inProductGroupWithID: product.productId,
         ...(v.sku ? { sku: v.sku } : {}),
         ...(v.variantDes ? { description: v.variantDes } : {}),
         image: v.variantImage?.length ? v.variantImage : galleryImages,
