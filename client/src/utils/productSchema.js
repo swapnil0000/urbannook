@@ -45,3 +45,22 @@ export const RETURN_POLICY = {
   returnPolicyCategory: 'https://schema.org/MerchantReturnNotPermitted',
   merchantReturnLink: `${SITE}/return-policy`,
 };
+
+/**
+ * The variants of a ProductGroup, each with the URL of its own page, the
+ * page's own variant first.
+ *
+ * A "designs" product (Kakashi, Zenitsu… under one Anime Wooden Katana) has a
+ * page per variant (/product/<id>/<sku>, canonical to itself). Google matches
+ * such a page to its variant by the variant's `url`; without it, it treated
+ * every variant page as the whole group and showed the first variant's photos
+ * and the group's price range (Kakashi's result showed Zenitsu). Other
+ * products have one page, so every variant points at it.
+ */
+export function variantsForPage(variants, { productUrl, ownPages, pageSku }) {
+  const active = (variants || []).filter((v) => v.isActive !== false);
+  const ordered = pageSku
+    ? [...active.filter((v) => v.sku === pageSku), ...active.filter((v) => v.sku !== pageSku)]
+    : active;
+  return ordered.map((v) => ({ variant: v, url: ownPages && v.sku ? `${productUrl}/${encodeURIComponent(v.sku)}` : productUrl }));
+}
