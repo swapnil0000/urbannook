@@ -1225,6 +1225,7 @@ const CheckoutPage = () => {
           items: cartItems.map((i) => ({
             productId: i.mongoId || i.id.split(":")[0], quantity: i.quantity,
             variant: (i.selectedVariant && i.selectedVariant !== "N/A") ? i.selectedVariant : (cartSelections[i.id]?.variant || "N/A"),
+            ...(i.sku ? { sku: i.sku } : {}), // stable variant id: the server matches it before the name
           })),
           guestInfo: { name: guestName.trim(), email: guestEmail.trim().toLowerCase(), mobile: guestMobile.trim() },
           deliveryAddress: {
@@ -1326,6 +1327,7 @@ const CheckoutPage = () => {
         items: cartItems.map((i) => ({
           productId: i.mongoId || i.id.split(":")[0], quantity: i.quantity,
           variant: (i.selectedVariant && i.selectedVariant !== "N/A") ? i.selectedVariant : (cartSelections[i.id]?.variant || "N/A"),
+          ...(i.sku ? { sku: i.sku } : {}), // stable variant id: the server matches it before the name
         })),
         senderMobile: senderMobileStr, userEmail: profileEmail,
         receiverMobile: useDifferentDeliveryContact && deliveryMobileStr ? deliveryMobileStr : senderMobileStr,
