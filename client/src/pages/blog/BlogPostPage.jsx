@@ -196,7 +196,7 @@ const BlogPostPage = () => {
         <div className="jp-hero-shade" />
         <span className="jp-vertical" aria-hidden="true">刀の物語</span>
         <span className="jp-seal" aria-hidden="true">都<br />巣</span>
-        <div className="relative max-w-[900px] mx-auto px-5 pt-24 pb-16 md:pb-24 w-full">
+        <div className="jp-hero-body relative max-w-[900px] mx-auto px-5 pt-24 pb-16 md:pb-24 w-full">
           <nav aria-label="Breadcrumb" className="text-xs tracking-[.2em] uppercase text-[#e9dcc0]/70 mb-10">
             <Link to="/" className="hover:text-white">Home</Link> <span className="mx-1">·</span> <Link to="/blog" className="hover:text-white">Journal</Link>
           </nav>
@@ -277,6 +277,7 @@ const BlogPostPage = () => {
           to={firstPick.href}
           onClick={() => trackSelectItem({ itemId: firstPick.productId, sku: firstPick.sku, itemName: firstPick.productName, itemVariant: firstPick.name, price: firstPick.price, listId, listName, index: 0, placement: 'sticky' })}
           className="jp-sticky lg:hidden"
+          data-sticky-buybar // the floating Help button lifts above this bar on phones
         >
           <img src={firstPick.image} alt="" className="w-11 h-11 object-cover rounded" />
           <span className="flex-1 min-w-0">
@@ -384,6 +385,25 @@ const BlogPostPage = () => {
         .jp-sticky { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex; align-items: center; gap: .75rem; padding: .6rem 1rem calc(.6rem + env(safe-area-inset-bottom)); background: #fbf6ea; border-top: 2px solid var(--shu); font-family: Inter, system-ui, sans-serif; color: var(--sumi); box-shadow: 0 -8px 20px -12px rgba(0,0,0,.4); }
         /* Phones: sit just above the site's bottom nav (GlMobileNav, md:hidden, ~58px + safe area). */
         @media (max-width: 767px) { .jp-sticky { z-index: 39; bottom: calc(58px + env(safe-area-inset-bottom)); padding-bottom: .6rem; } }
+        /* Tablet / desktop: darker on the left where the title is, so the text reads clearly and the photo stays visible on the right. */
+        @media (min-width: 768px) { .jp-hero-shade { background: linear-gradient(90deg, rgba(28,26,23,.9) 0%, rgba(28,26,23,.7) 40%, rgba(28,26,23,.15) 75%), linear-gradient(180deg, rgba(28,26,23,0) 60%, rgba(28,26,23,.85) 100%); } }
+        /* Desktop has the sidebar instead; .jp-sticky's display:flex would otherwise win over lg:hidden. */
+        @media (min-width: 1024px) { .jp-sticky { display: none; } }
+        /* Tablets: the bar is at the very bottom (no bottom nav), so lift the Help button above it. */
+        @media (min-width: 768px) and (max-width: 1023px) { body:has(.jp-sticky) .un-help-fab { bottom: 6rem; } }
+        /* Phones: the cover photo sits on top, clear and full width, fading into the dark title
+           block below it, instead of a darkened photo behind the title. */
+        @media (max-width: 767px) {
+          .jp-hero { display: block; min-height: 0; }
+          .jp-hero-img { position: relative; inset: auto; display: block; height: auto; aspect-ratio: 4/3; filter: none; }
+          .jp-hero-shade { inset: auto; top: 0; left: 0; right: 0; height: 75vw; background: linear-gradient(180deg, rgba(28,26,23,0) 55%, var(--sumi) 100%); }
+          .jp-vertical { display: none; }
+          .jp-seal { top: .9rem; left: .9rem; width: 2.6rem; font-size: .95rem; }
+          .jp-hero-body { padding-top: .25rem; padding-bottom: 2.25rem; }
+          .jp-hero-body nav { margin-bottom: 1rem; }
+          .jp-title { font-size: clamp(1.8rem, 8vw, 2.3rem); margin-top: .6rem; }
+          .jp-lede { font-size: 1.1rem; }
+        }
         .jp-video-frame { position: relative; aspect-ratio: 16/9; background: var(--sumi); border: 8px solid var(--sumi); outline: 1px solid var(--kin); outline-offset: 4px; overflow: hidden; }
         .jp-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: 4.5rem; height: 4.5rem; border-radius: 9999px; display: grid; place-items: center; background: var(--shu); color: #fff; font-size: 1.5rem; padding-left: .3rem; box-shadow: 0 0 0 8px rgba(183,40,46,.25); transition: transform .2s; }
         .jp-video button:hover .jp-play { transform: translate(-50%,-50%) scale(1.08); }
