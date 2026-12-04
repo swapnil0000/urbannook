@@ -31,6 +31,13 @@ export const variantOptionGroups = (variants = []) => {
   };
 };
 
+// Title for one variant of an option-style product: "Cigarette Floor Lamp –
+// Small (66 cm) · Pink". Ordinary names come back unchanged.
+export const optionVariantTitle = (productName, groups, variantName) => {
+  const c = groups?.choices.find((x) => x.variant.variantName === variantName);
+  return c ? `${productName} – ${c.values.join(' · ')}` : variantName;
+};
+
 // The variant for the current picks with one option changed: the exact match,
 // else the first variant that has the new value.
 export const pickVariant = (choices, current, groupIndex, value) => {

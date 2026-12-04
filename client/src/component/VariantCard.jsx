@@ -3,7 +3,8 @@ import ShopProductCard from './ShopProductCard';
 import { isVariantOutOfStock } from '../utils/variantStock';
 
 // Variant-list page keeps each design's own crawlable PDP URL and analytics.
-const VariantCard = ({ productId, productName, variant, index, listId = 'product_variants', listName }) => {
+// `title` overrides the card heading (option-style variants pass their short values).
+const VariantCard = ({ productId, productName, variant, index, listId = 'product_variants', listName, title }) => {
   const price = Number(variant?.variantPrice || 0);
   const href = `/product/${productId}/${encodeURIComponent(variant?.sku || variant?.variantName)}`;
   const track = () => trackSelectItem({
@@ -19,7 +20,7 @@ const VariantCard = ({ productId, productName, variant, index, listId = 'product
   return <ShopProductCard
     href={href}
     onClick={track}
-    title={variant?.variantName || productName}
+    title={title || variant?.variantName || productName}
     image={variant?.variantImage?.[0] || '/assets/logo.webp'}
     price={price}
     mrp={variant?.variantMrp}
