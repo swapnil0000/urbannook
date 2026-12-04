@@ -81,10 +81,11 @@ export async function recordServerPurchase(order, opts = {}) {
     if (!order?.orderId) return;
 
     const anonymousId = order.metaTracking?.anonymousId || null;
-    const attribution = await recoverAttribution({
-      anonymousId,
-      userId: order.userId,
-    });
+    // The order carries its own first touch since Dec 2026 (order.attribution, sent
+    // by the browser at checkout); older orders fall back to the device's events.
+    const attribution = order.attribution?.firstTouch?.channel
+      ? order.attribution.firstTouch
+      : await recoverAttribution({ anonymousId, userId: order.userId });
 
     await storeAuthoritativeEvent({
       dedupeKey: `purchase:${order.orderId}`,
