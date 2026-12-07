@@ -30,6 +30,7 @@ import {
   webhookRouter,
   promotionRouter,
   paymentFeedbackRouter,
+  orderSurveyRouter,
   siteCampaignRouter,
   heroBannerRouter,
 } from "./routes/index.js";
@@ -246,6 +247,7 @@ app.use(
   webhookRouter,
   promotionRouter,
   paymentFeedbackRouter,
+  orderSurveyRouter,
   siteCampaignRouter,
   heroBannerRouter,
 );
