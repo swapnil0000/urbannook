@@ -1,4 +1,35 @@
+import mongoose from "mongoose";
 import { buildCartContext, evaluatePromotions } from "./promotionEngine.util.js";
+import Promotion from "../model/promotion.model.js";
+
+/**
+ * A promotion marked "does not combine with coupons" (combinesWithCoupons:false, no linkedCouponCode) is dropped by the
+ * storefront engine when a coupon is applied. A Magic order cannot drop it: the promotion is already baked into the
+ * order's line items, and Razorpay's modal applies a coupon on top. So for Magic the same rule is enforced the other
+ * way round: the coupon is refused (and not listed) on an order that already carries such a promotion. Same test as
+ * promotionEngine's promotionCombinesWithCouponsOk.
+ */
+export const promotionBlocksCoupon = (promotion) =>
+  promotion?.combinesWithCoupons === false && !promotion?.linkedCouponCode;
+
+/**
+ * The first promotion on this order that refuses coupons, or null. Looks the promotions up by the ids snapshotted in
+ * `order.appliedPromotions` (their current flags, even if the promotion has since ended). Never throws: an order
+ * without promotions, an unreadable id or a lookup failure all mean "no block", so Magic keeps working as before.
+ */
+export const findCouponBlockingPromotion = async (order) => {
+  const ids = (order?.appliedPromotions || [])
+    .map((p) => String(p?.promotionId || ""))
+    .filter((id) => mongoose.isValidObjectId(id));
+  if (ids.length === 0) return null;
+  try {
+    const docs = await Promotion.find({ _id: { $in: ids } }, { name: 1, combinesWithCoupons: 1, linkedCouponCode: 1 }).lean();
+    return docs.find(promotionBlocksCoupon) || null;
+  } catch (err) {
+    console.warn("[MAGIC] could not check the order's promotions for coupon rules:", err?.message);
+    return null;
+  }
+};
 /**
  * Which coupons the Razorpay Magic coupon sheet may list for ONE order.
  *
