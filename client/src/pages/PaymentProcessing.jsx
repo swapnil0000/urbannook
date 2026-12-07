@@ -5,6 +5,7 @@ import { clearCart } from "../store/slices/cartSlice";
 import { useClearCartMutation, userApi } from "../store/api/userApi";
 import { useUI } from "../hooks/useRedux";
 import { getApiUrl } from "../config/appUrls";
+import { trackPaymentVerification } from "../utils/analytics";
 
 const PaymentProcessing = () => {
   const { orderId } = useParams();
@@ -31,6 +32,7 @@ const PaymentProcessing = () => {
     // must repeat before we tell someone who may have paid that they did not.
     let failedStreak = 0;
     const MAX_ATTEMPTS = 30; // 60 seconds max (30 × 2s)
+    trackPaymentVerification({ orderId, status: "started" });
 
     const checkStatus = async () => {
       if (cancelled) return;
@@ -61,6 +63,7 @@ const PaymentProcessing = () => {
         if (status === "PAID") {
           cancelled = true;
           clearInterval(interval);
+          trackPaymentVerification({ orderId, status: "verified", attempts });
           dispatch(clearCart());
           // Order history is cached — drop it so My Orders shows this order as paid
           dispatch(userApi.util.invalidateTags(["Orders"]));
@@ -82,6 +85,7 @@ const PaymentProcessing = () => {
         if (status === "CANCELLED") {
           cancelled = true;
           clearInterval(interval);
+          trackPaymentVerification({ orderId, status: "cancelled", attempts });
           navigate("/payment-failed", { replace: true, state: { reason: "cancelled", orderId } });
           return;
         }
@@ -90,6 +94,7 @@ const PaymentProcessing = () => {
         if (status === "FAILED" && failedStreak >= 3) {
           cancelled = true;
           clearInterval(interval);
+          trackPaymentVerification({ orderId, status: "failed", attempts });
           showNotificationRef.current("Payment failed. Please try again or contact support.", "error");
           setTimeout(() => navigate("/payment-failed", { replace: true, state: { reason: "failed", orderId } }), 2000);
           return;
@@ -98,6 +103,7 @@ const PaymentProcessing = () => {
         if (attempts >= MAX_ATTEMPTS) {
           cancelled = true;
           clearInterval(interval);
+          trackPaymentVerification({ orderId, status: "timeout", attempts });
           setMessage("Payment is taking longer than expected. Check your orders page.");
           showNotificationRef.current("Payment verification timed out. Check your orders for status.", "error");
           setTimeout(() => navigate(fallbackRoute), 4000);

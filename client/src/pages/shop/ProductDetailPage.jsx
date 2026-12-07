@@ -18,9 +18,10 @@ import CommunityShots from '../../component/CommunityShots';
 import { motion, AnimatePresence } from 'motion/react';
 import { ScrollColorBand, MotionRoot } from '../../component/motion';
 import { useGetPhotoReviewsQuery } from '../../store/api/statsApi';
-import { variantSku, trackViewItem, trackAddToCart, trackRemoveFromCart, trackAddToWishlist, trackShare, trackDeliveryCheck } from '../../utils/analytics';
+import { variantSku, trackViewItem, trackAddToCart, trackRemoveFromCart, trackAddToWishlist, trackShare } from '../../utils/analytics';
+import PincodeCheck from '../../component/PincodeCheck';
 import { productsApi, useGetProductByIdQuery, useGetProductsQuery, useGetBlogPostsQuery } from '../../store/api/productsApi';
-import { useAddToCartMutation, useUpdateCartMutation, useCalculateShippingMutation, useGetFreeShippingOfferQuery, useGetHomeComboOffersQuery, useGetProductPromotionsQuery } from '../../store/api/userApi';
+import { useAddToCartMutation, useUpdateCartMutation, useGetFreeShippingOfferQuery, useGetHomeComboOffersQuery, useGetProductPromotionsQuery } from '../../store/api/userApi';
 import { buildOfferLines } from '../../utils/productOfferLines';
 import { shippingDetails, RETURN_POLICY, variantsForPage } from '../../utils/productSchema';
 import { useGetProductReviewsQuery, useSubmitProductReviewMutation, useUpdateProductReviewMutation } from '../../store/api/testimonialsApi';
@@ -218,8 +219,6 @@ const ProductDetailPage = () => {
   const { active: festiveOn } = useSiteCampaignState();
   const pageRef = useRef(null); // night-mode scope for the "In the wild" band
   const [buyBoxVisible, setBuyBoxVisible] = useState(true); // controls the sticky mobile CTA
-  const [pinInput, setPinInput] = useState('');            // pincode delivery check
-  const [pinStatus, setPinStatus] = useState(null);        // { ok, msg, charge, eta }
   const [showShare, setShowShare] = useState(false);       // desktop share row fallback
   const [showNotifyModal, setShowNotifyModal] = useState(false); // out-of-stock notify-me
 
@@ -231,7 +230,6 @@ const ProductDetailPage = () => {
   const { data: freeShippingRes } = useGetFreeShippingOfferQuery();
   const [addToCartAPI, { isLoading: isAdding }] = useAddToCartMutation();
   const [updateCart] = useUpdateCartMutation();
-  const [checkPincode, { isLoading: isCheckingPin }] = useCalculateShippingMutation();
   const { refetch: refetchCart } = useCartData();
   const cartTotal = useSelector((state) => state.cart.totalAmount);
 
@@ -458,8 +456,6 @@ const ProductDetailPage = () => {
   }, [selectedVariantObj, product]);
 
   useEffect(() => {
-    setPinStatus(null);
-    setPinInput('');
     setShowShare(false);
   }, [product?.productId]);
 
@@ -598,29 +594,6 @@ const ProductDetailPage = () => {
     const t = setTimeout(() => { setPendingGiftId(null); dispatch(setShowCartModal(true)); }, 6000);
     return () => clearTimeout(t);
   }, [pendingGiftId, claimableGifts, claimGiftNow, dispatch, showNotification]);
-
-  // ── Pincode delivery check - same ShipMozo rate API the checkout uses ──
-  const handlePinCheck = async () => {
-    const pin = pinInput.trim();
-    if (!/^[1-9][0-9]{5}$/.test(pin)) { setPinStatus({ ok: false, msg: 'Please enter a valid 6-digit pincode' }); return; }
-    try {
-      const res = await checkPincode({
-        deliveryPinCode: parseInt(pin, 10),
-        cartItems: [{ productId: product.productId, quant: 1, price: currentPrice, selectedVariant: selectedVariant || undefined }],
-        paymentType: 'PREPAID',
-      }).unwrap();
-      const charge = Math.ceil(parseFloat(res?.data?.total_charges));
-      // Dispatched within 24-48 hours; the promise date shown here is that
-      // dispatch window plus a day for courier transit.
-      const eta = new Date(Date.now() + 3 * 86400000).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-      setPinStatus({ ok: true, msg: `Delivery available to ${pin}`, charge: Number.isFinite(charge) ? charge : null, eta });
-      trackDeliveryCheck({ pincode: pin, serviceable: true, shippingAmount: charge });
-    } catch (err) {
-      const reason = err?.data?.message || err?.message || '';
-      setPinStatus({ ok: false, msg: /serviceable/i.test(reason) ? `Sorry - ${pin} isn't serviceable yet` : 'Could not check this pincode. Please try again.' });
-      trackDeliveryCheck({ pincode: pin, serviceable: false, errorReason: reason });
-    }
-  };
 
   // ── Share - native sheet on mobile, social buttons on desktop ──
   // Include the selected variant - without it the link opens the product's
@@ -1166,40 +1139,12 @@ const ProductDetailPage = () => {
               )}
 
               {/* pincode delivery check */}
-              {/* <div className="mt-4 pt-4 border-t border-hair">
-                <p className="gl-lbl text-ink mb-2">Check delivery</p>
-                <div className="flex gap-2">
-                  <input
-                    type="tel"
-                    inputMode="numeric"
-                    maxLength={6}
-                    value={pinInput}
-                    onChange={(e) => { setPinInput(e.target.value.replace(/\D/g, '').slice(0, 6)); if (pinStatus) setPinStatus(null); }}
-                    onKeyDown={(e) => e.key === 'Enter' && !isCheckingPin && pinInput.length === 6 && handlePinCheck()}
-                    placeholder="Enter 6-digit pincode"
-                    className="flex-1 min-w-0 h-11 px-3.5 rounded-xl border border-hair bg-white text-sm text-ink outline-none focus:border-brand tabular-nums"
-                  />
-                  <button
-                    onClick={handlePinCheck}
-                    disabled={isCheckingPin || pinInput.length !== 6}
-                    className="gl-press h-11 px-5 rounded-xl border border-ink text-ink font-bold text-sm hover:bg-ink hover:text-paper transition-colors disabled:opacity-40 shrink-0"
-                  >
-                    {isCheckingPin ? 'Checking…' : 'Check'}
-                  </button>
-                </div>
-                {pinStatus && (
-                  pinStatus.ok ? (
-                    <div className="mt-2 text-sm font-semibold text-save">
-                      ✓ {pinStatus.msg}
-                      <span className="block text-xs font-medium text-muted mt-0.5">
-                        Expected delivery by {pinStatus.eta}{pinStatus.charge != null && <> · Shipping {inr(pinStatus.charge)}</>}
-                      </span>
-                    </div>
-                  ) : (
-                    <p className="mt-2 text-sm font-semibold text-brand">✕ {pinStatus.msg}</p>
-                  )
-                )}
-              </div> */}
+              <PincodeCheck
+                key={`${product.productId}:${selectedVariant || ''}`}
+                source="pdp"
+                className="mt-4 pt-4 border-t border-hair"
+                items={[{ productId: product.productId, quant: 1, price: currentPrice, selectedVariant: selectedVariant || undefined }]}
+              />
 
               {/* trust strip inside the card */}
               {sections.trust && <><p className="pdp-trust-heading mt-5 text-sm font-bold text-ink">Shop with peace of mind</p>

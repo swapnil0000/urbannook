@@ -12,6 +12,8 @@ vi.mock("../../component/orders/OrderPage", () => ({
   PayOnlineOffer: ({ offer }) => <a href={offer.url}>Pay {offer.amount} online</a>,
 }));
 
+vi.mock("../../component/PostPurchaseSurvey", () => ({ default: ({ orderId }) => <div>Survey for {orderId}</div> }));
+
 import OrderConfirm from "../OrderConfirm";
 
 const Where = () => {
@@ -59,11 +61,23 @@ describe("order confirm page", () => {
     expect(screen.queryByRole("link", { name: /online/ })).toBeNull();
   });
 
+  it("the optional survey card shows for a paid order, signed-in or guest", async () => {
+    await open({ data: { status: "PAID", isGuestOrder: false } });
+    expect(await screen.findByText("Survey for order_abc")).toBeTruthy();
+  });
+
+  it("the optional survey card shows on the guest confirmation too", async () => {
+    await open({ data: { status: "PAID", isGuestOrder: true, guestEmail: "g@example.com", isNewGuestAccount: true } });
+    expect(await screen.findByText("Order Confirmed!")).toBeTruthy();
+    expect(screen.getByText("Survey for order_abc")).toBeTruthy();
+  });
+
   for (const status of ["CREATED", "PROCESSING"]) {
     it(`${status}: not paid yet - waits on the processing page, never says confirmed`, async () => {
       await open({ data: { status, isGuestOrder: false } });
       await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/payment-processing/order_abc"));
       expect(screen.queryByText("Order Confirmed!")).toBeNull();
+      expect(screen.queryByText("Survey for order_abc")).toBeNull();
     });
   }
 

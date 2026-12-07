@@ -1111,16 +1111,136 @@ export function trackVariantSelect({ itemId, itemName, variantName, price }) {
  * → DB only (no standard Meta/GA4 event for this — stored for drop-off analysis)
  * serviceable: true = delivery available, false = not available / error
  */
-export function trackDeliveryCheck({ pincode, serviceable, shippingAmount, errorReason }) {
+export function trackDeliveryCheck({ pincode, serviceable, shippingAmount, errorReason, source, etaDays }) {
   try {
     track('delivery_check', {
       pincode: String(pincode),
       serviceable,
       shipping_amount: shippingAmount || null,
       error_reason: errorReason || null,
+      // Where the pincode was entered: 'pdp' | 'cart' | 'checkout'. Older events have no source.
+      source: source || null,
+      // Courier's own estimate in days (Shipmozo `estimated_delivery`), before our display buffer.
+      eta_days: Number.isFinite(etaDays) ? etaDays : null,
     });
   } catch (error) {
     console.warn('[Analytics] trackDeliveryCheck:', error);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Checkout funnel diagnostics (added Dec 2026).
+ * All DB-only: no standard GA4/Meta event exists for these. They answer WHERE
+ * checkout leaks: validation errors, address/pincode problems, order creation
+ * failures, payment modal opened-but-never-paid, and the post-payment wait.
+ * Free text is truncated to 100 chars and never carries name/email/phone.
+ * ------------------------------------------------------------------------ */
+
+const clip = (v, n = 100) => (v == null ? null : String(v).slice(0, n));
+
+/** City/state resolved from a pincode in the address form (India Post lookup). Gives non-buyers a real region. */
+export function trackPincodeLookup({ pincode, city, state, status = 'success', source = 'address_form' }) {
+  try {
+    track('pincode_lookup', { pincode: String(pincode), city: clip(city), state: clip(state), status, source });
+  } catch (error) {
+    console.warn('[Analytics] trackPincodeLookup:', error);
+  }
+}
+
+/** Address saved (or passed back for a guest) from the address modal. */
+export function trackAddressSaved({ pincode, city, state, addressType, isGuest }) {
+  try {
+    track('address_saved', { pincode: String(pincode), city: clip(city), state: clip(state), address_type: addressType || null, is_guest: !!isGuest });
+  } catch (error) {
+    console.warn('[Analytics] trackAddressSaved:', error);
+  }
+}
+
+export function trackAddressSaveFailed({ pincode, errorType, isGuest }) {
+  try {
+    track('address_save_failed', { pincode: pincode ? String(pincode) : null, error_type: clip(errorType), is_guest: !!isGuest });
+  } catch (error) {
+    console.warn('[Analytics] trackAddressSaveFailed:', error);
+  }
+}
+
+/** A checkout step could not advance (validation). fieldName shows which field kills the step. */
+export function trackCheckoutStepError({ step, stepLabel, errorType, fieldName, isGuest }) {
+  try {
+    track('checkout_step_error', { step, step_label: stepLabel, error_type: clip(errorType), field_name: fieldName || null, is_guest: !!isGuest });
+  } catch (error) {
+    console.warn('[Analytics] trackCheckoutStepError:', error);
+  }
+}
+
+/** The Razorpay window actually opened. Denominator for "opened but never paid" (PAYMENT_TIMEOUT orders). */
+export function trackPaymentModalOpened({ orderId, value, paymentMethod }) {
+  try {
+    track('payment_modal_opened', { order_id: orderId || null, value, payment_method: paymentMethod || null });
+  } catch (error) {
+    console.warn('[Analytics] trackPaymentModalOpened:', error);
+  }
+}
+
+/** Order creation / payment initialisation was rejected before the Razorpay window could open. */
+export function trackOrderCreationFailed({ errorType, paymentMethod, value, isGuest }) {
+  try {
+    track('order_creation_failed', { error_type: clip(errorType), payment_method: paymentMethod || null, value, is_guest: !!isGuest });
+  } catch (error) {
+    console.warn('[Analytics] trackOrderCreationFailed:', error);
+  }
+}
+
+/** Order-confirmed survey answered. Carries the age GROUP only, never the birthday. */
+export function trackPostPurchaseSurvey({ orderId, source, hasBirthday, ageGroup }) {
+  try {
+    track('post_purchase_survey', { order_id: orderId || null, source: source || null, has_birthday: !!hasBirthday, age_group: ageGroup || null });
+  } catch (error) {
+    console.warn('[Analytics] trackPostPurchaseSurvey:', error);
+  }
+}
+
+export function trackPostPurchaseSurveySkipped({ orderId }) {
+  try {
+    track('post_purchase_survey_skipped', { order_id: orderId || null });
+  } catch (error) {
+    console.warn('[Analytics] trackPostPurchaseSurveySkipped:', error);
+  }
+}
+
+/** Log-only: the amount the server asked Razorpay to charge differs by more than Rs 1 from what checkout showed. Nothing is shown to the shopper. */
+export function trackChargeMismatch({ orderId, path, shown, charged, diff }) {
+  try {
+    track('charge_mismatch', { order_id: orderId || null, path, shown, charged, diff });
+  } catch (error) {
+    console.warn('[Analytics] trackChargeMismatch:', error);
+  }
+}
+
+/** Customer pressed pay again after a failure. */
+export function trackPaymentRetry({ previousError, paymentMethod }) {
+  try {
+    track('payment_retry', { previous_error: clip(previousError), payment_method: paymentMethod || null });
+  } catch (error) {
+    console.warn('[Analytics] trackPaymentRetry:', error);
+  }
+}
+
+/** Post-payment status polling on /payment-processing. status: started | verified | failed | cancelled | timeout. */
+export function trackPaymentVerification({ orderId, status, attempts }) {
+  try {
+    track('payment_verification', { order_id: orderId || null, status, verification_attempts: attempts ?? null });
+  } catch (error) {
+    console.warn('[Analytics] trackPaymentVerification:', error);
+  }
+}
+
+/** The shipping-rate call failed in checkout (courier API down or pincode not serviceable). */
+export function trackShippingCalcFailed({ pincode, errorReason }) {
+  try {
+    track('shipping_calc_failed', { pincode: pincode ? String(pincode) : null, error_reason: clip(errorReason) });
+  } catch (error) {
+    console.warn('[Analytics] trackShippingCalcFailed:', error);
   }
 }
 

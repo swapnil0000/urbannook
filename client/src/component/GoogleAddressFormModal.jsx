@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { GoogleMap, useLoadScript } from "@react-google-maps/api";
 import { useCreateAddressMutation } from "../store/api/userApi";
+import { trackPincodeLookup, trackAddressSaved, trackAddressSaveFailed } from "../utils/analytics";
 
 // Inject shimmer keyframe once
 if (typeof document !== "undefined" && !document.getElementById("gmap-shimmer-style")) {
@@ -354,8 +355,11 @@ const GoogleAddressFormModal = ({
           city:  f.city  || po.District || po.Block || "",
           state: f.state || po.State    || "",
         }));
+        trackPincodeLookup({ pincode: pin, city: po.District || po.Block, state: po.State });
+      } else {
+        trackPincodeLookup({ pincode: pin, status: "not_found" });
       }
-    } catch { /* silent */ } finally {
+    } catch { trackPincodeLookup({ pincode: pin, status: "error" }); } finally {
       setIsFetchingPincode(false);
     }
   }, []);
@@ -620,6 +624,7 @@ const GoogleAddressFormModal = ({
 
       // For guest users, skip API call and just pass address data back
       if (isGuest) {
+        trackAddressSaved({ pincode: form.pinCode, city: form.city, state: form.state, addressType: form.addressType, isGuest: true });
         onAddressConfirm(summaryForParent, null, deliveryAddressFull);
         showNotification("Address added successfully", "success");
         setIsSubmitting(false);
@@ -651,12 +656,14 @@ const GoogleAddressFormModal = ({
 
       const result = await createAddress(payload).unwrap();
       if (result.success) {
+        trackAddressSaved({ pincode: form.pinCode, city: form.city, state: form.state, addressType: form.addressType, isGuest: false });
         onAddressConfirm(summaryForParent, result.data?.addressId, deliveryAddressFull);
         onClose();
         showNotification(result.message || "Address saved successfully", "success");
       }
     } catch (err) {
       const msg = err?.data?.message || "Failed to save address";
+      trackAddressSaveFailed({ pincode: form.pinCode, errorType: msg, isGuest });
       if (err?.status === 400 && msg.includes("5")) {
         showNotification("Maximum 5 addresses allowed. Please delete one first.", "error");
       } else {
