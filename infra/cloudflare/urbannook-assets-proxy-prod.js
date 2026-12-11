@@ -1,5 +1,7 @@
 // Cloudflare Worker: urbannook-assets-proxy-prod
-// Serves images/uploads (assets-prod.urbannook.in) from a PRIVATE S3 bucket
+// Serves images/uploads from a PRIVATE S3 bucket. Since 2026-12-12 prod traffic
+// (assets-prod.urbannook.in) goes through CloudFront instead; this Worker is the
+// rollback path (DEPLOYMENT_ARCHITECTURE.md §2.3). The bucket is PRIVATE
 // (Block Public Access stays ON). The Worker signs each GET itself with SigV4
 // using the automation user's keys, so only this Worker can read the bucket.
 //

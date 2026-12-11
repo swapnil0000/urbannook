@@ -1,5 +1,6 @@
 # Wrangler config — Cloudflare Worker `urbannook-assets-proxy-prod`
-# (images/uploads on assets-prod.urbannook.in).
+# (images/uploads; since 2026-12-12 this Worker is only the rollback path for
+# assets-prod.urbannook.in, which is served by CloudFront — see below).
 # Deployed by Jenkins (jenkins/prod.Jenkinsfile, stage "Deploy workers") with
 #   npx wrangler@4 deploy --config wrangler.assets-proxy-prod.toml
 # Do NOT edit this worker's code in the Cloudflare dashboard — change
@@ -10,7 +11,8 @@
 #   - Variables AWS_REGION / S3_BUCKET and secrets AWS_ACCESS_KEY_ID /
 #     AWS_SECRET_ACCESS_KEY are set in the dashboard. keep_vars = true stops
 #     wrangler from deleting the plain variables; secrets are never touched.
-#   - Custom domain / workers.dev as currently configured.
+#   - workers.dev is on. The custom domain assets-prod.urbannook.in is NOT
+#     attached any more (CloudFront CNAME, see the note below `workers_dev`).
 
 name = "urbannook-assets-proxy-prod"
 main = "urbannook-assets-proxy-prod.js"
@@ -20,9 +22,16 @@ keep_vars = true
 workers_dev = true
 preview_urls = false
 
-routes = [
-  { pattern = "assets-prod.urbannook.in", custom_domain = true },
-]
+# NO `routes` on purpose (since 2026-12-12). assets-prod.urbannook.in is now a
+# DNS-only CNAME to the CloudFront distribution `urbannook-assets-prod`
+# (EX59C2TGSQY96, d-name dumt5ry7qsl26.cloudfront.net, origin = the private
+# bucket urbannook-assets-storage through OAC), because Cloudflare Free served
+# Indian visitors from Paris. If a `custom_domain` route for that hostname is put
+# back here, `wrangler deploy` takes the hostname back from CloudFront (or fails
+# on the existing CNAME). This Worker stays deployed as the rollback path: to go
+# back, delete the `assets-prod` CNAME in Cloudflare DNS and add the custom
+# domain assets-prod.urbannook.in to this Worker (dashboard -> Domains).
+# Details: DEPLOYMENT_ARCHITECTURE.md §2.3.
 
 [observability]
 enabled = true
