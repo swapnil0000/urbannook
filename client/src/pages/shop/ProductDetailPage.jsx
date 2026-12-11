@@ -44,11 +44,12 @@ import { shortVariantNames } from '../../utils/variantShortName';
 import { variantOptionGroups, pickVariant, optionVariantTitle } from '../../utils/variantOptions';
 
 import ProductQuestions from '../../component/support/ProductQuestions';
+import { imageFallback } from '../../utils/imageFallback';
 
 const MotionDiv = motion.div;
 const inr = (n) => '₹' + Number(n || 0).toLocaleString('en-IN');
 const productList = (res) => res?.data?.products || res?.data?.listofPublishedProducts || [];
-const onImgErr = (e) => { e.currentTarget.src = '/assets/logo.webp'; };
+const onImgErr = imageFallback;
 const Stars = ({ n = 5, className = '' }) => {
   const r = Math.round(n);
   return <span className={`text-star ${className}`}>{'★'.repeat(Math.max(0, Math.min(5, r)))}{'☆'.repeat(Math.max(0, 5 - r))}</span>;

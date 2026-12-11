@@ -18,8 +18,9 @@ import { useGetPublicStatsQuery, useGetPhotoReviewsQuery, ordersShown, shownCoun
 import { recordOfferInterest } from '../../utils/offerInterest';
 import { trackViewItemList, trackAddToCart } from '../../utils/analytics';
 import { sortByCategoryPriority } from '../../utils/categoryUrl';
+import { imageFallback } from '../../utils/imageFallback';
 
-const onImgErr = (e) => { e.currentTarget.src = '/assets/logo.webp'; };
+const onImgErr = imageFallback;
 
 const productList = (res) => res?.data?.products || res?.data?.listofPublishedProducts || [];
 const stars = (n) => { const r = Math.max(1, Math.min(5, n || 5)); return '★'.repeat(r) + '☆'.repeat(5 - r); };
