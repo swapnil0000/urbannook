@@ -129,8 +129,8 @@ env loading, or the admin "Releases" feature.
 10. **User/admin uploads never go into a website (frontend) bucket.** Frontend deploys run
     `aws s3 sync --delete`, which wipes anything not in the build. This already destroyed
     keychain photos and NFC photos (found 2026-09-26). All uploads go to
-    `urbannook-assets-storage` (served via Cloudflare `assets-prod.urbannook.in` /
-    `assets-staging.urbannook.online`).
+    `urbannook-assets-storage` (served via CloudFront `assets-prod.urbannook.in` (§2.3) /
+    Cloudflare Worker `assets-staging.urbannook.online`).
 11. **When checking that a file exists, check the content type, not just HTTP 200.** The website
     CDN answers missing files with the SPA `index.html` and status 200.
 
@@ -277,9 +277,41 @@ HTML) plus one per product image. Rule: **only pages (HTML) run the website Work
 
 Browser-side caching (`client/public/sw.js`, production only): hashed build files are cache-first;
 images from `assets-prod.urbannook.in` are stale-while-revalidate (last 60 kept). The image cache needs
-the CORS header the assets Worker sends (`infra/cloudflare/urbannook-assets-proxy-prod.js`,
-`Access-Control-Allow-Origin: *`); the old CloudFront image host has none and isn't cached. HTML and API
+the CORS header on `assets-prod.urbannook.in` (CloudFront response headers policy `SimpleCORS`, §2.3;
+the Worker `infra/cloudflare/urbannook-assets-proxy-prod.js` sets the same header, `*`); the old
+CloudFront image host (`d1dhs7xre1cv0d.cloudfront.net`) has none and isn't cached. HTML and API
 responses are never intercepted.
+
+### 2.3 Product images — `assets-prod.urbannook.in` is CloudFront, not a Worker (since 2026-12-12)
+
+Why: on 2026-12-11 Cloudflare had its Indian edges (BOM, DEL, MAA, HYD, BLR) in maintenance and the
+Free plan served Indian visitors from Paris (`colo=CDG`, check `https://www.urbannook.in/cdn-cgi/trace`).
+Images took 4–7 s (a 1.7 MB PNG about 100 s) even with `CF-Cache-Status: HIT`, shop cards fell back to
+the logo (`onError`) and orders dropped. The server, DB and Workers were healthy. Images now come from
+AWS edges in India.
+
+- `assets-prod.urbannook.in` = **DNS-only (grey cloud) CNAME** in Cloudflare DNS to
+  `dumt5ry7qsl26.cloudfront.net`. CloudFront distribution `urbannook-assets-prod` (`EX59C2TGSQY96`),
+  Free plan, origin = private bucket `urbannook-assets-storage` (ap-south-1) with Origin Access Control,
+  cache policy `CachingOptimized`, response headers policy `SimpleCORS` (`Access-Control-Allow-Origin: *`),
+  403 and 404 error caching TTL 0 (an image uploaded right after a miss shows at once), certificate
+  `*.urbannook.in` in ACM us-east-1, the plan's included WAF protections on.
+- The bucket policy has one statement per distribution (principal `cloudfront.amazonaws.com`,
+  `s3:GetObject`, condition on the distribution ARN). Block Public Access stays ON. Both statements
+  currently share the Sid `AllowCloudFrontServicePrincipal`: rename one before the next policy edit, S3
+  rejects duplicate Sids on save. Uploads are unchanged (presigned URLs, IAM user, §0 rule 10).
+- URL → key is still 1:1 (`/prod/products/<id>/product-images/<file>` → key `prod/products/...`). Nothing
+  in the DB changed. CloudFront ignores query strings and keeps images in its cache; the browser cache
+  rule `max-age=86400` that the Worker added is not set (Free plan has no custom headers policy), the
+  service worker (`sw.js`) caches images as before.
+- The Worker `urbannook-assets-proxy-prod` is still deployed (`workers.dev` address) as the **rollback
+  path**, but its config has **no `routes`**: a `custom_domain` route would make `wrangler deploy` take the
+  hostname back from CloudFront. Do not add it back.
+- Rollback (2 min, Cloudflare dashboard, read-only for everyone else): delete the `assets-prod` CNAME in
+  DNS, then Workers & Pages → `urbannook-assets-proxy-prod` → Domains → Add Domain
+  `assets-prod.urbannook.in`. Staging (`assets-staging.urbannook.online`) is unchanged and still a Worker.
+- The prod smoke test checks the Worker on its `workers.dev` address and the public hostname
+  (`< 500`) separately.
 
 ---
 

@@ -463,7 +463,9 @@ REMOTE
     // Cloudflare Workers (code in infra/cloudflare/) — only when that folder
     // changed. Runs before 'Deploy client' so its cache purge covers the new
     // worker too. The wrangler configs keep dashboard variables (keep_vars)
-    // and never touch secrets; routes/custom domains are declared in them.
+    // and never touch secrets; the website worker's routes are declared in them.
+    // The assets worker has NO route: assets-prod.urbannook.in is CloudFront
+    // (DEPLOYMENT_ARCHITECTURE.md §2.3).
     stage('Deploy workers') {
       when { environment name: 'WORKERS_CHANGED', value: 'true' }
       steps {
@@ -504,9 +506,15 @@ REMOTE
               *) curl -fsS -o /dev/null "https://www.urbannook.in$JS?smoke=$T" ;;
             esac
             curl -fsS -o /dev/null "https://www.urbannook.in/sitemap.xml?smoke=$T"
-            # Images: any 2xx/403/404 means the worker signs and reaches S3; 5xx = broken.
-            C=$(curl -s -o /dev/null -w "%{http_code}" "https://assets-prod.urbannook.in/__smoke_$T.png")
+            # Images: any 2xx/403/404 means the path signs and reaches S3; 5xx = broken.
+            # assets-prod.urbannook.in is served by CloudFront (DNS-only CNAME, see
+            # DEPLOYMENT_ARCHITECTURE.md §2.3), so the Worker is checked on its own
+            # workers.dev address, and the public hostname is checked separately.
+            # When the rollback Worker is retired, delete the workers.dev check below.
+            C=$(curl -s -o /dev/null -w "%{http_code}" "https://urbannook-assets-proxy-prod.yashk8119.workers.dev/__smoke_$T.png")
             [ "$C" -lt 500 ] || { echo "assets worker returned $C"; exit 1; }
+            C=$(curl -s -o /dev/null -w "%{http_code}" "https://assets-prod.urbannook.in/__smoke_$T.png")
+            [ "$C" -lt 500 ] || { echo "assets-prod.urbannook.in (CloudFront) returned $C"; exit 1; }
             echo "SMOKE OK"
           ''')
           if (ok != 0) {
