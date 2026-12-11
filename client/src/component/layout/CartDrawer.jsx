@@ -15,6 +15,7 @@ import FreeShippingStrip from '../FreeShippingStrip';
 import OfferProgress from '../festive/OfferProgress';
 import { useRetireGiftWrap } from '../../hooks/useRetireGiftWrap';
 import ShipsWithinNote from '../ShipsWithinNote';
+import PincodeCheck from '../PincodeCheck';
 import PromotionBannerList from '../promotions/PromotionBannerList';
 import { groupCartByOffer } from '../../utils/cartOfferGroups';
 import { offerName } from '../../utils/offerName';
@@ -409,6 +410,18 @@ const CartDrawer = ({ isOpen, onClose }) => {
               {/* offers still to finish ("pick a pen stand for ₹150") come AFTER the cart's own items:
                   above them, a 4-option picker pushed the lamp the shopper just added off the screen */}
               <PromotionBannerList promotions={pendingPromotions} pricing={promotionPricing} className="mt-3" />
+              {/* pincode check lives in the scrolling body, not the footer: the footer is already tall on phones.
+                  Same item mapping as checkout's shipping call, so the answer matches what checkout will say. */}
+              <PincodeCheck
+                source="cart"
+                className="mt-4 pt-4 border-t border-hair"
+                items={cartItems.map((i) => ({
+                  productId: i.mongoId || String(i.id).split(':')[0],
+                  quant: i.quantity,
+                  price: i.price,
+                  selectedVariant: i.selectedVariant,
+                }))}
+              />
             </>
           )}
         </div>

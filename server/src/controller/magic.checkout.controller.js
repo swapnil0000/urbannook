@@ -8,7 +8,7 @@ import {
 } from "../services/shipping.service.js";
 import { validateNewCoupon, getUserCouponIdentity } from "../services/coupon.code.service.js";
 import { getFreeShippingConfig } from "../utils/freeShippingOffer.util.js";
-import { selectMagicSheetCoupons, resolveMagicCouponIdentity, couponUnlocksFreeShipping } from "../utils/magicPromotions.util.js";
+import { selectMagicSheetCoupons, resolveMagicCouponIdentity, couponUnlocksFreeShipping, findCouponBlockingPromotion } from "../utils/magicPromotions.util.js";
 import { getActivePromotions } from "../utils/promotionEngine.util.js";
 import Product from "../model/product.model.js";
 import {
@@ -271,9 +271,17 @@ export const magicGetPromotionsController = asyncHandler(async (req, res) => {
     // A coupon applied in our cart is already discounted into the order's line
     // items, so the reduction is in the amount Razorpay will charge. Offering
     // the coupon sheet on top of that invites a second discount on one order.
-    const existing = await orderByReceipt(payload.order_id, { coupon: 1, userId: 1, isGuestOrder: 1, items: 1, guestInfo: 1, senderMobile: 1 });
+    const existing = await orderByReceipt(payload.order_id, { coupon: 1, userId: 1, isGuestOrder: 1, items: 1, guestInfo: 1, senderMobile: 1, appliedPromotions: 1 });
     if (existing?.coupon?.isApplied) {
       console.log(`${TAG}[getPromotions] coupon "${existing.coupon.couponCodeName}" already applied — no list`);
+      return res.status(200).json({ promotions: [] });
+    }
+
+    // An offer already on this order that refuses coupons: listing coupons would only invite a rejection
+    // (Apply Promotions refuses them the same way), so show none.
+    const blockingPromotion = await findCouponBlockingPromotion(existing);
+    if (blockingPromotion) {
+      console.log(`${TAG}[getPromotions] "${blockingPromotion.name}" does not combine with coupons — no list`);
       return res.status(200).json({ promotions: [] });
     }
 
@@ -392,11 +400,22 @@ export const magicApplyPromotionController = asyncHandler(async (req, res) => {
     guestInfo: 1,
     senderMobile: 1,
     freeShippingUnlocked: 1,
+    appliedPromotions: 1,
   });
 
   if (order?.coupon?.isApplied) {
     return fail(
       `"${order.coupon.couponCodeName}" is already applied to this order.`,
+      "REQUIREMENT_NOT_MET",
+    );
+  }
+
+  // The storefront drops a "does not combine with coupons" promotion when a coupon is applied; here that promotion is
+  // already in the order's line items, so the coupon is what gets refused.
+  const blockingPromotion = await findCouponBlockingPromotion(order);
+  if (blockingPromotion) {
+    return fail(
+      `"${cleanCode}" can't be used together with "${blockingPromotion.name}", which is already on your order.`,
       "REQUIREMENT_NOT_MET",
     );
   }

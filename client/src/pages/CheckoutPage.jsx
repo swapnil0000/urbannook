@@ -26,6 +26,8 @@ import { getApiUrl } from "../config/appUrls";
 import config from "../config/env";
 import CouponInput from "../component/CouponInput";
 import CheckoutCouponTickets from "../component/CheckoutCouponTickets";
+import CheckoutAddOns from "../component/CheckoutAddOns";
+import { expectedChargeRupees, chargeComparison, chargePath } from "../utils/chargeCheck";
 import { ComponentLoader } from "../component/layout/LoadingSpinner";
 import { getClaimedMobile, isOfferLive } from "../config/siteOffer";
 import SiteOfferBanner from "../component/SiteOfferBanner";
@@ -44,7 +46,7 @@ import { buildPromotionCartItems } from "../utils/promotionCartItems";
 import useOfferTerms from "../hooks/useOfferTerms";
 import { useShippingDelayNotice, useSiteShippingNotice } from "../hooks/useShippingDelayNotice";
 import { calcLocalDiscount } from "../utils/couponDiscount";
-import { trackBeginCheckout, trackPurchase, trackAddShippingInfo, trackAddPaymentInfo, trackPaymentFailed, trackPaymentModalDismissed, trackCheckoutStep, trackOrderCreated, trackSelectPaymentMethod, trackDeliveryCheck, trackApplyCoupon, trackRemoveCoupon, getFbCookies, getGaIds, getAnonymousId, getOrderAttribution, cacheAddressForCapi, setMetaAdvancedMatching } from "../utils/analytics";
+import { trackBeginCheckout, trackPurchase, trackAddShippingInfo, trackAddPaymentInfo, trackPaymentFailed, trackPaymentModalDismissed, trackCheckoutStep, trackOrderCreated, trackSelectPaymentMethod, trackDeliveryCheck, trackPaymentModalOpened, trackOrderCreationFailed, trackCheckoutStepError, trackPaymentRetry, trackShippingCalcFailed, trackChargeMismatch, trackApplyCoupon, trackRemoveCoupon, getFbCookies, getGaIds, getAnonymousId, getOrderAttribution, cacheAddressForCapi, setMetaAdvancedMatching } from "../utils/analytics";
 
 const CouponList = lazy(() => import("../component/CouponList"));
 const MobileNumberModal = lazy(() => import("../component/MobileNumberModal"));
@@ -722,7 +724,7 @@ const CheckoutPage = () => {
             : Math.max(0, Math.ceil(codReal) - Math.ceil(prepaidReal));
           setCodSaving(codFeeQuoted + deliveryGap);
 
-          trackDeliveryCheck({ pincode: pinCode, serviceable: true, shippingAmount, paymentMethod });
+          trackDeliveryCheck({ pincode: pinCode, serviceable: true, shippingAmount, source: 'checkout' });
         } else {
           showNotificationRef.current?.("Unable to calculate shipping. Please try again.", "error");
         }
@@ -733,6 +735,8 @@ const CheckoutPage = () => {
         const errorMsg = error?.data?.message || error?.message || "";
         setShippingError(errorMsg);
         setPricingDetails(prev => ({ ...prev, shipping: null }));
+        trackShippingCalcFailed({ pincode: pinCode, errorReason: errorMsg });
+        if (/serviceable/i.test(errorMsg)) trackDeliveryCheck({ pincode: pinCode, serviceable: false, errorReason: errorMsg, source: 'checkout' });
         showNotificationRef.current?.(errorMsg || "Failed to calculate shipping charges.", "error");
       }
     };
@@ -1141,16 +1145,16 @@ const CheckoutPage = () => {
       if (!guestName.trim()) errors.name = "Full name is required";
       if (!guestEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail.trim())) errors.email = "Valid email is required";
       if (!/^[6-9][0-9]{9}$/.test(guestMobile.trim())) errors.mobile = "Enter a valid 10-digit mobile number (must start with 6-9)";
-      if (Object.keys(errors).length) { setGuestErrors(errors); return; }
+      if (Object.keys(errors).length) { trackCheckoutStepError({ step: 1, stepLabel: "contact", errorType: "validation", fieldName: Object.keys(errors).join(","), isGuest }); setGuestErrors(errors); return; }
       setGuestErrors({});
     } else {
       const errors = {};
       if (needsName && !memberName.trim()) errors.name = "Full name is required";
       if (needsEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(memberEmail.trim())) errors.email = "Valid email is required";
-      if (Object.keys(errors).length) { setMemberErrors(errors); return; }
+      if (Object.keys(errors).length) { trackCheckoutStepError({ step: 1, stepLabel: "contact", errorType: "validation", fieldName: Object.keys(errors).join(","), isGuest }); setMemberErrors(errors); return; }
       setMemberErrors({});
       const m = stripCC(String(senderMobile || ""));
-      if (!m || !validateMobile(m)) { showNotification("Please enter a valid 10-digit Indian mobile number", "error"); return; }
+      if (!m || !validateMobile(m)) { trackCheckoutStepError({ step: 1, stepLabel: "contact", errorType: "invalid_mobile", fieldName: "mobile", isGuest }); showNotification("Please enter a valid 10-digit Indian mobile number", "error"); return; }
       // Save the real name now; the email is copied over by the order's
       // profile backfill, which also handles an address owned by another account
       if (needsName) {
@@ -1171,11 +1175,13 @@ const CheckoutPage = () => {
     const pin = String(pinCode || "").trim();
 
     if (!addr) {
+      trackCheckoutStepError({ step: 2, stepLabel: "address", errorType: "missing_address", fieldName: "address", isGuest });
       showNotification("Please enter a delivery address", "error");
       return;
     }
 
     if (!pin || pin.length < 6) {
+      trackCheckoutStepError({ step: 2, stepLabel: "address", errorType: pin ? "short_pincode" : "missing_pincode", fieldName: "pincode", isGuest });
       showNotification(pin ? "Pincode must be at least 6 digits" : "Please enter your pincode", "error");
       if (addr) setShowMapModal(true);
       return;
@@ -1202,6 +1208,20 @@ const CheckoutPage = () => {
    *   collected, and the first tap fails while the second - after the state has
    *   landed - succeeds. The caller knows what it chose, so it says so.
    */
+  // LOG-ONLY: compares what the server asked Razorpay to charge with what this page showed, per path (see
+  // utils/chargeCheck.js). It only sends a `charge_mismatch` event; it never blocks, delays or changes a payment,
+  // shows the shopper nothing, and any failure inside it is swallowed.
+  const logChargeCheck = (orderData) => {
+    try {
+      const magic = !!orderData?.magic;
+      const cmp = chargeComparison({
+        chargedPaise: orderData?.amount,
+        expectedRupees: expectedChargeRupees({ magic, paymentMethod: orderData?.paymentMethod, totalToPay, shippingAmount, codAdvance }),
+      });
+      if (cmp?.mismatch) trackChargeMismatch({ orderId: orderData?.orderId, path: chargePath({ magic, paymentMethod: orderData?.paymentMethod }), shown: cmp.expected, charged: cmp.charged, diff: cmp.diff });
+    } catch { /* never in the way of paying */ }
+  };
+
   const handlePayment = async (opts = {}) => {
     const useMagic = opts.forceMagic ?? magicEnabled;
     setPaymentError(null);
@@ -1216,6 +1236,7 @@ const CheckoutPage = () => {
       });
     }
 
+    if (showRetry) trackPaymentRetry({ previousError: paymentError, paymentMethod });
     trackCheckoutStep({ step: currentStep, stepLabel: "payment", isGuest });
     trackAddPaymentInfo({ items: buildTrackItems(), value: totalToPay, paymentMethod, isGuest });
 
@@ -1295,10 +1316,13 @@ const CheckoutPage = () => {
           setPayHelp({ reason: "payment_failed", orderId: orderResult.data?.razorpayOrderId || orderResult.razorpayOrderId });
           setShowRetry(true);
         });
+        logChargeCheck(orderResult.data);
+        trackPaymentModalOpened({ orderId: orderResult.data?.razorpayOrderId || orderResult.razorpayOrderId, value: totalToPay, paymentMethod });
         rp.open();
       } catch (e) {
         if (handleGiftClaimError(e)) return;
         const msg = e?.data?.message || e?.message || "Failed to initialize payment.";
+        trackOrderCreationFailed({ errorType: msg, paymentMethod, value: totalToPay, isGuest });
         showNotification(msg, "error"); setPaymentError(msg); setShowRetry(true); setPayHelp({ reason: "payment_error" });
         // Express skipped our forms on the promise that Magic would collect
         // everything. If the server declined it, the order has no address and
@@ -1397,10 +1421,13 @@ const CheckoutPage = () => {
         setPayHelp({ reason: "payment_failed", orderId: orderResult.data?.razorpayOrderId || orderResult.razorpayOrderId || orderResult.id });
         setShowRetry(true);
       });
+      logChargeCheck(orderResult.data);
+      trackPaymentModalOpened({ orderId: orderResult.data?.razorpayOrderId || orderResult.razorpayOrderId || orderResult.id, value: totalToPay, paymentMethod });
       rp.open();
     } catch (e) {
       if (handleGiftClaimError(e)) return;
       const msg = e?.data?.message || e?.message || "Failed to initialize payment.";
+      trackOrderCreationFailed({ errorType: msg, paymentMethod, value: totalToPay, isGuest });
       showNotification(msg, "error"); setPaymentError(msg); setShowRetry(true); setPayHelp({ reason: "payment_error" });
       // Express skipped the forms expecting Magic to collect everything. If the
       // server declined it, the order has no address and this is the only
@@ -1722,6 +1749,9 @@ const CheckoutPage = () => {
             onApplied={isGuest ? handleGuestCouponApplied : handleCouponApplied}
             onRemove={isGuest ? handleGuestCouponRemoved : handleCouponRemoved}
           />
+
+          {/* Plain value add-ons (the cart's "you may also like" products) - before the shopper picks prepaid / COD. */}
+          <CheckoutAddOns cartItems={cartItems} className="mt-4" />
 
           {/* ── Something went wrong on the last attempt ───────────────── */}
           {paymentError && (

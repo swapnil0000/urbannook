@@ -2,7 +2,8 @@ import {
   razorpayCreateOrderService,
   razorpayFetchOrderService,
 } from "../services/rp.payement.service.js";
-import { ApiRes } from "../utils/index.js";
+import { ApiRes, sendAlert } from "../utils/index.js";
+import { checkMagicPaidAmount, magicMismatchMessage } from "../utils/magicPaidAmount.util.js";
 import User from "../model/user.model.js";
 import Order from "../model/order.model.js";
 import crypto from "crypto";
@@ -1412,6 +1413,8 @@ const razorpayCreateOrderController = asyncHandler(async (req, res) => {
 // An order in one of these may still turn out to be paid. FAILED is included:
 // the cleanup cron and a failed first attempt both set it before a retry pays.
 const UNPAID_STATUSES = ["CREATED", "PROCESSING", "FAILED"];
+// Razorpay order ids already alerted for a Magic paid-amount mismatch (webhook retries must not alert twice).
+const magicMismatchAlerted = new Set();
 
 /**
  * Moves an order to PAID for a captured Razorpay payment and runs everything
@@ -1525,6 +1528,25 @@ const fulfilCapturedPayment = async (order, payment) => {
               `(paid ₹${paidRupees} vs expected ₹${expectedRupees}) — not redeeming it`,
           );
           order.coupon = { couponCodeId: null, couponCodeName: null, discountAmount: 0, isApplied: false };
+        }
+      }
+
+      // Sanity check only: compare what was paid with what the order should have cost. It never changes the order
+      // or the payment, never throws into the webhook, and does not wait for the alert to be delivered.
+      if (UNPAID_STATUSES.includes(order.status)) {
+        try {
+          const promotionRupees = (Array.isArray(rpOrder?.promotions) ? rpOrder.promotions : [])
+            .reduce((sum, p) => sum + (Number(p?.value) || 0), 0) / 100;
+          const result = checkMagicPaidAmount({ amountAtCreate, shippingFeeRupees, promotionRupees, paidRupees });
+          if (result.mismatch && !magicMismatchAlerted.has(razorpayOrderId)) {
+            if (magicMismatchAlerted.size >= 500) magicMismatchAlerted.clear();
+            magicMismatchAlerted.add(razorpayOrderId);
+            const message = magicMismatchMessage({ orderId: order.orderId, razorpayOrderId, amountAtCreate, shippingFeeRupees, promotionRupees, paidRupees, result });
+            console.error(`[MAGIC][webhook] ${message.replace(/\n/g, " | ")}`);
+            Promise.resolve(sendAlert(message)).catch(() => {});
+          }
+        } catch (checkErr) {
+          console.warn(`[MAGIC][webhook] paid-amount check skipped for ${razorpayOrderId}:`, checkErr?.message);
         }
       }
 

@@ -6,6 +6,7 @@ import { getApiUrl } from "../config/appUrls";
 import { setShowLoginModal, setLoginCallback, setLoginPrefillEmail } from "../store/slices/uiSlice";
 import GoogleLoginButton from "../component/layout/auth/GoogleLoginButton";
 import { OrderDetailsView, PayOnlineOffer } from "../component/orders/OrderPage";
+import PostPurchaseSurvey from "../component/PostPurchaseSurvey";
 
 // What the server's order status means for this page.
 const PAID_STATUSES = ["PAID", "CONFIRMED", "SHIPPED", "DELIVERED"];
@@ -94,7 +95,12 @@ const OrderConfirm = () => {
   // Signed-in customer: the full order page (payment, tracking, items, pricing). Its data comes from one
   // owner-checked read, and it only ever shows what the order's recorded state supports.
   if (!isGuestOrder) {
-    return <OrderDetailsView orderId={orderId} mode="confirmation" />;
+    return (
+      <>
+        <OrderDetailsView orderId={orderId} mode="confirmation" />
+        <div className="mx-auto w-full max-w-md px-4 pb-10"><PostPurchaseSurvey orderId={orderId} /></div>
+      </>
+    );
   }
 
   // Guest user flow
@@ -177,6 +183,8 @@ const OrderConfirm = () => {
               </button>
             </p>
           )}
+
+          <PostPurchaseSurvey orderId={orderId} />
 
           <button
             onClick={() => navigate("/products")}

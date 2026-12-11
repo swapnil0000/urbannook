@@ -25,6 +25,7 @@ import guestCartRouter from "./guestCart.route.js";
 import webhookRouter from "./webhook.route.js";
 import promotionRouter from "./promotion.route.js";
 import paymentFeedbackRouter from "./paymentFeedback.route.js";
+import orderSurveyRouter from "./orderSurvey.route.js";
 import siteCampaignRouter from "./siteCampaign.route.js";
 import heroBannerRouter from "./heroBanner.route.js";
 export {
@@ -55,6 +56,7 @@ export {
   webhookRouter,
   promotionRouter,
   paymentFeedbackRouter,
+  orderSurveyRouter,
   siteCampaignRouter,
   heroBannerRouter,
 };

@@ -436,3 +436,100 @@ GA4 and Meta get nothing new for the landing page (no double count); they do get
 - Funnel per blog: landing `page_view` (path `/blog/<slug>`) → `blog_read` depth → `view_item_list` by placement →
   `select_item` by placement → `view_item` → order (order `attribution` keeps the blog as landing page).
 - GA4: `placement`, `blog_slug` and `percent` need to be registered as custom dimensions to show in reports.
+
+## 2026-12-08 - Pincode check back on the product page + in the cart, and checkout diagnostics (branch `feat/pincode-checker-events`)
+
+Why: the product-page "Check delivery" box was commented out (since 2026-07), so `delivery_check` only came from
+`/checkout` (buyers). And checkout could not say where people leave: 342 of 380 FAILED Katana orders (7 Nov - 8 Dec)
+were `PAYMENT_TIMEOUT` ("auto-cancelled after 30 mins of inactivity"), i.e. the customer never finished paying, and
+there was no event telling "never opened the payment window" from "opened it and left".
+
+GA4 and Meta get nothing new from any of this (our DB only), so no double count and no ad-account change.
+
+- **Pincode check (product page + cart drawer):** new `client/src/component/PincodeCheck.jsx`, same shipping-rate call
+  as checkout (so "serviceable" matches checkout). It shows the courier's estimate with our buffer
+  (`client/src/utils/deliveryEta.js`: courier "N Days" -> `[N+1, N+3]` days). The flat-rate fallback text
+  ("24-48 hours") is not an estimate: then no date is shown. The shipping charge is not shown (free-shipping offers
+  decide it; cart/checkout show it). The last pincode is kept in localStorage `un_delivery_pin` to prefill.
+  Why the buffer: courier estimates run ~2 days short of what Katana customers got (median from shipping booking:
+  Delhi/Haryana 2.4-2.8, UP 4, Maharashtra/Karnataka 5.7-5.9, Tamil Nadu 6.6, Kerala 8.7).
+- **`delivery_check`** now also carries `source` (`pdp` | `cart` | `checkout`; older events have none) and `eta_days`
+  (the courier's own number, before the buffer). The admin "after the cart" drop-off still counts it only on
+  `/checkout` (`eventSummary.service.js`), so PDP/cart checks do not move that report.
+- **New events (our DB only):**
+  - `pincode_lookup` `{ pincode, city, state, status, source }`: address form resolved a pincode (India Post).
+    `status`: `success` | `not_found` | `error`.
+  - `address_saved` `{ pincode, city, state, address_type, is_guest }` / `address_save_failed` `{ pincode, error_type, is_guest }`.
+  - `checkout_step_error` `{ step, step_label, error_type, field_name, is_guest }`: contact / address step did not advance.
+  - `payment_modal_opened` `{ order_id, value, payment_method }`: the Razorpay window opened. Denominator for
+    "opened but never paid".
+  - `order_creation_failed` `{ error_type, payment_method, value, is_guest }`: order / payment init rejected before the window opened.
+  - `payment_retry` `{ previous_error, payment_method }`: pressed pay again after a failure.
+  - `payment_verification` `{ order_id, status, verification_attempts }`: `/payment-processing` polling;
+    `status` = `started` | `verified` | `failed` | `cancelled` | `timeout`.
+  - `shipping_calc_failed` `{ pincode, error_reason }`: checkout's rate call failed.
+- Reading it: abandoned-at-payment = `begin_checkout` -> `add_payment_info` -> `order_created`, then split by
+  `payment_modal_opened` (never opened = our side / customer hesitated; opened + `payment_modal_dismissed` or no
+  event = left in the window; `payment_failed` = gateway error).
+- GA4: not sent, nothing to register.
+- Free text (`error_type`, `error_reason`, `previous_error`, city, state) is cut at 100 characters and carries no
+  name, email or phone.
+
+### Order-confirmed survey: "where did you hear about us" + birthday (same branch)
+
+- **What:** an optional card on `/order-confirm/:orderId` for guests and signed-in customers
+  (`client/src/component/PostPurchaseSurvey.jsx`). Source chips (instagram, facebook, youtube, google, friend,
+  whatsapp, other) and a birthday date with a consent tick ("send me a birthday wish and offers"). Skip hides it on
+  that device (`localStorage un_survey_<orderId>`).
+- **Server:** `POST /order-survey/:orderId` (public, rate-limited 30/h/IP, Joi-validated). The order must be paid;
+  name / email / mobile are copied from the Order, never from the request. Saved in the new collection `ordersurveys`
+  (`model/orderSurvey.model.js`, one row per order). `users` and `orders` get no new fields (they are shared with the
+  admin API).
+- **Birthday rules (`utils/orderSurvey.util.js`):** `YYYY-MM-DD`, a real date, age 10-90, and only with
+  `marketingConsent: true` (the server refuses a birthday without the tick). Stored with `ageAtOrder` and `ageGroup`
+  (`under_18`, `18-24`, `25-34`, `35-44`, `45-54`, `55+`). The birthday is never logged.
+- **Events (our DB only):** `post_purchase_survey` `{ order_id, source, has_birthday, age_group }` and
+  `post_purchase_survey_skipped` `{ order_id }`. The birthday itself is never sent to analytics.
+- **Not built yet:** an admin screen for the answers and any birthday message. When built: only rows with
+  `marketingConsent: true`, and honour deletion requests.
+
+## 2026-12-08 (later) - Default delivery range, saved-pincode auto-check, checkout add-ons (same branch)
+
+- **Delivery range without a pincode:** `PincodeCheck` now always shows "Usually delivered in 3-7 days. Enter your pincode for
+  your exact date." until a pincode answers (`DEFAULT_ETA_TEXT` in `client/src/utils/deliveryEta.js`; from Katana deliveries Oct-Dec 2026:
+  NCR/UP/Punjab 2.4-4 days, other big states 5-6.6). A flat-rate fallback answer (no real estimate) keeps this default instead of a date.
+- **Saved pincode:** the last checked pincode (`localStorage un_delivery_pin`) is checked once on load (10-minute in-memory cache per
+  pincode) so the exact window shows at once. Those checks are recorded as `delivery_check` with `source` `pdp_saved` / `cart_saved`
+  (never plain `pdp` / `cart`, so they are not read as a shopper action); a failed automatic check shows no error to the shopper.
+- **Checkout add-ons:** `CheckoutAddOns` on the "How would you like to pay?" screen lists up to 3 cheap (<= Rs 600), in-stock products from
+  the admin's "You may also like" list of the cart's dearest item, not already in the cart (`client/src/utils/checkoutAddOns.js`). Normal
+  price, no offer implied. Add uses the product page's cart calls (signed-in: `POST user/cart/add` + cart refetch; guest: local cart),
+  so totals, shipping and offers re-quote like any cart change. Events (our DB + GA4 as for any list/add): `view_item_list`
+  `item_list_id: checkout_addons`, `placement: checkout_pay_choice`, and `add_to_cart` `placement: checkout_addon`.
+  A recommended product that is itself inside a live promotion is not excluded: the server prices it with the usual rules.
+
+## 2026-12-08 (checkout money safety) - Magic coupon rule, Magic paid-amount alert, charge-mismatch log (same branch)
+
+Found by an audit of the discount logic (nothing here changes what a normal checkout charges):
+
+- **Magic: coupon vs "does not combine with coupons" promotions.** A promotion with `combinesWithCoupons:false` (and no
+  `linkedCouponCode`) is dropped by the engine when a coupon is applied. A Magic order cannot drop it (it is already in the line
+  items), and the Razorpay modal let a coupon stack on top. Now `magicApplyPromotionController` refuses the coupon
+  (`failure_code: REQUIREMENT_NOT_MET`, "<code> can't be used together with <offer>, which is already on your order") and
+  `magicGetPromotionsController` returns no coupon list for such an order. The promotions are found from `order.appliedPromotions`
+  (`findCouponBlockingPromotion` in `utils/magicPromotions.util.js`; current flags, even if the offer has ended). Orders without such
+  a promotion, and old orders with no `appliedPromotions`, behave exactly as before; any lookup problem means "no block".
+  To let one customer have both: set that promotion's `combinesWithCoupons` to true in the admin and give the coupon only to them
+  (TARGETED coupon); do not use `linkedCouponCode` for Magic (it does not work there).
+- **Magic paid-amount check (alert only).** In `fulfilCapturedPayment` (Magic orders, first sync while the order is unpaid) the amount
+  Razorpay says was paid is compared with `amount at create + shipping fee - Razorpay promotion` (`utils/magicPaidAmount.util.js`).
+  More than Rs 1 of difference either way sends one message to the same alert channel as 500 errors (`sendAlert`, Zoho Cliq) and logs it.
+  It never changes the order or the payment, never throws into the webhook and never waits for the alert; one alert per Razorpay
+  order (in-memory, per server process). "Paid LESS" can also mean a coupon applied inside Magic that Razorpay did not echo back.
+- **`charge_mismatch` (log only, client).** Before the Razorpay window opens, checkout compares what the server asked Razorpay to charge with
+  what the page showed, per path (`client/src/utils/chargeCheck.js`: Magic = total minus the shipping shown because Razorpay adds shipping
+  itself; COD = the advance; prepaid = whole total). More than Rs 1 sends `charge_mismatch` `{ order_id, path, shown, charged, diff }` to our DB.
+  The shopper sees nothing and the payment is never blocked or delayed. Purpose: measure how often it happens for 1-2 weeks before any
+  customer prompt is built.
+- Not done on purpose: reserving a coupon at order creation (single-use / per-user / total-use limits are still counted only when paid),
+  and a customer-facing confirm on a total change.
