@@ -185,7 +185,7 @@ export default function ImageCarousel({
       <img
         src={src}
         alt={k >= count ? '' : typeof alt === 'function' ? alt(i) : alt}
-        loading={k === 0 && !peek ? 'eager' : 'lazy'}
+        loading={k < 2 && !peek ? 'eager' : 'lazy'}
         fetchPriority={priority && k === 0 ? 'high' : undefined}
         decoding={k === 0 && !peek ? 'sync' : 'async'}
         draggable={false}
@@ -235,7 +235,7 @@ export default function ImageCarousel({
                   aria-current={i === index ? 'true' : undefined}
                   className={`pdp-gallery-thumb relative aspect-square w-full shrink-0 overflow-hidden border bg-surface transition-colors ${i === index ? 'border-ink' : 'border-hair opacity-70 hover:opacity-100 hover:border-ink'}`}
                 >
-                  <img src={src} alt="" loading="lazy" decoding="async" draggable={false} className="absolute inset-0 h-full w-full object-cover" onError={onImgErr} />
+                  <img src={src} alt="" loading={i < 6 ? 'eager' : 'lazy'} decoding="async" draggable={false} className="absolute inset-0 h-full w-full object-cover" onError={onImgErr} />
                 </button>
               ))}
             </div>
