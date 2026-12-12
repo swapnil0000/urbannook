@@ -60,6 +60,15 @@ export const getApiUrl = () => {
   return API_URLS[env] || API_URLS.production;
 };
 
+// API v2 base URL. Derived from the v1 base (".../api/v1" -> ".../api/v2"), so no
+// new env value is needed; VITE_API_V2_URL (browser) or SSR_API_V2_URL (SSR
+// server) override it when the hosts ever differ.
+export const getApiV2Url = () => {
+  const override = isServer ? globalThis.process?.env?.SSR_API_V2_URL : import.meta.env.VITE_API_V2_URL;
+  if (override) return override.replace(/\/+$/, '');
+  return getApiUrl().replace(/\/+$/, '').replace(/\/api\/v1$/, '/api/v2');
+};
+
 // Export individual URLs for direct access
 export const API_CONFIG = {
   LOCAL: API_URLS.local,

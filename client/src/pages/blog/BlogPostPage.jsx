@@ -116,7 +116,7 @@ const Stars = ({ n }) => <span aria-label={`${n} out of 5`} className="text-[#a8
 
 // /blog/:slug — one post from Admin → Blog, in the "old Japan" journal style
 // (washi paper, sumi ink, vermilion seal). contentHtml is sanitised on save
-// (admin) and again by the API (server/src/utils/blogHtml.js), so it is
+// (admin) and again by the API (server/src/modules/content/blogHtml.js), so it is
 // rendered as HTML here. Sections carry data-anim="…" hooks for transitions.
 const BlogPostPage = () => {
   const { slug } = useParams();

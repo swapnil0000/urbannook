@@ -135,10 +135,10 @@
       var m = path.match(/^\/product\/([^\/?#]+)(?:\/([^\/?#]+))?/);
       if (!m) return;
       var host = location.hostname;
-      var api = (host === 'localhost' || host === '127.0.0.1') ? 'http://localhost:8000/api/v1'
-        : host.indexOf('urbannook.online') !== -1 ? 'https://api-staging.urbannook.online/api/v1'
-        : 'https://api.urbannook.in/api/v1';
-      fetch(api + '/product/' + encodeURIComponent(m[1]), { credentials: 'omit' })
+      var api = (host === 'localhost' || host === '127.0.0.1') ? 'http://localhost:8000/api/v2'
+        : host.indexOf('urbannook.online') !== -1 ? 'https://api-staging.urbannook.online/api/v2'
+        : 'https://api.urbannook.in/api/v2';
+      fetch(api + '/products/' + encodeURIComponent(m[1]), { credentials: 'omit' })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (res) {
           var v = res && res.data && res.data.variantDetails;

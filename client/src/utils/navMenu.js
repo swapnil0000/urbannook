@@ -1,7 +1,7 @@
 import { categoryPath } from './categoryUrl';
 
 // Collection/series pages (from GET /categories) are all built from the anime
-// catalogue on the server (server/src/utils/category.util.js buildCollections),
+// catalogue on the server (server/src/modules/catalog/category.util.js buildCollections),
 // so they hang under the Anime menu. Keyed by the stored category name.
 const COLLECTION_PARENT = 'Anime';
 const TYPE_KINDS = ['collection'];

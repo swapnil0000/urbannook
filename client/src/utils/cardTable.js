@@ -1,4 +1,4 @@
-// Inverse of the server's packCards (server/src/utils/cardTable.util.js): `cardIdx: [n]` + `cardTable` back into
+// Inverse of the server's packCards (server/src/modules/promotion/cardTable.util.js): `cardIdx: [n]` + `cardTable` back into
 // `cards: [...]`. A response without a `cardTable` (old server, or no ?dedupe) is returned untouched.
 export const unpackCards = (data) => {
   const table = data?.cardTable;

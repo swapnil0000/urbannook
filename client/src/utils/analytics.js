@@ -137,7 +137,7 @@ function pushPixelEvent(eventName, params = {}, options) {
  * Map an app product shape → GA4 item. Omits empty/placeholder fields.
  *
  * GOOGLE ONLY: `item_id` is the variant SKU when known, so it matches the `id` column of
- * the Google Merchant feed (server/src/controller/catalog.controller.js → googleProductFeed).
+ * the Google Merchant feed (server/src/modules/catalog/catalog.controller.js → googleProductFeed).
  * That match is what powers Google Ads dynamic remarketing and PMax cart-data reporting.
  * Falls back to productId when there is no SKU. Meta is unaffected: Pixel/CAPI
  * `content_ids` keep using `itemId` (productId), which is what the Meta catalog's
@@ -845,7 +845,7 @@ export function trackOrderCreated({ orderId, userType, paymentMethod }) {
  * the Google Ads conversion). The Razorpay webhook sends the same transaction_id to
  * GA4 through the Measurement Protocol as a fallback for hits the browser loses
  * (ad-blockers, closed tabs, late FAILED→PAID recovery) — GA4 dedupes on
- * transaction_id. See server/src/services/ga4.mp.service.js.
+ * transaction_id. See server/src/modules/analytics/ga4.mp.service.js.
  * ------------------------------------------------------------------------ */
 
 /**
