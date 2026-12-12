@@ -1,4 +1,24 @@
 import { apiSlice } from './apiSlice';
+import { getApiV2Url } from '../../config/appUrls';
+
+// API v2 product list -> the shape the pages already read (v1 keys), so no
+// component changes. Empty list = [] (v1 sent data: null).
+export function fromV2ProductList(res) {
+  if (!res?.success || !res.data?.items) return res;
+  const { items, pagination = {} } = res.data;
+  return {
+    ...res,
+    data: {
+      listofPublishedProducts: items,
+      pagination: {
+        NolistofPublishedProducts: pagination.count ?? items.length,
+        currentPage: pagination.page ?? 1,
+        totalProducts: pagination.total ?? 0,
+        totalPages: pagination.totalPages ?? 0,
+      },
+    },
+  };
+}
 
 // Fields only the product page (getProductById) shows. Dropped from list
 // queries; the first variant keeps its full gallery (home hero carousel of a
@@ -35,25 +55,25 @@ export const productsApi = apiSlice.injectEndpoints({
     getProducts: builder.query({
       query: ({ page = 1, limit = 12, category, search, sortBy } = {}) => {
         const params = new URLSearchParams({
-          currentPage: page.toString(),
+          page: page.toString(),
           limit: limit.toString(),
         });
         if (category) params.append('category', category);
         if (search) params.append('search', search);
         if (sortBy) params.append('sortBy', sortBy);
         
-        return `products?${params}`;
+        return `${getApiV2Url()}/products?${params}`;
       },
       // List cards need name, price, SKU and one image per variant — not every
       // description and gallery image. Trimming here keeps the server-rendered
       // page's preloaded state small (it was ~230 KB of the HTML on a product page).
-      transformResponse: slimProductList,
+      transformResponse: (res) => slimProductList(fromV2ProductList(res)),
       providesTags: ['Product'],
     }),
     
     // Get single product by ID
     getProductById: builder.query({
-      query: (productId) => `product/${productId}`,
+      query: (productId) => `${getApiV2Url()}/products/${encodeURIComponent(productId)}`,
       providesTags: (result, error, productId) => [{ type: 'Product', id: productId }],
     }),
     
@@ -78,8 +98,9 @@ export const productsApi = apiSlice.injectEndpoints({
           limit: limit.toString(),
           featured: 'true'
         });
-        return `products?${params}`;
+        return `${getApiV2Url()}/products?${params}`;
       },
+      transformResponse: fromV2ProductList,
       providesTags: ['Product'],
       // Enhanced caching for featured products
       keepUnusedDataFor: 600, // Keep for 10 minutes
@@ -88,20 +109,24 @@ export const productsApi = apiSlice.injectEndpoints({
     
     // Get product categories
     getCategories: builder.query({
-      query: () => 'categories',
+      query: () => `${getApiV2Url()}/categories`,
       providesTags: ['Category'],
     }),
 
     // Homepage hero slides that are live now (Admin → Operations Hub → Hero banner).
     // { slides: [] } = admin has none live, the page keeps its built-in hero.
     getHeroBanner: builder.query({
-      query: () => 'hero-banner/active',
+      query: () => `${getApiV2Url()}/home/hero-banner`,
       keepUnusedDataFor: 300,
     }),
 
     // Admin → SEO Pages overrides for one URL path; data is null when none.
     getSeoData: builder.query({
-      query: (path) => `seo?path=${encodeURIComponent(path)}`,
+      query: (path) => {
+        if (path === '/') return `${getApiV2Url()}/home/seo`;
+        const base = path.startsWith('/product/') ? `${getApiV2Url()}/product/seo` : 'seo';
+        return `${base}?path=${encodeURIComponent(path)}`;
+      },
       providesTags: (result, error, path) => [{ type: 'Seo', id: path }],
       keepUnusedDataFor: 600,
     }),
@@ -114,14 +139,14 @@ export const productsApi = apiSlice.injectEndpoints({
         if (product) params.append('product', product);
         if (sku) params.append('sku', sku);
         if (series) params.append('series', series);
-        return `blog?${params}`;
+        return `${getApiV2Url()}/blog-posts?${params}`;
       },
       providesTags: ['Blog'],
     }),
 
     // One published post with its linked products.
     getBlogPost: builder.query({
-      query: (slug) => `blog/${encodeURIComponent(slug)}`,
+      query: (slug) => `${getApiV2Url()}/blog-posts/${encodeURIComponent(slug)}`,
       providesTags: (result, error, slug) => [{ type: 'Blog', id: slug }],
     }),
 

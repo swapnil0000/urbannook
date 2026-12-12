@@ -1,4 +1,5 @@
 import { apiSlice } from "./apiSlice";
+import { getApiV2Url } from '../../config/appUrls';
 import { unpackCards } from "../../utils/cardTable";
 import { getApiUrl } from "../../config/appUrls";
 import { recordSuccessfulAdd } from "../slices/cartSlice";
@@ -187,7 +188,8 @@ export const userApi = apiSlice.injectEndpoints({
     }),
     // "Offers & Discounts" cards — admin coupons, never including the code itself.
     getCouponOffers: builder.query({
-      query: (arg) => ({ url: "coupon/offers", method: "POST", body: { _for: arg || "guest" } }),
+      // _for only keys the cache (guest / signed in); the server reads the session.
+      query: (arg) => ({ url: `${getApiV2Url()}/coupons/offers`, params: { _for: arg || "guest" } }),
       providesTags: ["Coupon"],
       keepUnusedDataFor: 60,
     }),
@@ -368,7 +370,7 @@ export const userApi = apiSlice.injectEndpoints({
     // otherwise flipping the offer off in admin appeared not to work until the
     // cache expired.
     getFreeShippingOffer: builder.query({
-      query: () => "free-shipping-offer",
+      query: () => `${getApiV2Url()}/free-shipping`,
       keepUnusedDataFor: 0,
     }),
     // Gift wrap offer — seasonal, admin-toggled cart add-on (e.g.
@@ -394,7 +396,7 @@ export const userApi = apiSlice.injectEndpoints({
     // data-fetching layer only, deliberately shipped ahead of any component
     // using them, same convention as the Promotion V2 hooks this replaces.
     getProductPromotions: builder.query({
-      query: (productId) => `promotions/display/product/${productId}`,
+      query: (productId) => `${getApiV2Url()}/products/${encodeURIComponent(productId)}/offers`,
       keepUnusedDataFor: 0,
     }),
     getCartPromotions: builder.query({
@@ -423,12 +425,12 @@ export const userApi = apiSlice.injectEndpoints({
     // system. keepUnusedDataFor: 0 so an admin edit is reflected immediately.
     getHomeComboOffers: builder.query({
       // ?lite=1: no variant lists (only the combo-builder sheet reads them; see getHomeComboOffersFull).
-      query: () => "promotions/display/home?lite=1",
+      query: () => `${getApiV2Url()}/home/offers?lite=1`,
       keepUnusedDataFor: 0,
     }),
     // The same offers with variant lists, fetched when a combo-builder sheet opens (?dedupe=1: repeated cards sent once).
     getHomeComboOffersFull: builder.query({
-      query: () => "promotions/display/home?dedupe=1",
+      query: () => `${getApiV2Url()}/home/offers?dedupe=1`,
       transformResponse: (res) => (res?.data ? { ...res, data: unpackCards(res.data) } : res),
       keepUnusedDataFor: 0,
     }),

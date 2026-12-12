@@ -1,15 +1,16 @@
 import { apiSlice } from './apiSlice';
+import { getApiV2Url } from '../../config/appUrls';
 
 export const statsApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getPublicStats: builder.query({
-      query: () => 'stats/public',
+      query: () => `${getApiV2Url()}/home/stats`,
       keepUnusedDataFor: 600, // Cache for 10 minutes
     }),
     // Every approved review that has a photo, for the homepage "Straight from your desks" wall
     getPhotoReviews: builder.query({
       // with a productId: only the photo reviews of the same kind of product (katana / lamp / …)
-      query: (productId) => (productId ? `stats/photo-reviews?productId=${encodeURIComponent(productId)}` : 'stats/photo-reviews'),
+      query: (productId) => (productId ? `${getApiV2Url()}/products/${encodeURIComponent(productId)}/photo-reviews` : `${getApiV2Url()}/home/photo-reviews`),
       keepUnusedDataFor: 600,
     }),
   }),

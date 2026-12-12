@@ -4,7 +4,7 @@ import { track } from "../utils/analytics";
 import { isInAppBrowser } from "../utils/browserEnv";
 import CheckoutHelpLine from "./support/CheckoutHelpLine";
 
-// Keys must match PAYMENT_FEEDBACK_REASONS in server/src/model/paymentFeedback.model.js.
+// Keys must match PAYMENT_FEEDBACK_REASONS in server/src/modules/payment/paymentFeedback.model.js.
 const REASONS = [
   { key: "PRICE_TOO_HIGH", label: "Price felt too high" },
   { key: "SHIPPING_COST", label: "Shipping charges" },

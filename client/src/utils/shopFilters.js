@@ -56,7 +56,7 @@ const tagRank = (order) => (x) => {
 const featuredRank = tagRank(['best_seller', 'featured', 'trending']);
 const mrpOf = (x) => Number(x.p?.variantDetails?.[0]?.variantMrp || 0);
 const offOf = (x) => { const m = mrpOf(x); return m > x.price && x.price > 0 ? (m - x.price) / m : 0; };
-// Real signals from the products API (server/src/utils/productSignals.util.js):
+// Real signals from the products API (server/src/modules/catalog/productSignals.util.js):
 // units sold in the last 30 days for this card's variant, and the product's
 // createdAt. Missing (older API) = 0, so the sort degrades to the server order.
 const soldOf = (x) => Number(x.p?.variantDetails?.[0]?.soldRecent ?? x.p?.soldRecent ?? 0);

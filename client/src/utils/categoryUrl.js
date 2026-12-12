@@ -1,4 +1,4 @@
-// Same rule as the server (server/src/utils/category.util.js toCategorySlug):
+// Same rule as the server (server/src/modules/catalog/category.util.js toCategorySlug):
 // "Pen Stand" → "pen-stand", admin's "wall_hangings" → "wall-hangings".
 export const toCategorySlug = (s = '') =>
   String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
