@@ -5,7 +5,7 @@
 
 const SITE = 'https://www.urbannook.in';
 
-// Same key the admin saves under (server/src/utils/seoPath.js).
+// Same key the admin saves under (server/src/modules/content/seoPath.js).
 export const normalizeSeoPath = (input = '') => {
   let p = String(input).trim().replace(/^https?:\/\/[^/]+/i, '').split('#')[0].split('?')[0];
   try { p = decodeURI(p); } catch { /* keep as-is */ }

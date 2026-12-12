@@ -5,7 +5,7 @@ import SEOHead from '../../component/SEOHead';
 const SITE = 'https://www.urbannook.in';
 const date = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 
-// The API tags each post with its franchise (`series`, server/src/utils/series.util.js).
+// The API tags each post with its franchise (`series`, server/src/modules/catalog/series.util.js).
 // The journal groups by it: anime series first, then games, then everything else.
 const OTHER = { slug: 'guides', name: 'Guides, gifts & desk', kind: 'other' };
 const KIND_ORDER = { anime: 0, game: 1, other: 2 };

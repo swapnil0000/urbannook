@@ -10,7 +10,7 @@ import { track } from "../../utils/analytics";
    Customer order pages, in one file: confirmation hero, tracking, payment,
    items, price details, address/contact, actions, recommendations, the archive
    row and the page itself. Look: the `.uo-*` classes in index.css. Data: the
-   server's order view (server/src/services/orderView.service.js) - nothing here
+   server's order view (server/src/modules/order/orderView.service.js) - nothing here
    calculates money.
    ────────────────────────────────────────────────────────────────────────── */
 

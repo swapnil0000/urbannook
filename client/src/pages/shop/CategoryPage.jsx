@@ -20,7 +20,7 @@ const SITE = 'https://www.urbannook.in';
 
 // Default copy per page kind (the API's `kind`): "category" is a productCategory
 // page; "collection", "series" and "game" are variant collections built by the
-// server (server/src/utils/category.util.js → buildCollections). Shoppers search
+// server (server/src/modules/catalog/category.util.js → buildCollections). Shoppers search
 // "anime katana", "demon slayer katana", "vergil sword", so titles say that.
 // Admin → SEO Pages (/category/<slug>) can still override title, description,
 // intro and FAQs for any of them.
