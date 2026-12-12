@@ -1010,3 +1010,17 @@ html::-webkit-scrollbar-thumb:hover,.un-scroll::-webkit-scrollbar-thumb:hover{ba
 .view-more{transition:transform .15s ease}
 .view-more:active{transform:scale(.96)}
 @media (prefers-reduced-motion:reduce){.view-more{transition:none}}
+
+
+/* ── Christmas theme ─────────────────────────────────────────────────────
+   Only while <html data-festive="christmas"> is set. Brand red stays; the
+   "savings" teal becomes pine green and gold stays the highlight, so every
+   existing component (tickets, countdown, badges) re-themes with no JSX. */
+[data-festive="christmas"]{--gl-save:22 107 62}
+@keyframes un-snowfall{
+  0%{transform:translate3d(0,-10vh,0)}
+  100%{transform:translate3d(var(--sx,24px),110vh,0)}
+}
+.un-snow{position:fixed;inset:0;z-index:40;pointer-events:none;overflow:hidden}
+.un-snowflake{position:absolute;top:0;border-radius:50%;background:#fff;opacity:.8;animation:un-snowfall linear infinite;will-change:transform}
+@media (prefers-reduced-motion: reduce){.un-snow{display:none}}

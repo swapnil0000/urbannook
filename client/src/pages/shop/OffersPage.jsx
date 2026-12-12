@@ -60,6 +60,12 @@ const OffersPage = () => {
         {festive && <div className="mt-3"><FestiveCountdown tone="dark" /></div>}
       </div>
 
+      {festive && (
+        <section className="mt-6 bg-ink py-6 sm:py-8" aria-label={copy.couponsTitle || 'Coupons'}>
+          <CouponOffersSection variant="strip" />
+        </section>
+      )}
+
       <section className="max-w-[1280px] mx-auto px-5 py-8">
         <div className="mb-4 flex items-center justify-between gap-2">
           <p className="whitespace-nowrap text-xs text-muted sm:text-sm">{combos.length} {combos.length === 1 ? 'offer' : 'offers'} live</p>
@@ -82,9 +88,12 @@ const OffersPage = () => {
         )}
       </section>
 
-      <section className="max-w-[1280px] mx-auto px-5 pb-28">
-        <CouponOffersSection />
-      </section>
+      {!festive && (
+        <section className="max-w-[1280px] mx-auto px-5 pb-28">
+          <CouponOffersSection />
+        </section>
+      )}
+      {festive && <div className="pb-28" />}
     </div>
   );
 };

@@ -5,9 +5,6 @@ import { STORE_PROMISES } from '../../utils/storePromises';
 import { isVariantOutOfStock } from '../../utils/variantStock';
 import { maxDiscountPercent } from '../../utils/festiveDeals';
 
-// One headline per campaign theme; a theme with no entry shows no band.
-const HEADLINES = { diwali: 'Diwali Sale' };
-
 // Up to three in-stock, discounted products (biggest markdown first) for the
 // band's photo stack: real catalogue images, real discounts.
 const topDeals = (products = []) => products
@@ -28,7 +25,7 @@ const topDeals = (products = []) => products
  */
 const FestiveOfferBand = ({ products = [], selection }) => {
   const { active, can, themeKey } = useSiteCampaign();
-  const headline = HEADLINES[themeKey];
+  const headline = THEME_COPY[themeKey]?.saleTitle;
   if (!active || !can('sectionAccents') || !headline) return null;
   const copy = THEME_COPY[themeKey] || {};
   const upTo = maxDiscountPercent(products);

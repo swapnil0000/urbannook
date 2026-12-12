@@ -53,7 +53,22 @@ export const THEME_COPY = {
     offersSubtitle: 'Festive combos picked for gifting - more value in every box.',
     badge: 'Diwali Special',
   },
+  christmas: {
+    priceLabel: 'Christmas Price',
+    saleTitle: 'Christmas Sale',
+    bandLine: 'Gifts for every fan on your list, wrapped and on the way before the 25th.',
+    bandCta: 'Find a gift',
+    bandTitle: 'Biggest price drops',
+    eyebrow: 'This Christmas',
+    offersTitle: 'Christmas Offers',
+    offersSubtitle: 'Gift-ready combos and coupons, live until Christmas Day.',
+    couponsTitle: 'Christmas coupons',
+    badge: 'Christmas Special',
+  },
 };
+
+// Decorations drawn from Diwali imagery: never shown on another theme's campaign.
+const DIWALI_ONLY = new Set(['diyas', 'rangoli', 'torans', 'fireworks']);
 
 export const pageKeyFor = (pathname = '/') => {
   if (pathname === '/') return 'home';
@@ -191,6 +206,7 @@ export function useSiteCampaign() {
 
   const can = useCallback((effect, { heavy = false } = {}) => {
     if (!active || suppressed) return false;
+    if (campaign.themeKey !== 'diwali' && DIWALI_ONLY.has(effect)) return false;
     if (!campaign.elements?.[effect]) return false;
     if (!campaign.locations?.[page]) return false;
     if (isMobile && (!campaign.showOnMobile || (heavy && !campaign.mobileEffects))) return false;
@@ -209,7 +225,7 @@ export function useSiteCampaign() {
     endsAtMs,
     countdownLabel: campaign?.countdownLabel || 'Festive offers end in',
     // Phuljadi progress animation config (null unless enabled, live and not on a money page)
-    phuljadi: active && !suppressed ? campaign.phuljadi || null : null,
+    phuljadi: active && !suppressed && campaign.themeKey === 'diwali' ? campaign.phuljadi || null : null,
     stripText: campaign?.stripText || '',
     sections: active ? campaign.sections || [] : [],
     // Festive ticker messages never appear on checkout/payment pages.

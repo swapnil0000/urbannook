@@ -23,7 +23,7 @@ const tickerMessageSchema = new mongoose.Schema(
 const siteCampaignSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true, maxlength: 80 },
-    themeKey: { type: String, enum: ["diwali"], default: "diwali" },
+    themeKey: { type: String, enum: ["diwali", "christmas"], default: "diwali" },
     isActive: { type: Boolean, default: true },
     // Both required: a campaign with no end would never auto-expire.
     // Stored as UTC instants; the admin UI enters/shows them in Asia/Kolkata.

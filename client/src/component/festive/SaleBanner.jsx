@@ -1,7 +1,6 @@
 import FestiveCountdown from './FestiveCountdown';
 import { useSiteCampaign, THEME_COPY } from '../../hooks/useSiteCampaign';
 
-const LABELS = { diwali: 'Diwali Sale' };
 
 /**
  * Page-level sale strip for shop/category pages (replaces the small centred
@@ -10,7 +9,7 @@ const LABELS = { diwali: 'Diwali Sale' };
  */
 const SaleBanner = ({ className = '' }) => {
   const { active, can, themeKey } = useSiteCampaign();
-  const label = LABELS[themeKey];
+  const label = THEME_COPY[themeKey]?.saleTitle;
   if (!active || !can('sectionAccents') || !label) return null;
   const line = THEME_COPY[themeKey]?.bandLine;
   return (

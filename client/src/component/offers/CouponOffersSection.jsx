@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useGetCouponOffersQuery } from '../../store/api/userApi';
 import { useAuth } from '../../hooks/useRedux';
 import CouponRevealModal from './CouponRevealModal';
+import { useSiteCampaign, THEME_COPY } from '../../hooks/useSiteCampaign';
 
 // Ticket notches are cut out of the card itself with a mask, so they show the
 // real page background in light and dark — no colour is hard-coded.
@@ -109,6 +110,8 @@ const CouponOffersSection = ({ variant = 'section' }) => {
   const { data } = useGetCouponOffersQuery(isAuthenticated ? user?.userId || 'user' : 'guest');
   const [active, setActive] = useState(null);
   const [all, setAll] = useState(false);
+  const { themeKey } = useSiteCampaign();
+  const copy = THEME_COPY[themeKey] || {};
 
   const offers = data?.data || [];
   if (!offers.length) return null;
@@ -140,7 +143,7 @@ const CouponOffersSection = ({ variant = 'section' }) => {
     return (
       <div className="relative z-10 mx-auto mt-8 max-w-[1240px] px-4 sm:mt-10 sm:px-6" aria-label="Coupons">{/* same width as the offer row above, so both start on one line */}
         <div className="mb-3 flex items-center justify-between gap-3 sm:mb-4">
-          <p className="gl-lbl inline-flex items-center gap-2 text-[11px] text-star/90" style={{ letterSpacing: '0.2em' }}><span aria-hidden="true">✦</span> Coupons</p>
+          <p className="gl-lbl inline-flex items-center gap-2 text-[11px] text-star/90" style={{ letterSpacing: '0.2em' }}><span aria-hidden="true">✦</span> {copy.couponsTitle || 'Coupons'}</p>
           {offers.length > 1 && (
             <button type="button" onClick={() => setAll((v) => !v)} aria-expanded={all} className="text-[12px] font-medium text-paper/80 underline-offset-4 transition-colors hover:text-star hover:underline">
               {all ? 'Show fewer' : 'See All Coupons'} <span aria-hidden="true">{all ? '↑' : '→'}</span>

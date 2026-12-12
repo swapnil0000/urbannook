@@ -1,7 +1,5 @@
-import { useSiteCampaign } from '../../hooks/useSiteCampaign';
+import { useSiteCampaign, THEME_COPY } from '../../hooks/useSiteCampaign';
 
-// One tag per campaign theme; a theme with no entry shows no tag.
-const LABELS = { diwali: 'Diwali Sale' };
 
 /**
  * "● DIWALI SALE" tag for product cards and the PDP price row — only while a
@@ -10,7 +8,7 @@ const LABELS = { diwali: 'Diwali Sale' };
  */
 const SaleTag = ({ className = '' }) => {
   const { active, can, themeKey } = useSiteCampaign();
-  const label = LABELS[themeKey];
+  const label = THEME_COPY[themeKey]?.saleTitle;
   if (!active || !can('sectionAccents') || !label) return null;
   return (
     <span className={`inline-flex items-center gap-1.5 border border-brand/35 bg-brand/10 rounded-full px-3.5 py-1.5 shadow-sm text-brand ${className}`}>

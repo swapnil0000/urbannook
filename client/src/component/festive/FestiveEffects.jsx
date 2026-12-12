@@ -4,6 +4,7 @@ import FestiveLights from './FestiveLights';
 import FestiveSparkles from './FestiveSparkles';
 import FestiveFireworks from './FestiveFireworks';
 import FestiveClickBurst from './FestiveClickBurst';
+import FestiveSnow from './FestiveSnow';
 
 /**
  * The page-wide festive layer, mounted once under the header. Each part gates
@@ -43,6 +44,7 @@ const FestiveEffects = () => {
       <FestiveLights />
       {idle && (
         <>
+          <FestiveSnow />
           <FestiveSparkles />
           <FestiveFireworks />
           <FestiveClickBurst />
