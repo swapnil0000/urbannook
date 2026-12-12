@@ -1,5 +1,5 @@
 import { describe, it, expect } from "@jest/globals";
-import { toPublicReviews, getGoogleReviewsService, GOOGLE_REVIEW_URL } from "../../services/googleReviews.service.js";
+import { toPublicReviews, getGoogleReviewsService, GOOGLE_REVIEW_URL } from "../../modules/content/googleReviews.service.js";
 
 describe("Google reviews for the homepage", () => {
   it("keeps rating, count and the review fields the site shows", () => {

@@ -1,10 +1,10 @@
 import express from "express";
 import request from "supertest";
-import Product from "../../model/product.model.js";
-import Category from "../../model/category.model.js";
-import categoryRouter from "../../routes/category.route.js";
-import { errorHandler } from "../../middleware/errorHandler.middleware.js";
-import { apiCache } from "../../module/cache.manager.module.js";
+import Product from "../../modules/catalog/product.model.js";
+import Category from "../../modules/catalog/category.model.js";
+import categoryRouter from "../../deprecated/routes/category.route.js";
+import { errorHandler } from "../../shared/middleware/errorHandler.middleware.js";
+import { apiCache } from "../../shared/cache/cache.manager.module.js";
 
 const app = express();
 app.use("/api/v1", categoryRouter);
@@ -15,12 +15,12 @@ const variant = (sku, extra = {}) => ({ variantName: sku, sku, variantPrice: 999
 beforeEach(async () => {
   apiCache.clear();
   await Product.collection.insertMany([
-    { productId: "lamp", productName: "Brake Caliper Lamp", productDes: "d", productCategory: "Lamp", isPublished: true,
+    { uiProductId: "ui-lamp", productId: "lamp", productName: "Brake Caliper Lamp", productDes: "d", productCategory: "Lamp", isPublished: true,
       variantDetails: [variant("BMW"), variant("FER"), variant("LAM"), variant("POR")] },
-    { productId: "kat", productName: "Wooden Katana", productDes: "d", productCategory: "Anime", categoryId: "CAT-001", isPublished: true,
+    { uiProductId: "ui-kat", productId: "kat", productName: "Wooden Katana", productDes: "d", productCategory: "Anime", categoryId: "CAT-001", isPublished: true,
       variantDetails: [variant("ZORO"), variant("OLD", { isActive: false })] },
-    { productId: "draft", productName: "Draft", productDes: "d", productCategory: "Anime", isPublished: false, variantDetails: [variant("D")] },
-    { productId: "wrap", productName: "Gift Wrap", productDes: "d", productCategory: "Addon", isPublished: true, isAddon: true, variantDetails: [variant("W")] },
+    { uiProductId: "ui-draft", productId: "draft", productName: "Draft", productDes: "d", productCategory: "Anime", isPublished: false, variantDetails: [variant("D")] },
+    { uiProductId: "ui-wrap", productId: "wrap", productName: "Gift Wrap", productDes: "d", productCategory: "Addon", isPublished: true, isAddon: true, variantDetails: [variant("W")] },
   ]);
   await Category.collection.insertOne({
     name: "Anime", slug: "anime", categoryId: "CAT-001", displayOrder: 1, isActive: true, image: "anime.webp",
@@ -47,12 +47,12 @@ describe("GET /api/v1/categories", () => {
 describe("collection pages (series / anime katana)", () => {
   beforeEach(async () => {
     await Product.collection.insertMany([
-      { productId: "wood", productName: "Anime Wooden Katana", productDes: "d", productCategory: "Anime", productSubCategory: "katana", isPublished: true,
+      { uiProductId: "ui-wood", productId: "wood", productName: "Anime Wooden Katana", productDes: "d", productCategory: "Anime", productSubCategory: "katana", isPublished: true,
         variantDetails: [variant("TAN", { variantName: "Tanjiro Wooden Katana" }), variant("ZEN", { variantName: "Zenitsu Wooden Katana" }),
           variant("ENM", { variantName: "Zoro Enma Wooden Katana" }), variant("VER", { variantName: "Vergil Yamato Wooden Katana" })] },
-      { productId: "led", productName: "Anime LED Katana", productDes: "d", productCategory: "Anime", productSubCategory: "LedKatana", isPublished: true,
+      { uiProductId: "ui-led", productId: "led", productName: "Anime LED Katana", productDes: "d", productCategory: "Anime", productSubCategory: "LedKatana", isPublished: true,
         variantDetails: [variant("LTAN", { variantName: "Tanjiro LED Katana" }), variant("LGIY", { variantName: "Giyu Tomioka LED Katana", isActive: false })] },
-      { productId: "stand", productName: "Katana Display Stand", productDes: "d", productCategory: "Anime", productSubCategory: "katana", isPublished: true,
+      { uiProductId: "ui-stand", productId: "stand", productName: "Katana Display Stand", productDes: "d", productCategory: "Anime", productSubCategory: "katana", isPublished: true,
         variantDetails: [variant("STD", { variantName: "Single Katana Sword Display Stand" })] },
     ]);
   });

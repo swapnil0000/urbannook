@@ -5,9 +5,9 @@
  * this is pinned down rather than left to manual QA.
  */
 import mongoose from "mongoose";
-import Event from "../../model/event.model.js";
-import { storeEvents } from "../../services/event.service.js";
-import { recordServerPurchase } from "../../services/purchaseEvent.service.js";
+import Event from "../../modules/analytics/event.model.js";
+import { storeEvents } from "../../modules/analytics/event.service.js";
+import { recordServerPurchase } from "../../modules/order/purchaseEvent.service.js";
 
 const ORDER_ID = "01920000-aaaa-7000-8000-000000000001";
 

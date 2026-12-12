@@ -5,7 +5,7 @@ import mongoose from 'mongoose';
 const mockUpdateOne = jest.fn();
 const mockFindOne = jest.fn();
 
-jest.unstable_mockModule('../../model/order.model.js', () => ({
+jest.unstable_mockModule('../../modules/order/order.model.js', () => ({
   default: {
     updateOne: mockUpdateOne,
     findOne: mockFindOne
@@ -17,14 +17,14 @@ const mockRazorpayCreateOrderService = jest.fn();
 
 const mockRazorpayFetchOrderService = jest.fn();
 
-jest.unstable_mockModule('../../services/rp.payement.service.js', () => ({
+jest.unstable_mockModule('../../modules/payment/rp.payement.service.js', () => ({
   razorpayPaymentVerificationService: mockRazorpayPaymentVerificationService,
   razorpayCreateOrderService: mockRazorpayCreateOrderService,
   razorpayFetchOrderService: mockRazorpayFetchOrderService
 }));
 
 // Import controller after mocking
-const { razorpayPaymentVerificationController } = await import('../../controller/rp.payment.controller.js');
+const { razorpayPaymentVerificationController } = await import('../../modules/payment/rp.payment.controller.js');
 
 describe('Payment Error Handling Unit Tests', () => {
   let req, res;

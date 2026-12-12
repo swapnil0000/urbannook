@@ -12,7 +12,7 @@ beforeAll(async () => {
   process.env.GUPSHUP_APP_NAME = "testapp";
   process.env.GUPSHUP_WHATSAPP_NUMBER = "+91 99999 00000";
   process.env.GUPSHUP_TEMPLATE_ORDER_CONFIRMATION = "tpl-order";
-  ({ sendWhatsAppTemplate, sendOrderConfirmationWhatsApp } = await import("../../services/whatsapp.send.service.js"));
+  ({ sendWhatsAppTemplate, sendOrderConfirmationWhatsApp } = await import("../../modules/notify/whatsapp.send.service.js"));
 });
 afterEach(() => { global.fetch = realFetch; });
 

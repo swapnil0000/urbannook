@@ -1,11 +1,11 @@
 import { describe, it, expect } from "@jest/globals";
-import { evaluatePromotions, buildCartContext } from "../utils/promotionEngine.util.js";
+import { evaluatePromotions, buildCartContext } from "../modules/promotion/promotionEngine.util.js";
 import {
   buildGiftEntitlements,
   validateGiftClaims,
   describeGiftEntitlements,
   entitlementKey,
-} from "../services/giftClaims.service.js";
+} from "../modules/promotion/giftClaims.service.js";
 
 // Real shapes used by the katana ladder (conditions use exact counts; the three share one promotionGroup).
 const WOOD = "wood";
@@ -127,7 +127,7 @@ describe("claim validation", () => {
 });
 
 // ── building the order's FREE_GIFT lines ──────────────────────────────────────
-import { buildGiftOrderLines, GIFT_CLAIM_ERROR } from "../services/giftClaims.service.js";
+import { buildGiftOrderLines, GIFT_CLAIM_ERROR } from "../modules/promotion/giftClaims.service.js";
 
 const standProduct = (qty = null, extra = {}) => ({
   productId: STAND,

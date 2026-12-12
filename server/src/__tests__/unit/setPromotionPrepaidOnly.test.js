@@ -1,7 +1,7 @@
 // scripts/setPromotionPrepaidOnly.js - the parts that decide what gets written.
 import { describe, it, expect } from "@jest/globals";
 import { addPrepaidRule, removePrepaidRule, dbHost, envMatchesDb, PREPAID_LEAF } from "../../../scripts/setPromotionPrepaidOnly.js";
-import { evaluateConditionTree, buildCartContext, conditionRequiresPrepaid, evaluatePromotions } from "../../utils/promotionEngine.util.js";
+import { evaluateConditionTree, buildCartContext, conditionRequiresPrepaid, evaluatePromotions } from "../../modules/promotion/promotionEngine.util.js";
 
 const KATANA = "3e23e89b-16ad-42a1-8251-78bd047a84e9";
 // the live Exclusive Flash Sale condition, as saved in admin

@@ -19,7 +19,7 @@ const {
   sendOTP,
   sendWelcomeEmail,
   sendOrderStatusUpdate
-} = await import('../../services/email.service.js');
+} = await import('../../modules/notify/email.service.js');
 
 describe('Email Service Unit Tests', () => {
   beforeEach(() => {

@@ -8,11 +8,11 @@ import { describe, it, expect, jest, beforeAll } from "@jest/globals";
 // Razorpay and the courier API are stubbed; every other line is the real code.
 const created = [];
 const UNSERVICEABLE = "999999";
-jest.unstable_mockModule("../services/rp.payement.service.js", () => ({
+jest.unstable_mockModule("../modules/payment/rp.payement.service.js", () => ({
   razorpayCreateOrderService: async (amount, currency, opts) => { created.push({ amount, opts }); return { data: { id: `order_${created.length}` } }; },
   razorpayFetchOrderService: async () => ({}),
 }));
-jest.unstable_mockModule("../services/shipping.service.js", () => ({
+jest.unstable_mockModule("../modules/shipping/shipping.service.js", () => ({
   staticShippingCharge: (v) => (Number(v) >= 1000 ? 149 : 99),
   calculateShippingRate: async ({ pincode, cartValue }) => {
     if (String(pincode) === UNSERVICEABLE) {
@@ -50,12 +50,12 @@ const order = (userId, body) => new Promise((resolve, reject) => {
 beforeAll(async () => {
   process.env.MAGIC_CHECKOUT_ENABLED = "true";
   delete process.env.MAGIC_CHECKOUT_GUESTS_ONLY;
-  ({ default: Product } = await import("../model/product.model.js"));
-  ({ default: Cart } = await import("../model/user.cart.model.js"));
-  ({ default: User } = await import("../model/user.model.js"));
-  ({ default: Order } = await import("../model/order.model.js"));
-  ({ razorpayCreateOrderController } = await import("../controller/rp.payment.controller.js"));
-  ({ applyCouponCodeService } = await import("../services/coupon.code.service.js"));
+  ({ default: Product } = await import("../modules/catalog/product.model.js"));
+  ({ default: Cart } = await import("../modules/cart/user.cart.model.js"));
+  ({ default: User } = await import("../modules/user/user.model.js"));
+  ({ default: Order } = await import("../modules/order/order.model.js"));
+  ({ razorpayCreateOrderController } = await import("../modules/payment/rp.payment.controller.js"));
+  ({ applyCouponCodeService } = await import("../modules/promotion/coupon.code.service.js"));
 });
 
 describe("signed-in Express (Magic) checkout without an email in the request", () => {

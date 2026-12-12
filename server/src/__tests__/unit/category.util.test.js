@@ -1,4 +1,4 @@
-import { buildCategories, toCategorySlug, MIN_INDEXABLE_ITEMS } from "../../utils/category.util.js";
+import { buildCategories, toCategorySlug, MIN_INDEXABLE_ITEMS } from "../../modules/catalog/category.util.js";
 
 const variants = (n) => Array.from({ length: n }, () => ({}));
 

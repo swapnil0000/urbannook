@@ -6,11 +6,11 @@ import { describe, it, expect, jest, beforeAll } from "@jest/globals";
 //  - as saved today (no payment rule): COD and prepaid both get ₹100 off
 //  - with { field: "paymentMethod", value: "prepaid" }: only online payment does
 //  - `exclusive: true` cancels every other offer in the cart (the free stand)
-jest.unstable_mockModule("../services/rp.payement.service.js", () => ({
+jest.unstable_mockModule("../modules/payment/rp.payement.service.js", () => ({
   razorpayCreateOrderService: async () => ({ data: { id: `order_${Math.random().toString(36).slice(2)}` } }),
   razorpayFetchOrderService: async () => ({}),
 }));
-jest.unstable_mockModule("../services/shipping.service.js", () => ({
+jest.unstable_mockModule("../modules/shipping/shipping.service.js", () => ({
   staticShippingCharge: (v) => (Number(v) >= 1000 ? 149 : 99),
   calculateShippingRate: async ({ cartValue }) => ({ total_charges: Number(cartValue) >= 1000 ? 149 : 99, type: "dynamic" }),
   FALLBACK_SHIPPING_CHARGE: 179,
@@ -46,14 +46,14 @@ const freeStand = {
 let getCartDisplayController;
 let guestCreateOrderController, razorpayCreateOrderController, getCheckoutDisplayController, getProductDisplayController, applyCouponCodeService, Product, Promotion, Order, User, Cart;
 beforeAll(async () => {
-  ({ guestCreateOrderController, razorpayCreateOrderController } = await import("../controller/rp.payment.controller.js"));
-  ({ applyCouponCodeService } = await import("../services/coupon.code.service.js"));
-  ({ default: User } = await import("../model/user.model.js"));
-  ({ default: Cart } = await import("../model/user.cart.model.js"));
-  ({ getCheckoutDisplayController, getProductDisplayController, getCartDisplayController } = await import("../controller/promotion.controller.js"));
-  ({ default: Product } = await import("../model/product.model.js"));
-  ({ default: Promotion } = await import("../model/promotion.model.js"));
-  ({ default: Order } = await import("../model/order.model.js"));
+  ({ guestCreateOrderController, razorpayCreateOrderController } = await import("../modules/payment/rp.payment.controller.js"));
+  ({ applyCouponCodeService } = await import("../modules/promotion/coupon.code.service.js"));
+  ({ default: User } = await import("../modules/user/user.model.js"));
+  ({ default: Cart } = await import("../modules/cart/user.cart.model.js"));
+  ({ getCheckoutDisplayController, getProductDisplayController, getCartDisplayController } = await import("../modules/promotion/promotion.controller.js"));
+  ({ default: Product } = await import("../modules/catalog/product.model.js"));
+  ({ default: Promotion } = await import("../modules/promotion/promotion.model.js"));
+  ({ default: Order } = await import("../modules/order/order.model.js"));
 });
 
 const seed = async (...promos) => {

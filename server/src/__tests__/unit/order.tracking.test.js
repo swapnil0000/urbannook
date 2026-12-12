@@ -5,13 +5,13 @@ const mockOrderFindOne = jest.fn();
 const mockOrderSave = jest.fn();
 const mockSendOrderStatusUpdate = jest.fn();
 
-jest.unstable_mockModule('../../model/order.model.js', () => ({
+jest.unstable_mockModule('../../modules/order/order.model.js', () => ({
   default: {
     findOne: mockOrderFindOne
   }
 }));
 
-jest.unstable_mockModule('../../services/email.service.js', () => ({
+jest.unstable_mockModule('../../modules/notify/email.service.js', () => ({
   sendOrderStatusUpdate: mockSendOrderStatusUpdate,
   // user.cart.controller.js now imports fulfilCapturedPayment from
   // rp.payment.controller.js (added on main), which pulls in the WHOLE
@@ -24,7 +24,7 @@ jest.unstable_mockModule('../../services/email.service.js', () => ({
 }));
 
 // Import after mocking
-const { updateOrderStatus } = await import('../../controller/user.cart.controller.js');
+const { updateOrderStatus } = await import('../../modules/cart/user.cart.controller.js');
 
 describe('Order Tracking Unit Tests', () => {
   let mockReq;

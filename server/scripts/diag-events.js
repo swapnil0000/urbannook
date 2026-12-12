@@ -3,8 +3,8 @@
  * Read-only. Run: NODE_ENV=production node scripts/diag-events.js
  */
 import mongoose from "mongoose";
-import env from "../src/config/envConfigSetup.js";
-import Event from "../src/model/event.model.js";
+import env from "../src/shared/config/envConfigSetup.js";
+import Event from "../src/modules/analytics/event.model.js";
 
 async function main() {
   await mongoose.connect(`${env.DB_URI}/${env.DB_NAME}`, {});

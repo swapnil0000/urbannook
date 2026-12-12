@@ -1,7 +1,7 @@
 import { describe, it, expect, jest, beforeAll } from "@jest/globals";
 
 // The customer order endpoints against the in-memory DB: ownership, no leaking of admin/courier data, batched archive reads.
-jest.unstable_mockModule("../services/rp.payement.service.js", () => ({
+jest.unstable_mockModule("../modules/payment/rp.payement.service.js", () => ({
   razorpayCreateOrderService: async () => ({ data: { id: "order_1" } }),
   razorpayFetchOrderService: async () => ({}),
   razorpayFetchOrderPaymentsService: async () => [],
@@ -31,11 +31,11 @@ const run = (ctrl, { userId = "u1", params = {} } = {}) =>
   });
 
 beforeAll(async () => {
-  ({ default: Order } = await import("../model/order.model.js"));
-  ({ default: ShipmentRecord } = await import("../model/shipment.record.model.js"));
-  ({ default: ResolutionCase } = await import("../model/resolution.case.model.js"));
-  ({ default: Product } = await import("../model/product.model.js"));
-  ({ getOrderView, getOrderSummaries, getOrderRecommendations } = await import("../controller/user.cart.controller.js"));
+  ({ default: Order } = await import("../modules/order/order.model.js"));
+  ({ default: ShipmentRecord } = await import("../modules/shipping/shipment.record.model.js"));
+  ({ default: ResolutionCase } = await import("../modules/order/resolution.case.model.js"));
+  ({ default: Product } = await import("../modules/catalog/product.model.js"));
+  ({ getOrderView, getOrderSummaries, getOrderRecommendations } = await import("../modules/cart/user.cart.controller.js"));
 });
 
 describe("GET order view", () => {

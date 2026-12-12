@@ -1,10 +1,10 @@
 import express from "express";
 import request from "supertest";
-import BlogPost from "../../model/blogPost.model.js";
-import Product from "../../model/product.model.js";
-import blogRouter from "../../routes/blog.route.js";
-import { errorHandler } from "../../middleware/errorHandler.middleware.js";
-import { apiCache } from "../../module/cache.manager.module.js";
+import BlogPost from "../../modules/content/blogPost.model.js";
+import Product from "../../modules/catalog/product.model.js";
+import blogRouter from "../../deprecated/routes/blog.route.js";
+import { errorHandler } from "../../shared/middleware/errorHandler.middleware.js";
+import { apiCache } from "../../shared/cache/cache.manager.module.js";
 
 const app = express();
 app.use("/api/v1", blogRouter);

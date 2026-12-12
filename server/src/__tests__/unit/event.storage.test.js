@@ -3,9 +3,9 @@
  * every event's url, events carry no updatedAt / __v, and only the compound indexes exist (no single-field
  * eventName / userId / anonymousId / sessionId). Everything else about an event is unchanged.
  */
-import Event from "../../model/event.model.js";
-import { storeEvents, storeAuthoritativeEvent } from "../../services/event.service.js";
-import { stripTrackingParams, isBotUserAgent, slimListProperties } from "../../controller/event.controller.js";
+import Event from "../../modules/analytics/event.model.js";
+import { storeEvents, storeAuthoritativeEvent } from "../../modules/analytics/event.service.js";
+import { stripTrackingParams, isBotUserAgent, slimListProperties } from "../../deprecated/controllers/event.controller.js";
 
 describe("stripTrackingParams", () => {
   test("drops click ids and utm_*, keeps path, other params and hash", () => {

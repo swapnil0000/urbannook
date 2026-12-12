@@ -30,15 +30,15 @@ beforeAll(async () => {
   process.env.REFRESH_TOKEN_SECRET ||= "test-refresh-secret";
 
   ({ default: app } = await import("../../app.js"));
-  ({ default: User } = await import("../../model/user.model.js"));
+  ({ default: User } = await import("../../modules/user/user.model.js"));
   ({ default: WhatsAppLoginToken } = await import(
-    "../../model/whatsappLoginToken.model.js"
+    "../../modules/user/whatsappLoginToken.model.js"
   ));
   ({ default: WhatsAppMessage } = await import(
-    "../../model/whatsappMessage.model.js"
+    "../../modules/notify/whatsappMessage.model.js"
   ));
   ({ normalizeIndianMobile, extractInboundText, describePayloadShape } =
-    await import("../../services/whatsapp.auth.service.js"));
+    await import("../../modules/user/whatsapp.auth.service.js"));
 });
 
 /** Meta format (v3) inbound text payload, as configured in Gupshup */
