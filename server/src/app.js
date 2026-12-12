@@ -1,6 +1,7 @@
 // Server Version: 2.1.0 - Strict Variant & Image Logic Live
 import express from "express";
 import cors from "cors";
+import compression from "compression";
 import helmet from "helmet";
 import {
   userRouter,
@@ -32,13 +33,14 @@ import {
   paymentFeedbackRouter,
   siteCampaignRouter,
   heroBannerRouter,
-} from "./routes/index.js";
+} from "./deprecated/routes/index.js";
 import cookieParser from "cookie-parser";
-import healthRouter from "./routes/health.route.js";
-import { corsOptions, logCorsConfig } from "./config/cors.config.js";
-import { errorHandler } from "./middleware/errorHandler.middleware.js";
-import { sanitizeRequestBody } from "./middleware/sanitization.middleware.js";
-import env from "./config/envConfigSetup.js";
+import { healthRouter, v2Router } from "./routes/index.js";
+import { corsOptions, logCorsConfig } from "./shared/config/cors.config.js";
+import { errorHandler } from "./shared/middleware/errorHandler.middleware.js";
+import { sanitizeRequestBody } from "./shared/middleware/sanitization.middleware.js";
+import env from "./shared/config/envConfigSetup.js";
+import siteConfig from "./shared/config/site.config.js";
 
 const app = express();
 
@@ -54,6 +56,10 @@ app.set("etag", false);
 
 // 1. HANDEL CORS (Must be the very first middleware)
 app.use(cors(corsOptions));
+
+// Compress responses (br / gzip, bodies over 1 KB). Cloudflare already does this
+// at the edge in production; this covers the hop to it and setups without it.
+app.use(compression());
 
 // Log config on startup
 logCorsConfig();
@@ -101,8 +107,8 @@ app.use(
           "https://api.razorpay.com",
           "https://accounts.google.com",
           "https://apis.google.com",
-          "https://api-staging.urbannook.online",
-          "https://api.urbannook.in",
+          siteConfig.stagingApiUrl,
+          siteConfig.apiUrl,
           env.NODE_ENV === "development" ? "http://localhost:*" : "",
           env.NODE_ENV === "development" ? "ws://localhost:*" : "", // For Vite HMR
         ].filter(Boolean),
@@ -249,6 +255,11 @@ app.use(
   siteCampaignRouter,
   heroBannerRouter,
 );
+
+/* API v2 - new and reworked endpoints (routes/v2). v1 stays mounted above;
+   v1 lives in deprecated/ (routes and controllers). */
+// express.json() above is mounted on /api/v1 only (raw-body paths), so v2 gets its own.
+app.use("/api/v2", express.json(), sanitizeRequestBody, v2Router);
 
 // TEMP deploy-verification log — remove once cart-rules deploy is confirmed
 // live on staging. Prints once at process boot so it's easy to grep PM2

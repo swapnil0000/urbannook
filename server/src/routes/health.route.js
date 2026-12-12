@@ -1,7 +1,7 @@
 import express from "express";
 import mongoose from "mongoose";
-import { InternalServerError } from "../utils/errors.js";
-import { authGuardService } from "../services/common.auth.service.js";
+import { InternalServerError } from "../shared/utils/errors.js";
+import { authGuardService } from "../modules/user/common.auth.service.js";
 
 const healthRouter = express.Router();
 

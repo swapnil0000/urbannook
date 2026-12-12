@@ -14,8 +14,8 @@ import {
   updateProfileSchema,
   forgotPasswordRequestSchema,
   forgotPasswordResetSchema 
-} from '../../validation/user.validation.js';
-import { sanitizeInput } from '../../middleware/validation.middleware.js';
+} from '../../modules/user/user.validation.js';
+import { sanitizeInput } from '../../shared/middleware/validation.middleware.js';
 
 describe('Input Validation Properties', () => {
   

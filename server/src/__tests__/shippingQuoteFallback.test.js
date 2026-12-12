@@ -5,7 +5,7 @@ import { describe, it, expect, jest, beforeAll } from "@jest/globals";
 // order create already did. Only "no courier serves this pincode" stops it.
 const DOWN = "110001";
 const UNSERVICEABLE = "999999";
-jest.unstable_mockModule("../services/shipping.service.js", () => ({
+jest.unstable_mockModule("../modules/shipping/shipping.service.js", () => ({
   staticShippingCharge: (v) => (Number(v) >= 1000 ? 149 : 99),
   calculateShippingRate: async ({ pincode, cartValue }) => {
     if (String(pincode) === DOWN) throw new Error("connect ETIMEDOUT shipping-api.com");
@@ -27,8 +27,8 @@ const quote = (pincode, paymentType, cartValue = 1600) => new Promise((resolve, 
 });
 
 beforeAll(async () => {
-  ({ dynamicShippingCal } = await import("../controller/dynamic.shipping.controller.js"));
-  ({ COD_FEE } = await import("../utils/orderAmount.util.js"));
+  ({ dynamicShippingCal } = await import("../deprecated/controllers/dynamic.shipping.controller.js"));
+  ({ COD_FEE } = await import("../modules/order/orderAmount.util.js"));
 });
 
 describe("checkout shipping quote", () => {

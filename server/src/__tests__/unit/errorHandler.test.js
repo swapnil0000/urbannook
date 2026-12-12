@@ -1,11 +1,11 @@
 import { jest } from '@jest/globals';
-import { errorHandler, asyncHandler } from '../../middleware/errorHandler.middleware.js';
+import { errorHandler, asyncHandler } from '../../shared/middleware/errorHandler.middleware.js';
 import {
   ValidationError,
   AuthenticationError,
   NotFoundError,
   BadRequestError,
-} from '../../utils/errors.js';
+} from '../../shared/utils/errors.js';
 
 describe('Error Handler Middleware', () => {
   let mockReq, mockRes, mockNext;

@@ -1,4 +1,4 @@
-import { toPhotoReview, reviewFamily } from "../../utils/photoReviews.util.js";
+import { toPhotoReview, reviewFamily } from "../../modules/catalog/photoReviews.util.js";
 
 describe("toPhotoReview", () => {
   const base = { _id: "r1", userName: "Aryan", rating: 5, desc: "Love it", productId: "p1", createdAt: "2026-01-01", userId: "secret" };

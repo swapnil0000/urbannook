@@ -5,11 +5,11 @@ import { describe, it, expect, jest, beforeAll, beforeEach } from "@jest/globals
 // normal steps and Razorpay Magic, COD and prepaid, with and without admin
 // free shipping. Razorpay and the courier API are stubbed; the rest is real.
 const created = [];
-jest.unstable_mockModule("../services/rp.payement.service.js", () => ({
+jest.unstable_mockModule("../modules/payment/rp.payement.service.js", () => ({
   razorpayCreateOrderService: async (amount, currency, opts) => { created.push({ amount, opts }); return { data: { id: `order_${created.length}` } }; },
   razorpayFetchOrderService: async () => ({}),
 }));
-jest.unstable_mockModule("../services/shipping.service.js", () => ({
+jest.unstable_mockModule("../modules/shipping/shipping.service.js", () => ({
   staticShippingCharge: (v) => (Number(v) >= 1000 ? 149 : 99),
   calculateShippingRate: async ({ cartValue }) => ({ total_charges: Number(cartValue) >= 1000 ? 149 : 99, type: "dynamic" }),
   FALLBACK_SHIPPING_CHARGE: 179,
@@ -55,16 +55,16 @@ const arm = (a) => ({ checkoutExperiment: { name: EXP, arm: a } });
 beforeAll(async () => {
   process.env.MAGIC_CHECKOUT_ENABLED = "true";
   delete process.env.MAGIC_CHECKOUT_GUESTS_ONLY;
-  ({ default: Product } = await import("../model/product.model.js"));
-  ({ default: Cart } = await import("../model/user.cart.model.js"));
-  ({ default: User } = await import("../model/user.model.js"));
-  ({ default: Order } = await import("../model/order.model.js"));
-  ({ default: Promotion } = await import("../model/promotion.model.js"));
-  ({ COD_FEE } = await import("../utils/orderAmount.util.js"));
-  ({ razorpayCreateOrderController, guestCreateOrderController } = await import("../controller/rp.payment.controller.js"));
-  ({ applyCouponCodeService } = await import("../services/coupon.code.service.js"));
-  ({ dynamicShippingCal } = await import("../controller/dynamic.shipping.controller.js"));
-  ({ getCheckoutDisplayController } = await import("../controller/promotion.controller.js"));
+  ({ default: Product } = await import("../modules/catalog/product.model.js"));
+  ({ default: Cart } = await import("../modules/cart/user.cart.model.js"));
+  ({ default: User } = await import("../modules/user/user.model.js"));
+  ({ default: Order } = await import("../modules/order/order.model.js"));
+  ({ default: Promotion } = await import("../modules/promotion/promotion.model.js"));
+  ({ COD_FEE } = await import("../modules/order/orderAmount.util.js"));
+  ({ razorpayCreateOrderController, guestCreateOrderController } = await import("../modules/payment/rp.payment.controller.js"));
+  ({ applyCouponCodeService } = await import("../modules/promotion/coupon.code.service.js"));
+  ({ dynamicShippingCal } = await import("../deprecated/controllers/dynamic.shipping.controller.js"));
+  ({ getCheckoutDisplayController } = await import("../modules/promotion/promotion.controller.js"));
 });
 
 beforeEach(async () => {

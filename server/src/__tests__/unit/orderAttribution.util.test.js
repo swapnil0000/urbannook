@@ -2,7 +2,7 @@
  * order.attribution comes from the browser at checkout, so it is user input:
  * only known keys and short strings may reach the order document.
  */
-import { sanitizeOrderAttribution } from "../../utils/orderAttribution.util.js";
+import { sanitizeOrderAttribution } from "../../modules/order/orderAttribution.util.js";
 
 describe("sanitizeOrderAttribution", () => {
   test("keeps first touch, last touch and the visit list", () => {

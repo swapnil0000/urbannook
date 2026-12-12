@@ -3,7 +3,7 @@ import { describe, it, expect, jest, beforeAll } from "@jest/globals";
 // Bug: when a paid order sold a variant out, the storefront re-sorted the product's variants with a Mongoose write that
 // silently dropped every admin-only variant field (variantMrp, variantDes, swatches, isActive) from ALL variants — so the
 // shop card lost its struck-through MRP / "% off" and retired variants came back to life.
-jest.unstable_mockModule("../services/rp.payement.service.js", () => ({
+jest.unstable_mockModule("../modules/payment/rp.payement.service.js", () => ({
   razorpayCreateOrderService: async () => ({ data: { id: "order_1" } }),
   razorpayFetchOrderService: async () => ({}),
   razorpayFetchOrderPaymentsService: async () => [],
@@ -11,8 +11,8 @@ jest.unstable_mockModule("../services/rp.payement.service.js", () => ({
 
 let Product, decrementStockForOrder;
 beforeAll(async () => {
-  ({ default: Product } = await import("../model/product.model.js"));
-  ({ decrementStockForOrder } = await import("../controller/rp.payment.controller.js"));
+  ({ default: Product } = await import("../modules/catalog/product.model.js"));
+  ({ decrementStockForOrder } = await import("../modules/payment/rp.payment.controller.js"));
 });
 
 const variant = (name, over = {}) => ({

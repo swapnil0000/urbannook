@@ -3,7 +3,7 @@
  * name with different spacing — and NEVER silently to another variant (that used to charge the
  * first variant's price for renamed variants).
  */
-import { findVariant, normVariantName, resolveOrderVariant } from "../../utils/variantMatch.js";
+import { findVariant, normVariantName, resolveOrderVariant } from "../../modules/catalog/variantMatch.js";
 
 const product = {
   productName: "Anime LED Katana Collection",

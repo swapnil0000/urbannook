@@ -8,8 +8,8 @@
  */
 
 import fc from 'fast-check';
-import Testimonial from '../../model/testimonial.model.js';
-import { createTestimonialService, getApprovedTestimonialsService } from '../../services/testimonial.service.js';
+import Testimonial from '../../modules/catalog/testimonial.model.js';
+import { createTestimonialService, getApprovedTestimonialsService } from '../../modules/catalog/testimonial.service.js';
 import mongoose from 'mongoose';
 
 describe('Testimonial Model Validation Properties', () => {
@@ -361,7 +361,7 @@ describe('Property 11: HTML Sanitization', () => {
         }),
         async (testimonialData) => {
           // Simulate middleware sanitization
-          const { sanitizeTestimonialInput } = await import('../../middleware/sanitization.middleware.js');
+          const { sanitizeTestimonialInput } = await import('../../shared/middleware/sanitization.middleware.js');
           
           const mockReq = {
             body: { ...testimonialData }
@@ -429,7 +429,7 @@ describe('Property 11: HTML Sanitization', () => {
         }),
         async (testimonialData) => {
           // Simulate middleware sanitization
-          const { sanitizeTestimonialInput } = await import('../../middleware/sanitization.middleware.js');
+          const { sanitizeTestimonialInput } = await import('../../shared/middleware/sanitization.middleware.js');
           
           const originalUserName = testimonialData.userName;
           const originalContent = testimonialData.content;
@@ -481,7 +481,7 @@ describe('Property 11: HTML Sanitization', () => {
         }),
         async (testimonialData) => {
           // Simulate middleware sanitization
-          const { sanitizeTestimonialInput } = await import('../../middleware/sanitization.middleware.js');
+          const { sanitizeTestimonialInput } = await import('../../shared/middleware/sanitization.middleware.js');
           
           const mockReq = {
             body: { ...testimonialData }

@@ -1,14 +1,14 @@
-import "./config/envConfigSetup.js";
+import "./shared/config/envConfigSetup.js";
 // Deployment ID: 1777202631 - Triggering Server Refresh
 import app from "./app.js";
-import connDB from "./db/conn.js";
+import connDB from "./shared/db/conn.js";
 import {
   validateEnvironment,
   validateEnvironmentConfig,
-} from "./config/validateEnv.js";
-import env from "./config/envConfigSetup.js";
-import startOrderCleanupJob from "./cron/zombieOrder.Cleanup.js";
-import startCodPrepaidLinkReconcileJob from "./cron/codPrepaidLink.reconcile.js";
+} from "./shared/config/validateEnv.js";
+import env from "./shared/config/envConfigSetup.js";
+import startOrderCleanupJob from "./modules/order/zombieOrder.Cleanup.js";
+import startCodPrepaidLinkReconcileJob from "./modules/payment/codPrepaidLink.reconcile.js";
 
 validateEnvironment();
 validateEnvironmentConfig();

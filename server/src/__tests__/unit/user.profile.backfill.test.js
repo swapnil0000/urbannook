@@ -5,12 +5,12 @@
  */
 
 import { v7 as uuid7 } from "uuid";
-import User from "../../model/user.model.js";
-import { backfillUserProfileFromCheckout } from "../../services/user.profile.service.js";
+import User from "../../modules/user/user.model.js";
+import { backfillUserProfileFromCheckout } from "../../modules/user/user.profile.service.js";
 import {
   isPlaceholderEmail,
   buildPlaceholderEmail,
-} from "../../utils/placeholderEmail.js";
+} from "../../modules/user/placeholderEmail.js";
 
 /** A fresh WhatsApp-login account, exactly as the auth service creates one */
 const createWhatsAppUser = (mobileNumber = 9876543210) =>

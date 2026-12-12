@@ -20,11 +20,11 @@
  * frontend first):
  *   NODE_ENV=staging CLEANUP=1 node scripts/verifyPromotionEdgeCases.js
  */
-import "../src/config/envConfigSetup.js";
+import "../src/shared/config/envConfigSetup.js";
 import mongoose from "mongoose";
-import Product from "../src/model/product.model.js";
-import Promotion from "../src/model/promotion.model.js";
-import { getBannerForProduct, getFreeShippingConfig, getAllActiveBanners } from "../src/utils/freeShippingOffer.util.js";
+import Product from "../src/modules/catalog/product.model.js";
+import Promotion from "../src/modules/promotion/promotion.model.js";
+import { getBannerForProduct, getFreeShippingConfig, getAllActiveBanners } from "../src/modules/promotion/freeShippingOffer.util.js";
 import { getActiveCartRules, evaluateCartRules, getDiscountCandidatesForItem, applyBestDiscount } from "../src/utils/cartRule.util.js";
 
 const TAG = "[EDGE-TEST]";

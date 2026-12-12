@@ -1,10 +1,10 @@
 import express from "express";
 import request from "supertest";
-import SeoPage from "../../model/seoPage.model.js";
-import seoRouter from "../../routes/seo.route.js";
-import { errorHandler } from "../../middleware/errorHandler.middleware.js";
-import { apiCache } from "../../module/cache.manager.module.js";
-import { normalizeSeoPath } from "../../utils/seoPath.js";
+import SeoPage from "../../modules/content/seoPage.model.js";
+import seoRouter from "../../deprecated/routes/seo.route.js";
+import { errorHandler } from "../../shared/middleware/errorHandler.middleware.js";
+import { apiCache } from "../../shared/cache/cache.manager.module.js";
+import { normalizeSeoPath } from "../../modules/content/seoPath.js";
 
 const app = express();
 app.use("/api/v1", seoRouter);

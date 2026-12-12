@@ -1,5 +1,5 @@
 import { describe, it, expect } from "@jest/globals";
-import { staticShippingCharge } from "../../services/shipping.service.js";
+import { staticShippingCharge } from "../../modules/shipping/shipping.service.js";
 
 describe("static delivery charge", () => {
   it("₹99 under ₹1000", () => {

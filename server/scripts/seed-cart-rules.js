@@ -12,7 +12,7 @@
  * Run: node scripts/seed-cart-rules.js   (from the server/ directory)
  */
 import mongoose from "mongoose";
-import env from "../src/config/envConfigSetup.js";
+import env from "../src/shared/config/envConfigSetup.js";
 import CartRule from "../src/model/cartRule.model.js";
 
 const LAMP_PRODUCT_ID = "019da690-729b-7428-8ae1-0273f030d2a8"; // Brake Caliper Lamp

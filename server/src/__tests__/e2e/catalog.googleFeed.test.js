@@ -1,8 +1,8 @@
 import express from "express";
 import request from "supertest";
-import Product from "../../model/product.model.js";
-import catalogRouter from "../../routes/catalog.route.js";
-import { errorHandler } from "../../middleware/errorHandler.middleware.js";
+import Product from "../../modules/catalog/product.model.js";
+import catalogRouter from "../../deprecated/routes/catalog.route.js";
+import { errorHandler } from "../../shared/middleware/errorHandler.middleware.js";
 
 const app = express();
 app.use("/api/v1", catalogRouter);

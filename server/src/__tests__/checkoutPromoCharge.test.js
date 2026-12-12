@@ -3,11 +3,11 @@ import mongoose from "mongoose";
 
 // What Razorpay is asked to charge must equal what the cart shows after a product-level promotion.
 const created = [];
-jest.unstable_mockModule("../services/rp.payement.service.js", () => ({
+jest.unstable_mockModule("../modules/payment/rp.payement.service.js", () => ({
   razorpayCreateOrderService: async (amount, currency, opts) => { created.push({ amount, opts }); return { data: { id: `order_${created.length}` } }; },
   razorpayFetchOrderService: async () => ({}),
 }));
-jest.unstable_mockModule("../services/shipping.service.js", () => ({
+jest.unstable_mockModule("../modules/shipping/shipping.service.js", () => ({
   // same rule as the real service (static ₹99 under ₹1000, ₹149 from ₹1000); the courier API itself is not called
   staticShippingCharge: (v) => (Number(v) >= 1000 ? 149 : 99),
   calculateShippingRate: async ({ cartValue }) => ({ total_charges: Number(cartValue) >= 1000 ? 149 : 99, type: "dynamic" }),
@@ -42,9 +42,9 @@ const guest = (magic) => ({
 const run = (magic) => new Promise((resolve, reject) => { guestCreateOrderController(guest(magic), res(resolve), reject); }).then((b) => b.data);
 
 beforeAll(async () => {
-  ({ guestCreateOrderController } = await import("../controller/rp.payment.controller.js"));
-  ({ default: Product } = await import("../model/product.model.js"));
-  ({ default: Promotion } = await import("../model/promotion.model.js"));
+  ({ guestCreateOrderController } = await import("../modules/payment/rp.payment.controller.js"));
+  ({ default: Product } = await import("../modules/catalog/product.model.js"));
+  ({ default: Promotion } = await import("../modules/promotion/promotion.model.js"));
 });
 
 describe("product-level promotion reaches the Razorpay charge", () => {
