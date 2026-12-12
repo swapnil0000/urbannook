@@ -20,12 +20,12 @@
  * items, and `magicChargeSettles` below is that invariant.
  */
 
-import { computeOrderCharge, COD_FEE } from "../../utils/orderAmount.util.js";
+import { computeOrderCharge, COD_FEE } from "../../modules/order/orderAmount.util.js";
 import {
   buildMagicLineItems,
   lineItemsTotalPaise,
   discountMagicLineItems,
-} from "../../services/magic.checkout.service.js";
+} from "../../modules/payment/magic.checkout.service.js";
 
 /* ── Fixtures ──────────────────────────────────────────────────────────────
    A two-line cart: 2 × ₹899 lamp + 1 × ₹1,299 clock = ₹3,097 subtotal. */

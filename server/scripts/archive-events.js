@@ -19,8 +19,8 @@ import fs from "fs";
 import path from "path";
 import readline from "readline";
 import mongoose from "mongoose";
-import env from "../src/config/envConfigSetup.js";
-import Event from "../src/model/event.model.js";
+import env from "../src/shared/config/envConfigSetup.js";
+import Event from "../src/modules/analytics/event.model.js";
 
 // ─── CHANGE THIS to move the cutoff. Value is the first instant to KEEP. ───
 const CUTOFF_ISO = "2026-07-30T18:30:00.000Z"; // = 2026-07-01 00:00 IST

@@ -14,8 +14,8 @@
  */
 
 import mongoose from "mongoose";
-import env from "../src/config/envConfigSetup.js";
-import Event from "../src/model/event.model.js";
+import env from "../src/shared/config/envConfigSetup.js";
+import Event from "../src/modules/analytics/event.model.js";
 
 const DOUBLE_TAP_WINDOW_MS = 5000;
 

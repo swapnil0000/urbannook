@@ -4,11 +4,11 @@ import { describe, it, expect, jest, beforeAll } from "@jest/globals";
 // and what Razorpay is asked to charge (guest + logged-in, prepaid + COD + Magic).
 // Razorpay and the courier API are stubbed; every other line is the real code.
 const created = [];
-jest.unstable_mockModule("../services/rp.payement.service.js", () => ({
+jest.unstable_mockModule("../modules/payment/rp.payement.service.js", () => ({
   razorpayCreateOrderService: async (amount, currency, opts) => { created.push({ amount, opts }); return { data: { id: `order_${created.length}` } }; },
   razorpayFetchOrderService: async () => ({}),
 }));
-jest.unstable_mockModule("../services/shipping.service.js", () => ({
+jest.unstable_mockModule("../modules/shipping/shipping.service.js", () => ({
   staticShippingCharge: (v) => (Number(v) >= 1000 ? 149 : 99),
   calculateShippingRate: async ({ cartValue }) => ({ total_charges: Number(cartValue) >= 1000 ? 149 : 99, type: "dynamic" }),
   FALLBACK_SHIPPING_CHARGE: 179,
@@ -64,14 +64,14 @@ const memberReq = (paymentMethod = "PREPAID") => ({
 const runMember = (pm) => new Promise((resolve, reject) => { razorpayCreateOrderController(memberReq(pm), res(resolve), reject); }).then((b) => b.data);
 
 beforeAll(async () => {
-  ({ default: Product } = await import("../model/product.model.js"));
-  ({ default: Coupon } = await import("../model/coupon.model.js"));
-  ({ default: Cart } = await import("../model/user.cart.model.js"));
-  ({ default: User } = await import("../model/user.model.js"));
-  ({ default: Order } = await import("../model/order.model.js"));
-  ({ default: Promotion } = await import("../model/promotion.model.js"));
-  ({ guestCreateOrderController, razorpayCreateOrderController } = await import("../controller/rp.payment.controller.js"));
-  ({ applyCouponCodeService, getAllCouponCodeService } = await import("../services/coupon.code.service.js"));
+  ({ default: Product } = await import("../modules/catalog/product.model.js"));
+  ({ default: Coupon } = await import("../modules/promotion/coupon.model.js"));
+  ({ default: Cart } = await import("../modules/cart/user.cart.model.js"));
+  ({ default: User } = await import("../modules/user/user.model.js"));
+  ({ default: Order } = await import("../modules/order/order.model.js"));
+  ({ default: Promotion } = await import("../modules/promotion/promotion.model.js"));
+  ({ guestCreateOrderController, razorpayCreateOrderController } = await import("../modules/payment/rp.payment.controller.js"));
+  ({ applyCouponCodeService, getAllCouponCodeService } = await import("../modules/promotion/coupon.code.service.js"));
 });
 
 // cart: 2 × Lamp ₹800 + 1 × Pen Stand ₹300 = ₹1900 of products; static delivery on ₹1900 = ₹149

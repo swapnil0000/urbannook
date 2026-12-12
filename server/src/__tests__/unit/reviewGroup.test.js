@@ -1,4 +1,4 @@
-import { poolGroupReviews } from "../../services/testimonial.service.js";
+import { poolGroupReviews } from "../../modules/catalog/testimonial.service.js";
 
 const WOODEN = "wooden-katana";
 const LED = "led-katana";

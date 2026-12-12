@@ -1,4 +1,4 @@
-import { packCards, stripSheetData } from "../../utils/cardTable.util.js";
+import { packCards, stripSheetData } from "../../modules/promotion/cardTable.util.js";
 
 const card = (sku) => ({ productId: "p1", sku, price: 100 });
 describe("packCards", () => {

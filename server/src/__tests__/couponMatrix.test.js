@@ -9,11 +9,11 @@ import { describe, it, expect, jest, beforeAll } from "@jest/globals";
 //   MAPPLY   Razorpay Magic "apply code" (callback the Razorpay modal calls)
 // The expected answer for every cell is written down below; the test fails with the list of cells that differ.
 const created = [];
-jest.unstable_mockModule("../services/rp.payement.service.js", () => ({
+jest.unstable_mockModule("../modules/payment/rp.payement.service.js", () => ({
   razorpayCreateOrderService: async (amount, currency, opts) => { created.push({ amount, opts }); return { data: { id: `order_${created.length}` } }; },
   razorpayFetchOrderService: async () => ({}),
 }));
-jest.unstable_mockModule("../services/shipping.service.js", () => ({
+jest.unstable_mockModule("../modules/shipping/shipping.service.js", () => ({
   staticShippingCharge: (v) => (Number(v) >= 1000 ? 149 : 99),
   calculateShippingRate: async ({ cartValue }) => ({ total_charges: Number(cartValue) >= 1000 ? 149 : 99, type: "dynamic" }),
   FALLBACK_SHIPPING_CHARGE: 179,
@@ -103,15 +103,15 @@ beforeAll(async () => {
   process.env.MAGIC_GET_PROMO_SECRET = "get-secret";
   process.env.MAGIC_APPLY_PROMO_SECRET = "apply-secret";
   delete process.env.MAGIC_CHECKOUT_GUESTS_ONLY;
-  ({ default: Product } = await import("../model/product.model.js"));
-  ({ default: Coupon } = await import("../model/coupon.model.js"));
-  ({ default: CouponUsage } = await import("../model/couponUsage.model.js"));
-  ({ default: Cart } = await import("../model/user.cart.model.js"));
-  ({ default: User } = await import("../model/user.model.js"));
-  ({ default: Order } = await import("../model/order.model.js"));
-  ({ guestCreateOrderController, razorpayCreateOrderController } = await import("../controller/rp.payment.controller.js"));
-  ({ applyCouponCodeService, getAllCouponCodeService } = await import("../services/coupon.code.service.js"));
-  ({ magicGetPromotionsController, magicApplyPromotionController } = await import("../controller/magic.checkout.controller.js"));
+  ({ default: Product } = await import("../modules/catalog/product.model.js"));
+  ({ default: Coupon } = await import("../modules/promotion/coupon.model.js"));
+  ({ default: CouponUsage } = await import("../modules/promotion/couponUsage.model.js"));
+  ({ default: Cart } = await import("../modules/cart/user.cart.model.js"));
+  ({ default: User } = await import("../modules/user/user.model.js"));
+  ({ default: Order } = await import("../modules/order/order.model.js"));
+  ({ guestCreateOrderController, razorpayCreateOrderController } = await import("../modules/payment/rp.payment.controller.js"));
+  ({ applyCouponCodeService, getAllCouponCodeService } = await import("../modules/promotion/coupon.code.service.js"));
+  ({ magicGetPromotionsController, magicApplyPromotionController } = await import("../deprecated/controllers/magic.checkout.controller.js"));
 });
 
 const seedWorld = async () => {

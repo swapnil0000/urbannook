@@ -8,9 +8,9 @@
  */
 
 import fc from 'fast-check';
-import CouponCode from '../../model/coupon.code.model.js';
-import Cart from '../../model/user.cart.model.js';
-import Product from '../../model/product.model.js';
+import CouponCode from '../../modules/promotion/coupon.code.model.js';
+import Cart from '../../modules/cart/user.cart.model.js';
+import Product from '../../modules/catalog/product.model.js';
 import mongoose from 'mongoose';
 
 /**

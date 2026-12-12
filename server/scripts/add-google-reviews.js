@@ -27,8 +27,8 @@ if (isProdDb !== (NODE_ENV === "production")) {
 }
 
 // Imported after the checks: s3.utils reads env (bucket, prod/dev folder) at load.
-const { uploadReviewImageToS3 } = await import("../src/utils/s3.utils.js");
-const { default: ProductReview } = await import("../src/model/product.specific.testimonial.model.js");
+const { uploadReviewImageToS3 } = await import("../src/shared/utils/s3.utils.js");
+const { default: ProductReview } = await import("../src/modules/catalog/product.specific.testimonial.model.js");
 
 const reviews = JSON.parse(fs.readFileSync(path.join(dataDir, "reviews.json"), "utf8"));
 for (const r of reviews) {

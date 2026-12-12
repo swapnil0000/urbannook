@@ -1,5 +1,5 @@
 import { describe, it, expect } from "@jest/globals";
-import { buildOrderView, buildOrderSummary, buildTrackUrl, DEFAULT_TRACK_URL_TEMPLATE } from "../../services/orderView.service.js";
+import { buildOrderView, buildOrderSummary, buildTrackUrl, DEFAULT_TRACK_URL_TEMPLATE } from "../../modules/order/orderView.service.js";
 
 // Every payment / shipment / pricing state the customer can meet, from plain fixtures.
 const NOW = new Date("2026-10-31T12:00:00.000Z");

@@ -17,7 +17,7 @@
  * `.findOne()` (no .lean()) does, or it will be silently undefined exactly
  * like `sku` was.
  */
-import Product from "../../model/product.model.js";
+import Product from "../../modules/catalog/product.model.js";
 
 const REQUIRED_VARIANT_FIELDS = {
   variantName: "Default",

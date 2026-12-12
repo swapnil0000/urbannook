@@ -6,11 +6,11 @@ import { describe, it, expect, jest, beforeAll } from "@jest/globals";
 // was known at order-create kept the pre-checkout amount (₹1,499 recorded,
 // ₹1,648 paid). Razorpay is stubbed; the order and the code under test are real.
 const rpOrders = {};
-jest.unstable_mockModule("../services/rp.payement.service.js", () => ({
+jest.unstable_mockModule("../modules/payment/rp.payement.service.js", () => ({
   razorpayCreateOrderService: async () => ({ data: { id: "order_x" } }),
   razorpayFetchOrderService: async (id) => { fetched.push(id); return rpOrders[id]; },
 }));
-jest.unstable_mockModule("../services/email.service.js", () => ({
+jest.unstable_mockModule("../modules/notify/email.service.js", () => ({
   sendEmail: jest.fn(), sendEmailWithRetry: jest.fn(), sendOTP: jest.fn(), sendWelcomeEmail: jest.fn(),
   sendOrderConfirmation: jest.fn(async () => ({})), sendPaymentReceipt: jest.fn(async () => ({})),
   sendGuestAccountCreatedEmail: jest.fn(async () => ({})), sendOrderStatusUpdate: jest.fn(), sendEmailCommunityService: jest.fn(),
@@ -19,8 +19,8 @@ const fetched = [];
 
 let Order, fulfilCapturedPayment;
 beforeAll(async () => {
-  ({ default: Order } = await import("../model/order.model.js"));
-  ({ fulfilCapturedPayment } = await import("../controller/rp.payment.controller.js"));
+  ({ default: Order } = await import("../modules/order/order.model.js"));
+  ({ fulfilCapturedPayment } = await import("../modules/payment/rp.payment.controller.js"));
 });
 
 const address = { fullName: "Raj", mobileNumber: "9999999999", addressLine1: "1 Road", city: "Faridabad", state: "Haryana", pinCode: 121004 };

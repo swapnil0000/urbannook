@@ -1,4 +1,4 @@
-import { couponUnlocksFreeShipping } from "../../utils/magicPromotions.util.js";
+import { couponUnlocksFreeShipping } from "../../modules/promotion/magicPromotions.util.js";
 
 const promo = (over = {}) => ({
   _id: "p1",

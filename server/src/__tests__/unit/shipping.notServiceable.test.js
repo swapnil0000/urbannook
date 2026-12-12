@@ -11,8 +11,8 @@ jest.unstable_mockModule("axios", () => ({
 let calculateShippingRate, isPincodeNotServiceable, Product;
 
 beforeAll(async () => {
-  ({ calculateShippingRate, isPincodeNotServiceable } = await import("../../services/shipping.service.js"));
-  ({ default: Product } = await import("../../model/product.model.js"));
+  ({ calculateShippingRate, isPincodeNotServiceable } = await import("../../modules/shipping/shipping.service.js"));
+  ({ default: Product } = await import("../../modules/catalog/product.model.js"));
 });
 
 describe("pincode no courier serves", () => {

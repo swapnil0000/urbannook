@@ -7,7 +7,7 @@
  */
 
 import fc from 'fast-check';
-import { errorHandler } from '../../middleware/errorHandler.middleware.js';
+import { errorHandler } from '../../shared/middleware/errorHandler.middleware.js';
 import {
   ValidationError,
   AuthenticationError,
@@ -17,7 +17,7 @@ import {
   InternalServerError,
   BadRequestError,
   ServiceUnavailableError
-} from '../../utils/errors.js';
+} from '../../shared/utils/errors.js';
 
 describe('Error Handler Property-Based Tests', () => {
   let mockReq, mockRes, mockNext, originalNodeEnv;

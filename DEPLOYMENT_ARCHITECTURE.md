@@ -226,7 +226,7 @@ There is **no server rendering at request time** and no extra process on the pro
    `/product/<id>/<sku>` too — those are canonical to themselves; colour variants (Decor) stay canonical to
    `/product/<id>` (`DESIGN_CATEGORIES` in `ssg.mjs` = `VARIANT_NOUN` in `ProductDetailPage.jsx`).
    `/category/<slug>` covers the product categories and the collection pages the API builds from variants
-   (`server/src/utils/category.util.js` → `buildCollections`, franchise table in `series.util.js`):
+   (`server/src/modules/catalog/category.util.js` → `buildCollections`, franchise table in `modules/catalog/series.util.js`):
    `anime-katana` and one page per franchise (`demon-slayer`, `one-piece`, `naruto`, … `video-game-swords`);
    under 3 items they render but are noindex and stay out of the sitemap. Sub-category pages
    `/category/<cat>/<sub>` (only for categories with Admin → Categories → *Show subcategories on the website*
@@ -332,7 +332,7 @@ AWS edges in India.
 ```
 
 Inside each release, `.env.production` is a **symlink** to `shared/.env.production`.
-The app loads env from `process.cwd()` (`server/src/config/envConfigSetup.js`), so pm2 must be
+The app loads env from `process.cwd()` (`server/src/shared/config/envConfigSetup.js`), so pm2 must be
 started with `cwd` = `/home/ubuntu/urbannook-prod/current`.
 
 ---
@@ -488,13 +488,30 @@ admin rights for 1–2 people only.
 - **Deploys restart the only instance** → a few seconds of errors during a deploy. Deploy
   at low-traffic times until zero-downtime is possible.
 - **Zero-downtime (cluster mode) is blocked by:**
-  - `server/src/middleware/csrf.middleware.js` keeps CSRF tokens in an in-memory `Map` — a
+  - `server/src/shared/middleware/csrf.middleware.js` keeps CSRF tokens in an in-memory `Map` — a
     second instance won't know tokens issued by the first → cart/checkout fails.
-  - `server/src/cron/zombieOrder.Cleanup.js` (node-cron) would run once per instance.
+  - `server/src/modules/order/zombieOrder.Cleanup.js` (node-cron) would run once per instance.
   - `express-rate-limit` limiters and in-memory caches are per instance.
   Fix these (shared store, single cron runner) before enabling cluster mode (rule 8).
 
 ---
+
+## API v2 and deploy order
+
+- **Versions.** `/api/v1` lives in `server/src/deprecated/`, `/api/v2` in `server/src/modules/`. v1 stays
+  up; the SSG step (`scripts/ssg.mjs` sitemap and llms.txt), webhooks, Magic Checkout, product feeds, auth
+  and events still use it.
+- **Server first, then the website.** The website calls `/api/v2`, and "Build client" prerenders pages
+  against the live API **before** "Deploy server" runs. A change that makes the website call a new API
+  route ships as two PRs: merge and deploy the server, check the route answers on
+  `https://api.urbannook.in`, then merge the website. Otherwise product pages are not prerendered and drop
+  out of the sitemap. The same applies to the 21:30 client rebuild.
+- **Rollback.** Do not roll the server back to a release without `/api/v2` while a website that calls it is
+  live: roll the website back first.
+- **Browser caching.** Public v2 reads send `Cache-Control: public, max-age=60, stale-while-revalidate=600`
+  (`shared/middleware/publicCache.middleware.js`). Offers, coupons, campaigns, signed-in data and errors are
+  not publicly cached.
+- **Compression.** The API compresses responses (`compression`); Cloudflare also compresses at the edge.
 
 ## 9. Rollout status
 
@@ -518,7 +535,7 @@ Update this table in the same PR that changes a step's status.
 ## Homepage hero banner (admin-managed images)
 
 Admin (Operations Hub → Hero banner) writes one `herobanners` document; the storefront reads it through
-the public `GET /hero-banner/active` (`server/src/controller/heroBanner.controller.js`) and renders
+the public `GET /hero-banner/active` (`server/src/deprecated/controllers/heroBanner.controller.js`) and renders
 `client/src/component/HeroBanner.jsx` on the homepage, falling back to the built-in hero when no slide is live.
 Images are uploaded only to `urbannook-assets-storage` (`banner-image`). No new secrets, no new infra, no cache or
 Cloudflare changes: the endpoint is an uncached single-document read (browser `max-age=60`, RTK 5 min), and the

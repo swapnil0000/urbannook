@@ -20,8 +20,8 @@
  */
 import { jest } from "@jest/globals";
 
-jest.unstable_mockModule("../../model/order.model.js", () => ({ default: {} }));
-jest.unstable_mockModule("../../services/rp.payement.service.js", () => ({
+jest.unstable_mockModule("../../modules/order/order.model.js", () => ({ default: {} }));
+jest.unstable_mockModule("../../modules/payment/rp.payement.service.js", () => ({
   razorpayPaymentVerificationService: jest.fn(),
   razorpayCreateOrderService: jest.fn(),
   razorpayFetchOrderService: jest.fn(),
@@ -36,8 +36,8 @@ const {
   withRuleBudget,
   spendRuleBudget,
   applicableCap,
-} = await import("../../utils/promotionEngine.util.js");
-const { capDiscountedQuantity } = await import("../../controller/rp.payment.controller.js");
+} = await import("../../modules/promotion/promotionEngine.util.js");
+const { capDiscountedQuantity } = await import("../../modules/payment/rp.payment.controller.js");
 
 const KATANA = "0893c4fd-3020-4fa0-9529-9c12044931fb";
 const STAND = "85fefd4b-4312-48ac-bf81-5662504db252";

@@ -13,7 +13,7 @@ const refunds = [];
 let linkError = null;
 let refundError = null;
 const rpLinks = {}; // what Razorpay reports for a link id
-jest.unstable_mockModule("../services/rp.payement.service.js", () => ({
+jest.unstable_mockModule("../modules/payment/rp.payement.service.js", () => ({
   razorpayCreateOrderService: async () => ({ data: { id: "order_x" } }),
   razorpayFetchOrderService: async () => null,
   razorpayFetchOrderPaymentsService: async () => [],
@@ -33,23 +33,23 @@ jest.unstable_mockModule("../services/rp.payement.service.js", () => ({
   },
 }));
 const noop = async () => ({});
-jest.unstable_mockModule("../services/email.service.js", () => ({
+jest.unstable_mockModule("../modules/notify/email.service.js", () => ({
   sendEmail: noop, getNodeMailerTransporter: () => ({}), sendEmailCommunityService: noop, sendOrderConfirmation: noop,
   sendPaymentReceipt: noop, sendOTP: noop, sendWelcomeEmail: noop, sendOrderStatusUpdate: noop, sendGuestAccountCreatedEmail: noop,
 }));
 jest.unstable_mockModule("html-pdf-node", () => ({ default: { generatePdf: async () => Buffer.from("") } }));
-jest.unstable_mockModule("../utils/s3.utils.js", () => ({
+jest.unstable_mockModule("../shared/utils/s3.utils.js", () => ({
   uploadInvoiceToS3: async () => "invoices/test.pdf", uploadReviewImageToS3: async () => "", getInvoicePresignedUrl: async () => "", uploadCustomizationImageToS3: async () => "",
 }));
 const whatsapps = [];
-jest.unstable_mockModule("../services/whatsapp.send.service.js", () => ({
+jest.unstable_mockModule("../modules/notify/whatsapp.send.service.js", () => ({
   sendWhatsAppSessionMessage: async () => true,
   sendWhatsAppTemplate: async () => true,
   sendOrderConfirmationWhatsApp: async () => true,
   sendCodPayLinkWhatsApp: async (args) => { whatsapps.push(args); return true; },
 }));
 const alerts = [];
-jest.unstable_mockModule("../utils/alertSystem.js", () => ({ default: async (msg) => { alerts.push(msg); return { success: true }; } }));
+jest.unstable_mockModule("../modules/notify/alertSystem.js", () => ({ default: async (msg) => { alerts.push(msg); return { success: true }; } }));
 
 let Order, svc, razorpayWebHookController, getOrderStatus;
 
@@ -83,10 +83,10 @@ const webhook = (event, payload) => new Promise((resolve) => {
 });
 
 beforeAll(async () => {
-  ({ default: Order } = await import("../model/order.model.js"));
-  svc = await import("../services/codPrepaidLink.service.js");
-  ({ razorpayWebHookController } = await import("../controller/rp.payment.controller.js"));
-  ({ getOrderStatus } = await import("../controller/user.cart.controller.js"));
+  ({ default: Order } = await import("../modules/order/order.model.js"));
+  svc = await import("../modules/payment/codPrepaidLink.service.js");
+  ({ razorpayWebHookController } = await import("../modules/payment/rp.payment.controller.js"));
+  ({ getOrderStatus } = await import("../modules/cart/user.cart.controller.js"));
 });
 beforeEach(() => { for (const k of Object.keys(rpLinks)) delete rpLinks[k]; whatsapps.length = 0; links.length = 0; refunds.length = 0; alerts.length = 0; linkError = null; refundError = null; process.env.COD_PREPAID_LINK_ENABLED = "true"; });
 
