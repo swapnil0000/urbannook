@@ -935,7 +935,6 @@ const ProductDetailPage = () => {
             <div
               key={selectedVariant}
               className="flex gap-4 md:gap-6 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-              style={{ touchAction: 'pan-x' }}
             >
               {related.map(({ key, p, href }, i) => (
                 <div key={key} className="snap-start shrink-0 w-[160px] sm:w-[190px] md:w-[220px]">
