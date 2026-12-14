@@ -44,7 +44,6 @@ const OtherVariants = ({ productId, productName, variants = [], currentVariantNa
           multi-row grid - the card design itself is unchanged. */}
       <div
         className="flex gap-4 md:gap-6 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        style={{ touchAction: "pan-x" }}
       >
         {shown.map((variant, index) => {
           /* Shaped like a product so the shared card can read it unchanged:

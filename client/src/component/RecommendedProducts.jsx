@@ -60,7 +60,6 @@ const RecommendedProducts = ({ products = [], title = "You May Also Like" }) => 
       <div
         ref={scrollRef}
         className="flex gap-5 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        style={{ touchAction: "pan-x" }}
       >
         {products.map((product, index) => {
           const firstVariant = product?.variantDetails?.[0];
