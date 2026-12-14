@@ -29,7 +29,7 @@ export const SERIES = [
       "six paths", "akatsuki", "nagato", "madara", "obito", "boruto"],
   },
   { slug: "bleach", name: "Bleach", kind: "anime", keywords: ["bleach", "ichigo", "zangetsu", "aizen", "byakuya", "kenpachi"] },
-  { slug: "dragon-ball", name: "Dragon Ball", kind: "anime", keywords: ["dragon ball", "goku", "vegeta", "gohan", "frieza"] },
+  { slug: "dragon-ball", name: "Dragon Ball", kind: "anime", keywords: ["dragon ball", "goku", "vegeta", "vegito", "saiyan", "gohan", "frieza"] },
   { slug: "jujutsu-kaisen", name: "Jujutsu Kaisen", kind: "anime", keywords: ["jujutsu", "gojo", "sukuna", "yuji", "megumi"] },
   {
     // Games: one page for all of them — each game alone has too few items to be

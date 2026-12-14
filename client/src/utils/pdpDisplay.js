@@ -7,7 +7,9 @@ export const PDP_SECTION_KEYS = [
   'stickyBuyBar',
 ];
 
-export const PDP_ORDER_KEYS = ['comparison', 'reviews', 'otherVariants', 'related', 'story', 'faq'];
+// Default order of the lower sections. Suggestions come first: under the reviews
+// they sat too far down the page to be seen.
+export const PDP_ORDER_KEYS = ['related', 'comparison', 'reviews', 'otherVariants', 'story', 'faq'];
 export const PDP_HEADING_KEYS = ['details', 'lookCloser', 'comparison', 'reviews', 'related', 'story', 'faq'];
 export const PDP_SECTION_DEFAULTS = { comparison: false };
 
