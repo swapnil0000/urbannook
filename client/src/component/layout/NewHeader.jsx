@@ -53,6 +53,8 @@ const NewHeader = () => {
   const [showUserDropdown, setShowUserDropdown] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
   const ddRef = useRef(null);
+  const headerRef = useRef(null);
+  const [menuTop, setMenuTop] = useState(64);
 
   const wishlistCount = wishlistItems?.length;
   useGetWishlistQuery(undefined, { skip: !isAuthenticated, refetchOnMountOrArgChange: false });
@@ -137,6 +139,18 @@ const NewHeader = () => {
     return () => window.removeEventListener('openCartDrawer', open);
   }, [openCart]);
 
+  // The open mobile menu fills the screen below the header (whose position depends
+  // on the announcement bar), over the bottom bar; the page behind does not scroll.
+  useEffect(() => {
+    if (!isMenuOpen) return undefined;
+    const measure = () => setMenuTop(Math.max(0, Math.round(headerRef.current?.querySelector('[data-header-row]')?.getBoundingClientRect().bottom || 64)));
+    measure();
+    const { overflow } = document.body.style;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('resize', measure);
+    return () => { document.body.style.overflow = overflow; window.removeEventListener('resize', measure); };
+  }, [isMenuOpen]);
+
   // close menu/dropdown on route change
   useEffect(() => { setIsMenuOpen(false); setShowUserDropdown(false); setShowSearch(false); }, [location.pathname]);
 
@@ -164,8 +178,8 @@ const NewHeader = () => {
 
   return (
     <>
-      <header className="sticky top-0 z-50 bg-ink/95 backdrop-blur border-b border-white/10 font-inter text-paper">
-        <div className="max-w-[1280px] mx-auto px-5 h-16 flex items-center justify-between gap-4">
+      <header ref={headerRef} className="sticky top-0 z-50 bg-ink/95 backdrop-blur border-b border-white/10 font-inter text-paper">
+        <div data-header-row className="max-w-[1280px] mx-auto px-5 h-16 flex items-center justify-between gap-4">
           {/* left */}
           <div className="flex items-center gap-2.5">
             <button onClick={() => setIsMenuOpen(!isMenuOpen)} className="lg:hidden w-9 h-9 grid place-items-center" aria-label="Menu">
@@ -228,7 +242,7 @@ const NewHeader = () => {
 
         {/* mobile dropdown */}
         {isMenuOpen && (
-          <div className="un-scroll lg:hidden border-t border-white/10 bg-ink text-paper px-5 py-3 max-h-[calc(100svh-7rem)] overflow-y-auto overscroll-contain">
+          <div className="un-scroll lg:hidden border-t border-white/10 bg-ink text-paper px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain" style={{ height: `calc(100dvh - ${menuTop}px)` }}>
             <nav className="flex flex-col">
               {mobileNavLinks.map((item) => (item.menu ? (
                 <MobileNavAccordion key={item.key} label={item.name} active={location.pathname === item.path} menu={item.menu} onNavigate={handleMobileNav} open={openMobileMenu === item.key} onToggle={() => setOpenMobileMenu((k) => (k === item.key ? null : item.key))} />
