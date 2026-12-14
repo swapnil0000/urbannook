@@ -4,13 +4,19 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useGetProductsQuery } from '../../store/api/productsApi';
 import { toItems } from '../../utils/shopItems';
 import { sortShopItems } from '../../utils/shopFilters';
+import { subRow } from '../../utils/shopRows';
 import { searchItems } from '../../utils/productSearch';
+import { createSearchLog } from '../../utils/searchLog';
 import SearchRequestForm from './SearchRequestForm';
 
 const LEAVE_MS = 200;
-// Quick searches offered before typing (and after a search that found nothing):
-// [pill label, what it searches for].
-const SUGGESTIONS = [['Action Figures', 'action figure'], ['LED Katanas', 'led katana'], ['Wooden Katanas', 'wooden katana'], ['Lamps', 'lamp'], ['Kunai', 'kunai']];
+// Shortcuts offered before typing (and after a search that found nothing): each
+// opens that section's page (the same rows as Shop All).
+const SHORTCUTS = [
+  ...['figures', 'ledkatana', 'katana'].map(subRow).map((r) => [r.title, r.more]),
+  ['Lamps', '/category/lamp'],
+  [subRow('kunai').title, subRow('kunai').more],
+];
 const PRICE_SORTS = [['price-asc', 'Price: low to high'], ['price-desc', 'Price: high to low']];
 const focusRing = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand';
 // The API's largest page. The catalogue is far below it (14 products, Dec 2026).
@@ -41,6 +47,10 @@ const SearchOverlay = ({ onClose }) => {
     return sort ? sortShopItems(found, sort) : found;
   }, [items, term, sort]);
   const typed = term.trim().length > 0;
+  const [searchLog] = useState(createSearchLog);
+  const found = matches.length;
+  useEffect(() => { if (data) searchLog.note(term, found); }, [data, term, found, searchLog]);
+  useEffect(() => () => searchLog.flush(), [searchLog]); // closed, or a result was opened
 
   useEffect(() => {
     const opener = document.activeElement;
@@ -107,14 +117,14 @@ const SearchOverlay = ({ onClose }) => {
             : `${matches.length} ${matches.length === 1 ? 'result' : 'results'}`}
         </p>
         {!isLoading && !isError && (!typed || matches.length === 0) && (
-          <div role="group" aria-label="Popular searches" className="flex flex-wrap gap-2 px-4 pt-3">
-            {SUGGESTIONS.map(([label, query]) => (
-              <button key={query} type="button" onClick={() => setTerm(query)}
-                className={`gl-press min-h-10 border border-hair bg-white px-3 text-[13px] font-medium hover:border-ink ${focusRing}`}>
+          <nav aria-label="Popular sections" className="flex flex-wrap gap-2 px-4 pt-3">
+            {SHORTCUTS.map(([label, to]) => (
+              <Link key={to} to={to} onClick={onClose}
+                className={`gl-press flex min-h-10 items-center border border-hair bg-white px-3 text-[13px] font-medium hover:border-ink ${focusRing}`}>
                 {label}
-              </button>
+              </Link>
             ))}
-          </div>
+          </nav>
         )}
         {isError && <button type="button" onClick={refetch} className={`mx-4 mt-2 self-start text-sm font-bold text-brand hover:underline ${focusRing}`}>Retry</button>}
 
