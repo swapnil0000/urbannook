@@ -11,6 +11,9 @@ import { orderedSelection, reviewPhotos } from '../../utils/mediaCuration';
 import WishlistButton from '../../component/WishlistButton';
 import UnProductCard from '../../component/UnProductCard';
 import RecommendedProducts from '../../component/RecommendedProducts';
+import { toItems } from '../../utils/shopItems';
+import { suggestedItems } from '../../utils/relatedItems';
+import { animeRowOf } from '../../utils/shopRows';
 import NotifyMeModal from '../../component/NotifyMeModal';
 import ComparisonTable from '../../component/ComparisonTable';
 import ImageCarousel from '../../component/ImageCarousel';
@@ -292,7 +295,15 @@ const ProductDetailPage = () => {
   const productDealLabel = productDeal
     ? `${productDeal.savingsText.replace(/\boff\b/i, 'OFF')} ${productDeal.prepaidOnly ? 'on prepaid orders' : 'on this product'}`
     : '';
-  const related = useMemo(() => productList(relRes).filter((p) => p.productId !== productId).slice(0, 4), [relRes, productId]);
+  // Variant-level suggestions, ordered by character, series and type (utils/relatedItems.js).
+  // Every product is needed for that: same args as the header search, so one cached list.
+  const { data: catalogueRes } = useGetProductsQuery({ page: 1, limit: 48 });
+  const related = useMemo(() => {
+    const items = toItems(productList(catalogueRes));
+    const mine = items.filter((x) => String(x.p.productId) === String(productId));
+    const current = mine.find((x) => x.p.variantDetails?.[0]?.variantName === selectedVariant) || mine[0];
+    return suggestedItems(items, current, product?.suggestions?.[current?.p.variantDetails?.[0]?.sku]);
+  }, [catalogueRes, productId, selectedVariant, product]);
 
   // Product FAQs - use CMS-provided product.faqs if present, else generate helpful
   // defaults from the product's own data so buyers understand it before purchase.
@@ -823,6 +834,13 @@ const ProductDetailPage = () => {
     ],
   };
 
+  // Anime products are crumbed by type ("Action Figures"), matching the menu and
+  // chips, instead of their long product name.
+  const typeRow = product.productCategory === 'Anime' ? animeRowOf(product) : null;
+  const productCrumb = typeRow
+    ? { name: typeRow.title, to: typeRow.more }
+    : { name: product.productName, to: `/product/${product.productId}` };
+
   const lowerSectionNodes = {
     comparison: (sections.comparison && <ComparisonTable data={pdpDisplay.comparison} heading={pdpDisplay.headings.comparison} />),
     reviews: (sections.reviews && <div className="w-screen ml-[calc(50%-50vw)] bg-paper mt-16">
@@ -915,12 +933,13 @@ const ProductDetailPage = () => {
             {/* Single scrollable row (matches the old site's layout) instead
                 of a multi-row grid - the card design itself is unchanged. */}
             <div
+              key={selectedVariant}
               className="flex gap-4 md:gap-6 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
               style={{ touchAction: 'pan-x' }}
             >
-              {related.map((p, i) => (
-                <div key={p.productId || i} className="snap-start shrink-0 w-[160px] sm:w-[190px] md:w-[220px]">
-                  <UnProductCard p={p} index={i} listId="pdp_related" listName="Related" />
+              {related.map(({ key, p, href }, i) => (
+                <div key={key} className="snap-start shrink-0 w-[160px] sm:w-[190px] md:w-[220px]">
+                  <UnProductCard p={p} href={href} index={i} listId="pdp_related" listName="Related" />
                 </div>
               ))}
             </div>
@@ -967,7 +986,9 @@ const ProductDetailPage = () => {
         {/* breadcrumb */}
         <div className={`pdp-breadcrumb text-[11px] leading-snug text-faint mb-3 md:mb-5 md:pt-4 ${festiveOn ? 'pt-6' : ''}`}>{/* extra room only while the hanging festive lights are up */}
           <Link to="/" className="hover:text-brand">Home</Link> / <Link to={product.productCategory ? categoryPath(product.productCategory) : '/products'} className="hover:text-brand">{product.productCategory || 'Shop'}</Link> / {variantCrumb
-            ? <><Link to={`/product/${product.productId}`} className="hover:text-brand">{product.productName}</Link> / <span className="text-ink">{variantCrumb}</span></>
+            ? <><Link to={productCrumb.to} className="hover:text-brand">{productCrumb.name}</Link> / <span className="text-ink">{variantCrumb}</span></>
+            : typeRow
+            ? <><Link to={typeRow.more} className="hover:text-brand">{typeRow.title}</Link> / <span className="text-ink">{product.productName}</span></>
             : <span className="text-ink">{product.productName}</span>}
         </div>
 
