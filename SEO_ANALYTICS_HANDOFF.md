@@ -436,3 +436,14 @@ GA4 and Meta get nothing new for the landing page (no double count); they do get
 - Funnel per blog: landing `page_view` (path `/blog/<slug>`) → `blog_read` depth → `view_item_list` by placement →
   `select_item` by placement → `view_item` → order (order `attribution` keeps the blog as landing page).
 - GA4: `placement`, `blog_slug` and `percent` need to be registered as custom dimensions to show in reports.
+
+## 2026-12-14 - Scheduled blog posts (branch `feat/blog-scheduled-publish`)
+
+- A blog post counts as live only when `status: "published"` **and** `publishedAt <= now`
+  (`server/src/modules/content/blog.service.js`, `live()`). Admin → Blog can give a post a future
+  `publishedAt`; until then the list, the post page API, the nightly SSG pages and the sitemap leave it out.
+- Timing: the API cache is 10 min, so a post shows on the site up to ~10 min after its time (the page is
+  rendered client-side until the next build). The nightly client build (21:30 IST) renders its SEO page and
+  adds it to the sitemap, so schedule posts for before 21:30 IST.
+- Why: new posts go out one or two a week at varied times instead of in bulk.
+- Test: `server/src/__tests__/e2e/blog.routes.test.js` ("hides scheduled posts").

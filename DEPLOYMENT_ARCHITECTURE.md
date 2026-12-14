@@ -219,7 +219,7 @@ There is **no server rendering at request time** and no extra process on the pro
    (`VITE_API_BASE_URL`: products, categories, Admin → SEO Pages) and renders every public page with the
    real React app (`client/src/entry-server.jsx`) into `dist-prerender/ssg/<path>/index.html`: home,
    `/products`, `/category/<slug>`, `/product/<id>`, `/product/<id>/<sku>`, `/blog`, `/blog/<slug>` (published posts
-   from Admin → Blog), static pages and `__404`.
+   from Admin → Blog; a post with a future `publishedAt` is **scheduled**: `GET /blog` and `GET /blog/<slug>` hide it until that time, so it is rendered and added to the sitemap by the first build after it — schedule for before 21:30 IST to be in that night's build), static pages and `__404`.
    It also writes `sitemap.xml` (only pages that rendered; non-indexable categories left out) and
    `llms.txt`. The sitemap lists product pages and, for products whose variants are different designs
    (categories Anime and Lamp: one katana per character, one lamp per car), each variant page
