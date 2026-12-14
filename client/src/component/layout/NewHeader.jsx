@@ -21,6 +21,7 @@ const MAX_NAV_CATEGORIES = 4; // beyond this the bar wraps; "Shop All" covers th
 const SignupForm = lazy(() => import('./auth/SignupForm'));
 const LoginForm = lazy(() => import('./auth/LoginForm'));
 const CartDrawer = lazy(() => import('./CartDrawer'));
+const SearchOverlay = lazy(() => import('./SearchOverlay'));
 
 /* Dark sticky header with the animated URBANNOOK wordmark.
    Cart open/close lives in Redux (uiSlice.showCartModal) so the PDP / bottom-nav
@@ -38,7 +39,7 @@ const NewHeader = () => {
   const [cartUsed, setCartUsed] = useState(false);
   useEffect(() => { if (showCart) setCartUsed(true); }, [showCart]);
   useEffect(() => {
-    const warm = () => import('./CartDrawer');
+    const warm = () => { import('./CartDrawer'); import('./SearchOverlay'); };
     if (typeof window.requestIdleCallback === 'function') { const id = window.requestIdleCallback(warm, { timeout: 4000 }); return () => window.cancelIdleCallback?.(id); }
     const t = setTimeout(warm, 3000); return () => clearTimeout(t);
   }, []);
@@ -50,6 +51,7 @@ const NewHeader = () => {
   const [showSignup, setShowSignup] = useState(false);
   const [user, setUser] = useState(null);
   const [showUserDropdown, setShowUserDropdown] = useState(false);
+  const [showSearch, setShowSearch] = useState(false);
   const ddRef = useRef(null);
 
   const wishlistCount = wishlistItems?.length;
@@ -136,7 +138,7 @@ const NewHeader = () => {
   }, [openCart]);
 
   // close menu/dropdown on route change
-  useEffect(() => { setIsMenuOpen(false); setShowUserDropdown(false); }, [location.pathname]);
+  useEffect(() => { setIsMenuOpen(false); setShowUserDropdown(false); setShowSearch(false); }, [location.pathname]);
 
   const handleLogout = async () => {
     try {
@@ -154,6 +156,7 @@ const NewHeader = () => {
   const handleMobileNav = (path) => { setIsMenuOpen(false); navigate(path); };
 
   const Icon = {
+    search: <svg width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>,
     user: <svg width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>,
     heart: <svg width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z" /></svg>,
     cart: <svg width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M6 7h12l1 13H5L6 7z" /><path d="M9 7a3 3 0 0 1 6 0" /></svg>,
@@ -186,6 +189,7 @@ const NewHeader = () => {
 
           {/* right actions */}
           <div className="flex items-center gap-3 md:gap-4">
+            <button onClick={() => { setIsMenuOpen(false); setShowSearch(true); }} className="w-9 h-9 grid place-items-center hover:text-brand transition-colors" aria-label="Search products" aria-haspopup="dialog">{Icon.search}</button>
             {user ? (
               <div className="relative hidden sm:block" ref={ddRef}>
                 <button onClick={() => setShowUserDropdown((s) => !s)} className="flex items-center gap-2 pl-1 pr-2.5 py-1.5 rounded-full border border-white/20 hover:border-white/50 transition-colors">
@@ -243,6 +247,12 @@ const NewHeader = () => {
           </div>
         )}
       </header>
+
+      {showSearch && (
+        <Suspense fallback={null}>
+          <SearchOverlay onClose={() => setShowSearch(false)} />
+        </Suspense>
+      )}
 
       {/* modals */}
       <Suspense fallback={<div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60"><div className="w-8 h-8 border-2 border-white border-t-transparent rounded-full animate-spin"></div></div>}>

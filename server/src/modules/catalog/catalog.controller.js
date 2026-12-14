@@ -6,6 +6,7 @@
 //  - page size is capped so one request cannot pull the whole catalog.
 // Data comes from services/catalog.service.js, shared with v1.
 import { asyncHandler } from "../../shared/middleware/errorHandler.middleware.js";
+import PdpSuggestion from "./pdpSuggestion.model.js";
 import { sendV2 } from "../../shared/utils/apiV2.js";
 import { toProductCard, toProductCards, toProductGrid, toProductDetail } from "./productCard.util.js";
 import { toCategorySlug } from "./category.util.js";
@@ -63,8 +64,11 @@ export const productsByTagV2 = asyncHandler(async (_req, res) => {
 // name, price and first image for them).
 export const productDetailsV2 = asyncHandler(async (req, res) => {
   const product = await getProductDetails(String(req.params.productId));
+  // the team's "You may also like" order per design; the page still loads without it
+  const rows = await PdpSuggestion.find({ productId: product.productId }, { _id: 0, sku: 1, items: 1, showRest: 1 }).lean().catch(() => []);
   return sendV2(res, {
     ...toProductDetail(product),
+    suggestions: Object.fromEntries(rows.map((r) => [r.sku, { items: r.items, showRest: r.showRest !== false }])),
     recommendedProductsDetails: toProductCards(product.recommendedProductsDetails),
     comboProductsDetails: toProductCards(product.comboProductsDetails),
   });

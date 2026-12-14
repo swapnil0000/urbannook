@@ -1,10 +1,10 @@
 import { categoryPath } from './categoryUrl';
+import { ANIME_ROWS, animeRowOf } from './shopRows';
 
-// Collection/series pages (from GET /categories) are all built from the anime
-// catalogue on the server (server/src/modules/catalog/category.util.js buildCollections),
-// so they hang under the Anime menu. Keyed by the stored category name.
+// Series pages (from GET /categories) are all built from the anime catalogue on
+// the server (server/src/modules/catalog/category.util.js buildCollections), so
+// they hang under the Anime menu. Keyed by the stored category name.
 const COLLECTION_PARENT = 'Anime';
-const TYPE_KINDS = ['collection'];
 const SERIES_KINDS = ['series', 'game'];
 const MAX_LINKS = 8;
 
@@ -13,7 +13,8 @@ const firstImage = (p) => p?.variantDetails?.[0]?.variantImage?.[0] || p?.produc
 /**
  * Dropdown content for one header category: link groups + a featured product.
  * Every link is a real page (category / collection / product), so the menu is
- * also crawlable. Returns null when there is nothing worth a dropdown.
+ * also crawlable. Anime lists product types (the Shop All rows) and series, not
+ * product names. Returns null when there is nothing worth a dropdown.
  *
  * @param {string} category   stored category name ("Anime", "Lamp", …)
  * @param {object[]} products list products (useGetProductsQuery)
@@ -24,10 +25,15 @@ export const buildNavMenu = (category, products = [], pages = []) => {
   const groups = [];
 
   if (category === COLLECTION_PARENT) {
-    const visible = pages.filter((c) => c.indexable !== false && c.itemCount > 0);
-    const types = visible.filter((c) => TYPE_KINDS.includes(c.kind));
-    const series = visible.filter((c) => SERIES_KINDS.includes(c.kind));
-    if (types.length) groups.push({ title: 'Shop by type', links: types.map((c) => ({ label: c.name, to: `/category/${c.slug}`, count: c.itemCount })) });
+    const counts = new Map();
+    inCat.forEach((p) => {
+      const row = animeRowOf(p);
+      const n = p.variantCount ?? ((p.variantDetails || []).filter((v) => v?.isActive !== false).length || 1);
+      if (row) counts.set(row, (counts.get(row) || 0) + n);
+    });
+    const types = ANIME_ROWS.filter((r) => counts.has(r));
+    const series = pages.filter((c) => SERIES_KINDS.includes(c.kind) && c.indexable !== false && c.itemCount > 0);
+    if (types.length) groups.push({ title: 'Shop by type', links: types.map((r) => ({ label: r.title, to: r.more, count: counts.get(r) })) });
     if (series.length) groups.push({ title: 'Shop by series', links: series.slice(0, MAX_LINKS).map((c) => ({ label: c.name, to: `/category/${c.slug}`, count: c.itemCount })) });
   }
 
@@ -40,7 +46,7 @@ export const buildNavMenu = (category, products = [], pages = []) => {
       title: 'Designs',
       links: onlyVariants.slice(0, MAX_LINKS).map((v) => ({ label: v.variantName, to: `/product/${inCat[0].productId}/${v.sku}`, img: v.variantImage?.[0] || '' })),
     });
-  } else if (inCat.length) {
+  } else if (inCat.length && category !== COLLECTION_PARENT) {
     groups.push({
       title: 'Products',
       links: inCat.slice(0, MAX_LINKS).map((p) => ({ label: p.productName, to: `/products/${p.productId}`, count: (p.variantDetails || []).filter((v) => v.isActive !== false).length })),

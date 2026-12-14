@@ -14,7 +14,8 @@ import { shopPills } from '../../utils/shopPills';
 import { CATEGORY_LABEL, toCategorySlug } from '../../utils/categoryUrl';
 import NotFound from '../NotFound';
 import { trackViewItemList } from '../../utils/analytics';
-import { subRow } from '../../utils/shopRows';
+import { subRow, ANIME_ROWS } from '../../utils/shopRows';
+import { SERIES, seriesOfItem } from '../../utils/series';
 
 const SITE = 'https://www.urbannook.in';
 
@@ -72,7 +73,19 @@ const CategoryPage = () => {
   const asked = subParam ? null : subRow(searchParams.get('sub'));
   const row = asked && (category?.products || []).some((p) => asked.match(p)) ? asked : null;
   const sub = row?.key || null;
-  const allItems = useMemo(() => toItems((category?.products || []).filter((p) => (!row || row.match(p)) && (!subIds || subIds.has(p.productId)))), [category, row, subIds]);
+  // Anime is browsed by type (LED Katanas, Action Figures …), not by a row mixing
+  // categories and series. Only types that have a product; series stay in the header menu.
+  const types = useMemo(() => (category?.name === 'Anime' ? ANIME_ROWS.filter((r) => (category.products || []).some(r.match)) : []), [category]);
+  // ?series=dragon-ball narrows the Anime page (or one type of it) to a franchise.
+  const askedSeries = searchParams.get('series');
+  const { seriesChips, series, allItems } = useMemo(() => {
+    const only = subRow(sub);
+    const typeItems = toItems((category?.products || []).filter((p) => (!only || only.match(p)) && (!subIds || subIds.has(p.productId))));
+    const chips = category?.name === 'Anime' ? SERIES.filter((s) => typeItems.some((x) => seriesOfItem(x)?.slug === s.slug)) : [];
+    const active = chips.find((s) => s.slug === askedSeries)?.slug || null;
+    return { seriesChips: chips, series: active, allItems: active ? typeItems.filter((x) => seriesOfItem(x)?.slug === active) : typeItems };
+  }, [category, sub, subIds, askedSeries]);
+  const query = (parts) => { const q = new URLSearchParams(Object.entries(parts).filter(([, v]) => v)).toString(); return q ? `?${q}` : ''; };
   // Availability / price filters: client state only (see ShopFilters), reset per category.
   const [filters, setFilters] = useSessionState(`shop:${slug}${subParam ? `/${subParam}` : ''}:filters`, EMPTY_FILTERS);
   const [sort, setSort] = useSessionState(`shop:${slug}${subParam ? `/${subParam}` : ''}:sort`, 'featured');
@@ -120,7 +133,7 @@ const CategoryPage = () => {
   const basePath = dbSub ? `${catPath}/${dbSub.slug}` : catPath;
   // canonical/SEO URL never carries ?sub (same page, narrowed); in-page links keep it
   const pagePath = (n) => (n > 1 ? `${basePath}?page=${n}` : basePath);
-  const navPath = (n) => (sub ? `${basePath}?sub=${sub}${n > 1 ? `&page=${n}` : ''}` : pagePath(n));
+  const navPath = (n) => `${basePath}${query({ sub, series, page: n > 1 ? n : null })}`;
 
   // Defaults (pageCopy above); Admin → SEO Pages (/category/<slug>) can override
   // them, and adds the intro text + FAQs above the footer (SeoPageContent).
@@ -154,7 +167,7 @@ const CategoryPage = () => {
         image={category.image || undefined}
         // Fewer than 3 items is a thin page: keep it out of the index until it grows.
         // ?sub views show a narrowed list under the plain canonical: noindex (SEOHead: noindex, nofollow)
-        noIndex={!indexable || !!row}
+        noIndex={!indexable || !!row || !!series}
         structuredData={structuredData}
       />
 
@@ -182,8 +195,28 @@ const CategoryPage = () => {
             </ScrollRow>
           </nav>
         )}
+        {types.length > 0 && subs.length === 0 && (
+          <nav aria-label="Anime types">
+            <ScrollRow className="mt-4" activeKey={sub || 'all'} hideControls>
+              {[{ key: null, title: 'All Anime' }, ...types].map((r) => (
+                <Link key={r.key || 'all'} to={`${catPath}${query({ sub: r.key })}`} aria-current={sub === r.key ? 'page' : undefined}
+                  className={`shop-category-pill gl-press flex min-h-10 shrink-0 items-center justify-center px-3 py-2 text-center text-[13px] font-medium leading-tight whitespace-nowrap border ${sub === r.key ? 'bg-brand text-white border-brand' : 'bg-white border-hair hover:border-ink'}`}>{r.title}</Link>
+              ))}
+            </ScrollRow>
+          </nav>
+        )}
+        {seriesChips.length > 1 && subs.length === 0 && (
+          <nav aria-label="Anime series">
+            <ScrollRow className="mt-2" activeKey={series || 'all'} hideControls>
+              {[{ slug: null, name: 'All series' }, ...seriesChips].map((s) => (
+                <Link key={s.slug || 'all'} to={`${catPath}${query({ sub, series: s.slug })}`} replace aria-current={series === s.slug ? 'true' : undefined}
+                  className={`shop-category-pill gl-press flex min-h-10 shrink-0 items-center justify-center px-3 py-2 text-center text-[13px] font-medium leading-tight whitespace-nowrap border ${series === s.slug ? 'bg-ink text-white border-ink' : 'bg-white border-hair hover:border-ink'}`}>{s.name}</Link>
+              ))}
+            </ScrollRow>
+          </nav>
+        )}
         {/* phones: no pills (same as Shop All); desktop keeps them */}
-        {pills.length > 0 && (
+        {pills.length > 0 && types.length === 0 && (
           <nav aria-label="Shop categories" className="hidden md:block">
             <ScrollRow className="mt-4" activeKey={slug} hideControls>
               <Link to="/products" className="shop-category-pill gl-press flex min-h-10 shrink-0 items-center justify-center px-3 py-2 text-center text-[13px] font-medium leading-tight whitespace-nowrap bg-white border border-hair hover:border-ink">All</Link>
