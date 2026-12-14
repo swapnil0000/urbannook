@@ -96,3 +96,14 @@ export const paymentFeedbackLimiter = rateLimit({
     });
   },
 });
+
+/* Search "Looking for something else?" form (POST /api/v2/product-requests): it
+   stores a message and emails the team, so keep scripted stuffing out. Generous
+   for shoppers behind one carrier IP. */
+export const productRequestLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { statusCode: 429, message: "Too many requests. Please try again in a little while.", data: null, success: false },
+});
