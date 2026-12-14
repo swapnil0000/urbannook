@@ -598,7 +598,6 @@ const HeroCarousel = ({ products = [], offers = [], onVariant, onShop }) => {
                 key={`r-${f.id}`}
                 ref={railRef}
                 className="un-in flex gap-3 md:gap-4 overflow-x-auto gl-hscroll snap-x snap-mandatory pb-1"
-                style={{ touchAction: 'pan-x' }}
               >
                 {f.tiles.map((t, i) => (
                   /* Fixed width AND fixed aspect, so every tile is the same size
