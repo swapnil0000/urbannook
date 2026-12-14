@@ -23,6 +23,12 @@ const postSeries = (post) => {
 const LIST_FIELDS = "-_id slug title excerpt coverImage coverAlt tags productIds skus author publishedAt updatedAt readingMinutes";
 const PRODUCT_FIELDS = "-_id productId productName productCategory variantDetails tags isPublished";
 
+// Live = published and its publish time has come. Admin → Blog can schedule a
+// post by giving it a future publishedAt: it stays hidden here (and so out of
+// the nightly SSG pages and sitemap) until then. The 10-min API cache means a
+// scheduled post can show up to ~10 min after its time.
+const live = () => ({ status: "published", publishedAt: { $lte: new Date() } });
+
 // Posts with no SKUs are about the whole product (e.g. a buying guide).
 const NO_SKUS = { $or: [{ skus: { $exists: false } }, { skus: { $size: 0 } }] };
 
@@ -42,14 +48,14 @@ export const parseBlogListQuery = (query = {}) => ({
  * posts, so a character's story never shows on another character's page.
  */
 export const listPublishedBlogPosts = ({ product, sku, series, limit }) => {
-  const find = (filter) => BlogPost.find({ status: "published", ...filter })
+  const find = (filter) => BlogPost.find({ ...live(), ...filter })
     .select(LIST_FIELDS).sort({ publishedAt: -1 }).limit(limit).lean();
   return apiCache.handle({ route: "blog:list", product, sku, series, limit }, async () => {
     const withSeries = (posts) => posts.map((p) => ({ ...p, series: postSeries(p) }));
     if (series !== null) {
       if (!SERIES.some((s) => s.slug === series)) return [];
       // Few posts in all: read them all, keep this franchise's, newest first.
-      const all = withSeries(await BlogPost.find({ status: "published" }).select(LIST_FIELDS).sort({ publishedAt: -1 }).lean());
+      const all = withSeries(await BlogPost.find(live()).select(LIST_FIELDS).sort({ publishedAt: -1 }).lean());
       return all.filter((p) => p.series?.slug === series).slice(0, limit);
     }
     if (sku) {
@@ -68,7 +74,7 @@ export const listPublishedBlogPosts = ({ product, sku, series, limit }) => {
 export const getPublishedBlogPost = (rawSlug) => {
   const slug = String(rawSlug || "").toLowerCase().slice(0, 100);
   return apiCache.handle({ route: "blog:post", slug }, async () => {
-    const post = await BlogPost.findOne({ slug, status: "published" }).select("-_id -__v -updatedBy").lean();
+    const post = await BlogPost.findOne({ slug, ...live() }).select("-_id -__v -updatedBy").lean();
     if (!post) return null;
     const products = post.productIds?.length
       ? await Product.find({ productId: { $in: post.productIds }, isPublished: true }).select(PRODUCT_FIELDS).lean()
