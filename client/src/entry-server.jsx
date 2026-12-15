@@ -33,7 +33,7 @@ const PREFETCH = [
   { path: '/about-us', load: () => [['getPublicStats', undefined]] },
   { path: '/blog', load: () => [['getBlogPosts', { limit: 100 }]] },
   { path: '/blog/:slug', load: ({ slug }) => [['getBlogPost', slug]] },
-  ...['/contact-us', '/faqs', '/customize', '/customer-support', '/rewards', '/terms-conditions', '/privacy-policy', '/return-policy']
+  ...['/contact-us', '/faqs', '/customize', '/customer-support', '/terms-conditions', '/privacy-policy', '/return-policy']
     .map((path) => ({ path, load: () => [] })),
 ];
 

@@ -199,7 +199,6 @@ Destinations: **G** = GA4 · **M** = Meta Pixel · **S** = Server (CAPI + GA4 MP
 | `order_status_update` | server transitions SHIPPED/DELIVERED/CANCELLED | S | P1 |
 | `generate_invoice` | `MyOrdersPage` (l.59-95); server `generateOrderInvoice` | G | P2 |
 | `view_wishlist` | `WishlistPage` load | G | P1 |
-| `view_rewards` / `redeem_reward_attempted` | `RewardsPage.jsx` (l.12-14, l.101-111) | G | P1 |
 | `profile_updated` | `MyProfilePage.handleSave` (l.88-163); server `userUpdateProfile` | G | P1 |
 | `settings_updated` / `marketing_consent_updated` | `SettingsPage.jsx` toggles | G | P1 |
 | `analytics_consent_updated` | `SettingsPage.jsx` analytics toggle (l.184-187) | **Consent audit log only — NOT dataLayer** | **P0** |

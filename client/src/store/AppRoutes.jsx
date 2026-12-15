@@ -16,7 +16,6 @@ import {
   OrderDetailsPage,
   WishlistPage,
   CustomerSupportPage,
-  RewardsPage,
   SettingsPage,
   TermsConditions,
   CancellationPolicy,
@@ -210,15 +209,6 @@ const AppRoutes = () => {
           <Suspense fallback={<MinimalLoader />}>
             <SEOHead title="Customer Support" description="Need help with an UrbanNook order? Contact our support team for orders, shipping, returns and payments." url="/customer-support" />
             <CustomerSupportPage />
-          </Suspense>
-        }
-      />
-      <Route
-        path="/rewards"
-        element={
-          <Suspense fallback={<MinimalLoader />}>
-            <SEOHead title="Rewards Program" description="Earn and redeem UrbanNook reward points on your orders of 3D-printed décor and desk accessories." url="/rewards" />
-            <RewardsPage />
           </Suspense>
         }
       />

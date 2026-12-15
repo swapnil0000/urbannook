@@ -6,7 +6,7 @@ import SEOHead from '../../component/SEOHead';
 import UnProductCard from '../../component/UnProductCard';
 import { firstVariant } from '../../utils/productCardData';
 import { toItems } from '../../utils/shopItems';
-import { shopPills } from '../../utils/shopPills';
+import { shopPills, splitPills } from '../../utils/shopPills';
 import { trackViewItemList } from '../../utils/analytics';
 import RevealCard from '../../component/RevealCard';
 import ScrollRow from '../../component/ScrollRow';
@@ -35,7 +35,9 @@ const AllProductsPage = () => {
   // category pages use): product categories first, then collections, series
   // and games. Only indexable ones (enough items to be worth a visit).
   const { data: catRes } = useGetCategoriesQuery();
-  const pills = useMemo(() => shopPills(catRes?.data || []).map((c) => ({ slug: c.slug, label: CATEGORY_LABEL[c.name] || c.name })), [catRes]);
+  const pills = useMemo(() => shopPills(catRes?.data || []).map((c) => ({ slug: c.slug, kind: c.kind, label: CATEGORY_LABEL[c.name] || c.name })), [catRes]);
+  // Two rows, the same shape as a category page: where you are, then what narrows it.
+  const { categories: catPills, collections: collectionPills } = useMemo(() => splitPills(pills), [pills]);
 
   // Price sorting is gone with its control: with a catalogue this size the
   // whole category fits on one screen, so sorting solved a problem nobody had
@@ -170,15 +172,28 @@ const AllProductsPage = () => {
         {/* the sale, announced once per page (no longer repeated on every card) */}
         <SaleBanner className="mb-4" />
         <h1 className="font-inter text-[32px] md:text-[44px] font-semibold leading-tight tracking-tight">{activeTag === 'best_seller' ? 'Bestsellers' : 'Shop All'}</h1>
-        <nav aria-label="Shop categories" className={rowMode ? 'hidden md:block' : undefined}>
+        {/* Row 1: the shop's categories. On phones too - the rows below are the
+            catalogue, these are how you leave it. */}
+        <nav aria-label="Shop categories">
           <ScrollRow className="mt-4" activeKey={activeCat} hideControls>
             <button onClick={() => selectCat('All')} aria-current={activeCat === 'All' ? 'page' : undefined} className={chip('All')}>All</button>
             {/* Each pill opens that category's own page (real, indexable URL). */}
-            {pills.map((c) => (
+            {catPills.map((c) => (
               <Link key={c.slug} to={`/category/${c.slug}`} className={chip(c.slug)}>{c.label}</Link>
             ))}
           </ScrollRow>
         </nav>
+        {/* Row 2: collections and series, kept apart from the categories so the
+            row does not read as one flat jumble of unrelated things. */}
+        {collectionPills.length > 0 && (
+          <nav aria-label="Shop collections and series">
+            <ScrollRow className="mt-2" activeKey={activeCat} hideControls>
+              {collectionPills.map((c) => (
+                <Link key={c.slug} to={`/category/${c.slug}`} className={chip(c.slug)}>{c.label}</Link>
+              ))}
+            </ScrollRow>
+          </nav>
+        )}
       </div>
 
       <section className="max-w-[1280px] mx-auto px-5 pt-5 pb-28 flex gap-8 [overflow-anchor:none]">
