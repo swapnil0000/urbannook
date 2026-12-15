@@ -10,7 +10,6 @@ export const CheckoutPage = lazyWithPreload(() => import("../pages/CheckoutPage"
 export const MyOrdersPage = lazyWithPreload(() => import("./account/MyOrdersPage.jsx"));
 export const OrderDetailsPage = lazyWithPreload(() => import("../component/orders/OrderPage.jsx"));
 export const WishlistPage = lazyWithPreload(() => import("./account/WishlistPage.jsx"));
-export const RewardsPage = lazyWithPreload(() => import("./info/RewardsPage.jsx"));
 export const SettingsPage = lazyWithPreload(() => import("./account/SettingsPage.jsx"));
 export const TermsConditions = lazyWithPreload(() => import("./legal/TermsCondition.jsx"));
 export const CancellationPolicy = lazyWithPreload(() => import("./legal/CancellationPolicy.jsx"));
@@ -45,7 +44,6 @@ const ROUTE_PAGES = [
   [/^\/customize\/?$/, CustomizePage],
   [/^\/faqs\/?$/, Faq],
   [/^\/customer-support\/?$/, CustomerSupportPage],
-  [/^\/rewards\/?$/, RewardsPage],
   [/^\/terms-conditions\/?$/, TermsConditions],
   [/^\/privacy-policy\/?$/, PrivacyPolicy],
   [/^\/return-policy\/?$/, Return],

@@ -447,3 +447,105 @@ GA4 and Meta get nothing new for the landing page (no double count); they do get
   adds it to the sitemap, so schedule posts for before 21:30 IST.
 - Why: new posts go out one or two a week at varied times instead of in bulk.
 - Test: `server/src/__tests__/e2e/blog.routes.test.js` ("hides scheduled posts").
+## 2026-12-15 - `/rewards` page removed, URL now answers a real 404 (storefront)
+
+`/rewards` was a dead page: no link to it anywhere on the site, and the page
+itself showed hardcoded fake data (2,450 points, "Gold" member status, a 2024
+points history) with a Redeem button that only wrote to the console. It was
+never in `sitemap.xml` and was never prerendered - `STATIC_PAGES`
+(`client/scripts/ssg.mjs`) never listed it - but it was reachable, had a
+`SEOHead` title/description and no `noIndex`, so anyone with the URL (and any
+crawler that found it) got an indexable page promising a loyalty programme we
+do not run.
+
+What changed:
+- The page, its route, its lazy export / preload entry and its SSR prefetch
+  entry are gone (`client/src/pages/info/RewardsPage.jsx`,
+  `client/src/store/AppRoutes.jsx`, `client/src/pages/index.js`,
+  `client/src/entry-server.jsx`). `/rewards` now falls through to the catch-all
+  not-found page, which is `noindex, nofollow`.
+- `rewards` removed from `APP_ROUTES` in
+  `infra/cloudflare/urbannook-s3-proxy-prod.js`. Without this the worker would
+  still have matched `/rewards` as a known app route and answered **200** with
+  the SPA shell - a soft 404, worse than before. It now falls to
+  `ssg/__404/index.html` with a real **HTTP 404**, sent `no-store`.
+- Stale row dropped from `ANALYTICS_TRACKING_SPEC.md` (`view_rewards` /
+  `redeem_reward_attempted` pointed at the deleted file). Neither event was
+  ever implemented, so no live tracking changes and no GA4 report moves.
+
+No sitemap change (it was never in it) and no redirect. There is no page that
+does what `/rewards` claimed to do: the offers page is coupons and promotions,
+not a points-and-tiers loyalty programme, so a 301 to it would be an irrelevant
+redirect that Google treats as a soft 404 anyway - and it would keep a promise
+alive that we cannot honour. 404 is the truthful signal.
+
+For the SEO owner:
+- After the next prod deploy, confirm `curl -sI https://www.urbannook.in/rewards`
+  returns `HTTP/2 404`.
+- Watch Search Console -> Pages -> "Not found (404)". If `/rewards` shows real
+  impressions or external inbound links, say so and we can reconsider a 301;
+  otherwise let it drop out of the index on its own.
+- The home page still says "Our referral rewards are launching soon"
+  (`client/src/pages/home/HomePage.jsx`). That is a share CTA, not a link to
+  `/rewards`, and it was left untouched.
+
+## 2026-12-15 - Header search understands nicknames, franchises and typos (storefront)
+
+The header search matched typed words literally against a card's name, type and
+category. Anything a shopper calls by another name found nothing: "roronoa",
+"demon slayer", "solo leveling", "sword", and every typo ("narutp", "zenitsy").
+Those were real zeroes, visible in Admin -> Analytics -> Searches -> "only
+missing".
+
+What it does now (`client/src/utils/searchQuery.js`, `productSearch.js`):
+- **Rewrites** the query first: `roronoa` -> `zoro`, `solo leveling` ->
+  `sung jinwoo`, `sword`/`talwar` -> `katana`, `penstand` -> `pen stand`,
+  `gta6` -> `gta 6`, `dbz` -> the Dragon Ball franchise, and so on.
+- **Matches in four bands**, best first: the card's own name, anything on the
+  card, the card's franchise, then one typo per word. The typo pass runs only
+  when the first three found nothing, so a correct spelling is never diluted.
+- **Franchise vs character:** `demon slayer` returns every Demon Slayer item;
+  `zenitsu` still returns only the Zenitsu ones. Which series a card belongs to
+  is decided by `client/src/utils/series.js` (the table that already builds the
+  series pages), but the franchise *nicknames* live in `FRANCHISE_TERMS` in
+  `searchQuery.js`. Keep them there: series.js's keyword list is character
+  names, and searching it would make one character return the whole franchise.
+  For the same reason two games sharing one series bucket (Devil May Cry,
+  Ghost of Tsushima) are rewrites to a character, not franchise terms.
+- **Says what it searched for:** when the typed words were rewritten or
+  corrected *and the typed wording appears nowhere on any matching card*, the
+  status line reads
+  `No match for "<typed>". Showing N results for "<spelling>".` - never a
+  silent swap. A rewrite whose left side is real catalogue wording says
+  nothing, because there is nothing to report: `ledkatana` is the sub-category
+  of those cards, so it just shows the count.
+
+What this does to the numbers you watch:
+- `POST /api/v2/search-terms` is unchanged, and so is what it stores. But the
+  `results` it reports will now be **non-zero for terms that used to report 0**,
+  so the "only missing" list on Analytics -> Searches should shrink. That is the
+  change working, not data loss. Terms still showing 0 are genuine catalogue
+  gaps worth reading as demand.
+- The logged `term` is still exactly what the shopper typed, never the corrected
+  spelling - so the list stays usable for finding the next rewrite to add.
+- No GA4 or Meta event was added, removed or renamed. No new network call: the
+  whole layer runs in the browser on the catalogue already loaded.
+
+The typo pass can repair a word that belongs to a rewrite, not only one that
+appears in a product name: the words on the left of every rewrite are part of
+the vocabulary it corrects against, and after correcting it runs the query
+through the rewrites a second time. That is what makes `solo levling` reach
+`sung jinwoo` when "leveling" appears on no product. A word the catalogue
+already knows is never "corrected", so `zoro katna` stays `zoro katana`.
+
+A query is matched on its first six words (`MAX_WORDS`); anything past that is
+dropped, which can only widen the result set, and the status line names the
+words actually used - nobody searches a shop in seven words, and the cap keeps
+the typo pass cheap however much text is pasted in.
+
+Adding to it later: a nickname for ONE character, or a game title, is one line
+in `PHRASE_REWRITES` / `WORD_ALIASES` in `searchQuery.js`. A name for a WHOLE
+franchise goes in `FRANCHISE_TERMS` in the same file - never a character name,
+that is what brings the one-character-returns-the-franchise bug back. A new
+character in an existing franchise is one keyword in `series.js` and needs
+nothing here.

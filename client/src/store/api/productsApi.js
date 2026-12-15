@@ -113,6 +113,16 @@ export const productsApi = apiSlice.injectEndpoints({
       providesTags: ['Category'],
     }),
 
+    // What other shoppers searched for, most searched first (at most 3). The
+    // server only returns searches that found something and that enough people
+    // made, so the chips are never a dead end. Same for everyone, cached by the
+    // browser; an empty list simply hides the row.
+    getTopSearchTerms: builder.query({
+      query: () => `${getApiV2Url()}/search-terms/top`,
+      transformResponse: (r) => r?.data || [],
+      keepUnusedDataFor: 600,
+    }),
+
     // Homepage hero slides that are live now (Admin → Operations Hub → Hero banner).
     // { slides: [] } = admin has none live, the page keeps its built-in hero.
     getHeroBanner: builder.query({
@@ -184,4 +194,5 @@ export const {
   useGetBlogPostsQuery,
   useGetBlogPostQuery,
   useSearchProductsQuery,
+  useGetTopSearchTermsQuery,
 } = productsApi;
