@@ -37,12 +37,38 @@ export const SERIES = [
     slug: "video-game-swords", name: "Video Game Swords", kind: "game",
     keywords: ["devil may cry", "vergil", "yamato", "dante", "ghost of tsushima", "jin sakai", "sakai"],
   },
+  {
+    // Comics, not anime: a Marvel figure sits in the Anime product category
+    // today only because that is where the figures product lives. `kind` is
+    // read for page copy as "game" or everything-else, so this page currently
+    // gets the generic series wording - override it in Admin -> SEO Pages.
+    slug: "marvel", name: "Marvel", kind: "comics",
+    keywords: ["marvel", "carnage", "venom", "symbiote", "spider man", "spiderman", "deadpool", "wolverine"],
+  },
 ];
 
 const norm = (s) => ` ${String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
 
-/** The series an item belongs to (first match wins), or null. Whole words only. */
-export const seriesOf = (...texts) => {
+const hits = (...texts) => {
   const hay = norm(texts.filter(Boolean).join(" "));
-  return SERIES.find((s) => s.keywords.some((k) => hay.includes(norm(k)))) || null;
+  return SERIES.filter((s) => s.keywords.some((k) => hay.includes(norm(k))));
+};
+
+/** The series an item belongs to (first match wins), or null. Whole words only. */
+export const seriesOf = (...texts) => hits(...texts)[0] || null;
+
+/**
+ * The series a text names, but ONLY when it names exactly one.
+ *
+ * For a product name this is the rule to use. Some products are umbrellas -
+ * "Anime Action Figures & Statues - One Piece, Naruto & Dragon Ball Z" - and
+ * with "first match wins" every variant under them inherited whichever series
+ * the title mentioned first, which is how a Marvel figure ended up filed under
+ * One Piece. Naming none is honest; the item stays out of every series page.
+ *
+ * Keep in step with client/src/utils/series.js.
+ */
+export const soleSeriesOf = (...texts) => {
+  const found = hits(...texts);
+  return found.length === 1 ? found[0] : null;
 };

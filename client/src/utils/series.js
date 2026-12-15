@@ -8,13 +8,24 @@ export const SERIES = [
   { slug: 'dragon-ball', name: 'Dragon Ball', keywords: ['dragon ball', 'goku', 'vegeta', 'vegito', 'saiyan', 'gohan', 'frieza'] },
   { slug: 'jujutsu-kaisen', name: 'Jujutsu Kaisen', keywords: ['jujutsu', 'gojo', 'sukuna', 'yuji', 'megumi'] },
   { slug: 'video-game-swords', name: 'Video Games', keywords: ['devil may cry', 'vergil', 'yamato', 'dante', 'ghost of tsushima', 'jin sakai', 'sakai'] },
+  { slug: 'marvel', name: 'Marvel', keywords: ['marvel', 'carnage', 'venom', 'symbiote', 'spider man', 'spiderman', 'deadpool', 'wolverine'] },
 ];
 
 const norm = (s) => ` ${String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `;
-const match = (text) => {
+const hits = (text) => {
   const hay = norm(text);
-  return SERIES.find((s) => s.keywords.some((k) => hay.includes(norm(k)))) || null;
+  return SERIES.filter((s) => s.keywords.some((k) => hay.includes(norm(k))));
 };
+const match = (text) => hits(text)[0] || null;
+/**
+ * A product name is only trusted when it names exactly ONE series. Some
+ * products are umbrellas - "Anime Action Figures & Statues - One Piece, Naruto
+ * & Dragon Ball Z" - and with "first match wins" every variant under them
+ * inherited whichever series the title happened to mention first, which is how
+ * a Marvel figure ended up filed under One Piece. Naming none is honest; the
+ * card simply stays out of every series.
+ */
+const sole = (text) => { const found = hits(text); return found.length === 1 ? found[0] : null; };
 
 /** Series of one card from toItems: the variant's own name first, then the product's. */
-export const seriesOfItem = (item) => match(item?.p?.variantDetails?.[0]?.variantName) || match(item?.group);
+export const seriesOfItem = (item) => match(item?.p?.variantDetails?.[0]?.variantName) || sole(item?.group);

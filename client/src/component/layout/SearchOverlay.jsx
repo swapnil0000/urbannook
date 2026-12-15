@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
-import { useGetProductsQuery } from '../../store/api/productsApi';
+import { useGetProductsQuery, useGetTopSearchTermsQuery } from '../../store/api/productsApi';
 import { toItems } from '../../utils/shopItems';
 import { sortShopItems } from '../../utils/shopFilters';
 import { subRow } from '../../utils/shopRows';
@@ -12,6 +12,8 @@ import SearchRequestForm from './SearchRequestForm';
 const LEAVE_MS = 200;
 // Shortcuts offered before typing (and after a search that found nothing): each
 // opens that section's page (the same rows as Shop All).
+// The API's largest page. The catalogue is far below it (14 products, Dec 2026).
+const CATALOGUE = { page: 1, limit: 48 };
 const SHORTCUTS = [
   ...['figures', 'ledkatana', 'katana'].map(subRow).map((r) => [r.title, r.more]),
   ['Lamps', '/category/lamp'],
@@ -19,8 +21,6 @@ const SHORTCUTS = [
 ];
 const PRICE_SORTS = [['price-asc', 'Price: low to high'], ['price-desc', 'Price: high to low']];
 const focusRing = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand';
-// The API's largest page. The catalogue is far below it (14 products, Dec 2026).
-const CATALOGUE = { page: 1, limit: 48 };
 
 /* Header search: type and the matching designs appear below. The whole
    catalogue is one request, filtered in the browser, so a variant is found by
@@ -40,12 +40,16 @@ const SearchOverlay = ({ onClose }) => {
   const inputRef = useRef(null);
   const panelRef = useRef(null);
   const { data, isLoading, isError, refetch } = useGetProductsQuery(CATALOGUE);
+  // What other shoppers searched for. Server-side it is the last 30 days,
+  // searches that found something, and only words enough people asked for.
+  const { data: popular } = useGetTopSearchTermsQuery();
   const items = useMemo(() => toItems(data?.data?.listofPublishedProducts || data?.data?.products || []), [data]);
   const [sort, setSort] = useState(null); // null = best match first
-  const matches = useMemo(() => {
-    const found = searchItems(items, term);
-    return sort ? sortShopItems(found, sort) : found;
-  }, [items, term, sort]);
+  // `correction` is the wording actually searched for, set whenever it differs
+  // from what was typed - a rewritten phrase ("gta6") or a corrected spelling
+  // ("narutp"). Said once, in the status line below, alongside the typed text.
+  const { items: hits, correction } = useMemo(() => searchItems(items, term), [items, term]);
+  const matches = useMemo(() => (sort ? sortShopItems(hits, sort) : hits), [hits, sort]);
   const typed = term.trim().length > 0;
   const [searchLog] = useState(createSearchLog);
   const found = matches.length;
@@ -109,22 +113,41 @@ const SearchOverlay = ({ onClose }) => {
           </div>
         )}
 
-        <p role="status" className="px-4 pt-3 text-xs text-muted">
+        <p role="status" aria-atomic="true" className="px-4 pt-3 text-xs text-muted">
           {isLoading ? 'Loading products…'
             : isError ? 'Could not load products.'
             : !typed ? 'Type a name, or pick one:'
             : matches.length === 0 ? `No products match “${term.trim()}”. Try one of these:`
+            : correction ? `No match for “${term.trim()}”. Showing ${matches.length} ${matches.length === 1 ? 'result' : 'results'} for “${correction}”.`
             : `${matches.length} ${matches.length === 1 ? 'result' : 'results'}`}
         </p>
+        {/* Sections first, directly under the prompt. They wrap onto a second
+            line rather than scrolling sideways: a row that scrolls hides what is
+            in it, and there are only five. */}
         {!isLoading && !isError && (!typed || matches.length === 0) && (
           <nav aria-label="Popular sections" className="flex flex-wrap gap-2 px-4 pt-3">
             {SHORTCUTS.map(([label, to]) => (
               <Link key={to} to={to} onClick={onClose}
-                className={`gl-press flex min-h-10 items-center border border-hair bg-white px-3 text-[13px] font-medium hover:border-ink ${focusRing}`}>
+                className={`gl-press flex min-h-10 items-center whitespace-nowrap border border-hair bg-white px-3 text-[13px] font-medium hover:border-ink ${focusRing}`}>
                 {label}
               </Link>
             ))}
           </nav>
+        )}
+        {/* Then what people are actually searching for. Its own line below the
+            sections, so the two never read as one list. */}
+        {!typed && popular?.length > 0 && (
+          <div className="px-4 pt-4">
+            <p className="text-xs text-muted">Popular searches</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {popular.map(({ term }) => (
+                <button key={term} type="button" onClick={() => { setTerm(term); inputRef.current?.focus(); }}
+                  className={`gl-press flex min-h-10 items-center whitespace-nowrap border border-hair bg-white px-3 text-[13px] font-medium hover:border-ink ${focusRing}`}>
+                  {term}
+                </button>
+              ))}
+            </div>
+          </div>
         )}
         {isError && <button type="button" onClick={refetch} className={`mx-4 mt-2 self-start text-sm font-bold text-brand hover:underline ${focusRing}`}>Retry</button>}
 

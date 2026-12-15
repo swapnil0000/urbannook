@@ -6,7 +6,7 @@
 // After them come the collection pages (buildCollections below): one per
 // franchise and "Anime Katana", built from variants, not whole products.
 
-import { seriesOf } from "./series.util.js";
+import { seriesOf, soleSeriesOf } from "./series.util.js";
 
 // URL slug: lowercase words joined by "-" ("Pen Stand" → "pen-stand").
 // Admin slugs use "_" ("wall_hangings"); both normalise to the same value.
@@ -145,7 +145,10 @@ export const buildCollections = (products) => {
     for (const v of activeVariants(p)) {
       if (!v.sku) continue;
       if (isKatanaVariant(p, v)) add({ slug: "anime-katana", name: "Anime Katana", kind: "collection" }, p, v);
-      const s = seriesOf(v.variantName) || seriesOf(p.productName); // the variant's own name first: a product can name several series
+      // The variant's own name first. A product name is trusted only when it
+      // names ONE series: an umbrella title listing several used to hand every
+      // variant under it the first series mentioned.
+      const s = seriesOf(v.variantName) || soleSeriesOf(p.productName);
       if (s) add({ slug: s.slug, name: s.name, kind: s.kind === "game" ? "game" : "series" }, p, v);
     }
   }
