@@ -1,12 +1,9 @@
 import { Link } from 'react-router-dom';
 import FestiveCountdown from './FestiveCountdown';
-import { useSiteCampaign, THEME_COPY } from '../../hooks/useSiteCampaign';
+import { useSiteCampaign } from '../../hooks/useSiteCampaign';
 import { STORE_PROMISES } from '../../utils/storePromises';
 import { isVariantOutOfStock } from '../../utils/variantStock';
 import { maxDiscountPercent } from '../../utils/festiveDeals';
-
-// One headline per campaign theme; a theme with no entry shows no band.
-const HEADLINES = { diwali: 'Diwali Sale' };
 
 // Up to three in-stock, discounted products (biggest markdown first) for the
 // band's photo stack: real catalogue images, real discounts.
@@ -27,10 +24,10 @@ const topDeals = (products = []) => products
  * when it ends; the countdown follows admin's end date.
  */
 const FestiveOfferBand = ({ products = [], selection }) => {
-  const { active, can, themeKey } = useSiteCampaign();
-  const headline = HEADLINES[themeKey];
+  const { active, can, copy } = useSiteCampaign();
+  // A theme with no sale name of its own shows no band.
+  const headline = copy.saleTitle;
   if (!active || !can('sectionAccents') || !headline) return null;
-  const copy = THEME_COPY[themeKey] || {};
   const upTo = maxDiscountPercent(products);
   const available = topDeals(products);
   const deals = Array.isArray(selection)

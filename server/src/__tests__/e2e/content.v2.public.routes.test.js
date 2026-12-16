@@ -188,6 +188,37 @@ describe("GET /api/v2/content/site-campaigns", () => {
     expectDeprecated(v1, "/api/v2/content/site-campaigns/active");
   });
 
+  // A theme must only ever be sent its own decorations: a Diwali campaign can
+  // never switch on a Christmas one (or the other way round), whatever the
+  // document holds. The wording the admin typed rides along with it.
+  it("each theme gets only its own switches, plus the admin's wording", async () => {
+    const DIWALI = ["headerAccent", "countdown", "sectionAccents", "lights", "diyas", "torans", "rangoli", "sparkles", "fireworks"];
+    const CHRISTMAS = ["headerAccent", "countdown", "sectionAccents", "snow", "baubles", "holly", "gifts"];
+    const active = () => request(app).get("/api/v2/content/site-campaigns/active").expect(200);
+
+    const diwali = (await active()).body.data.campaign;
+    expect(Object.keys(diwali.elements).sort()).toEqual([...DIWALI].sort());
+    expect(diwali.texts).toEqual({});
+
+    await SiteCampaign.collection.updateMany({}, {
+      $set: { themeKey: "christmas", texts: { saleTitle: "Winter Sale" }, elements: { snow: false, lights: true } },
+    });
+    const xmas = (await active()).body.data.campaign;
+    expect(xmas.themeKey).toBe("christmas");
+    expect(Object.keys(xmas.elements).sort()).toEqual([...CHRISTMAS].sort());
+    expect(xmas.elements.snow).toBe(false);        // the admin switched this one off
+    expect(xmas.elements.holly).toBe(true);        // not on the document yet = on
+    expect(xmas.elements.lights).toBeUndefined();  // a Diwali part, never sent here
+    expect(xmas.texts).toEqual({ saleTitle: "Winter Sale" });
+
+    // A theme this build does not know gets no decorations at all.
+    await SiteCampaign.collection.updateMany({}, { $set: { themeKey: "easter" } });
+    expect(Object.keys((await active()).body.data.campaign.elements).sort())
+      .toEqual(["countdown", "headerAccent", "sectionAccents"]);
+
+    await SiteCampaign.collection.updateMany({}, { $set: { themeKey: "diwali" }, $unset: { texts: "", elements: "" } });
+  });
+
   it("active: campaign null once it has ended", async () => {
     await SiteCampaign.collection.updateMany({}, { $set: { endsAt: new Date(Date.now() - 1000) } });
     const res = await request(app).get("/api/v2/content/site-campaigns/active").expect(200);

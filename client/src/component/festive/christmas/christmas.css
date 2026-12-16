@@ -1,0 +1,269 @@
+/*
+ * Christmas decorations — scoped styles.
+ *
+ * Every rule here is namespaced `.xm-*` and is only ever mounted by the
+ * Christmas components, which themselves render nothing unless the admin's
+ * Christmas campaign is live for this page and that switch is on. Nothing in
+ * this file touches a brand token, a global element or a CSS variable, so the
+ * site's own colours, type and layout are untouched when the campaign is off.
+ *
+ * Christmas colours live here only (pine, warm bulb, berry, ribbon gold) —
+ * they are never promoted to :root.
+ */
+
+/* ---------- falling snow ---------- */
+/* A fixed, click-through field. Each flake is two spans: the outer one falls
+   at a constant speed, the inner one drifts sideways, so no two flakes share a
+   path. Only `transform`/`opacity` animate, so there is no layout work and no
+   repaint of the page behind. */
+.xm-snow {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  /* under the sticky header (z-50) and every dialog, over the page body */
+  z-index: 35;
+  contain: strict;
+}
+.xm-flake {
+  position: absolute;
+  top: 0;
+  will-change: transform;
+  animation-name: xm-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+.xm-flake > i {
+  display: block;
+  border-radius: 9999px;
+  background: #fff;
+  animation-name: xm-drift;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+}
+.xm-flake > i.xm-soft {
+  background: rgba(255, 255, 255, 0.85);
+  filter: blur(0.6px);
+}
+@keyframes xm-fall {
+  from { transform: translate3d(0, -16px, 0); }
+  to   { transform: translate3d(0, calc(100vh + 16px), 0); }
+}
+@keyframes xm-drift {
+  from { transform: translate3d(-9px, 0, 0); }
+  to   { transform: translate3d(9px, 0, 0); }
+}
+
+/* ---------- the hanging string: stars, moon, baubles, bells ---------- */
+/* No pine, no bough: a hairline cord with pieces hanging off it on threads.
+   Each piece is its own small SVG with a CSS glow, so the string costs a
+   handful of nodes and animates only transform/opacity. */
+.xm-garland {
+  pointer-events: none;
+}
+/* the cord itself — faint, and fading out at both ends so it never reads as a
+   hard rule across the page */
+.xm-cord {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.28) 8%,
+    rgba(255, 255, 255, 0.28) 92%,
+    transparent
+  );
+}
+/* stars and the moon: a warm halo, breathing out of phase with their
+   neighbours (each one carries its own animation-delay inline) */
+.xm-twinkle-star {
+  filter: drop-shadow(0 0 7px rgba(255, 196, 86, 0.75));
+  animation: xm-twinkle 3.6s ease-in-out infinite;
+}
+.xm-twinkle-star.xm-cool {
+  filter: drop-shadow(0 0 7px rgba(186, 220, 245, 0.7));
+}
+@keyframes xm-twinkle {
+  0%, 100% { opacity: 0.62; }
+  50%      { opacity: 1; }
+}
+/* fairy-light bulbs: each carries its own glow colour and blink delay inline,
+   so the green and red ones pulse out of step like a real light string */
+.xm-bulb {
+  filter: drop-shadow(0 0 5px var(--xm-bulb-glow, rgba(255, 196, 86, 0.85)));
+  animation: xm-bulb-blink 2.4s ease-in-out infinite;
+}
+@keyframes xm-bulb-blink {
+  0%, 100% { opacity: 0.5; }
+  50%      { opacity: 1; }
+}
+
+/* ---------- card trim: one diagonal green→red gradient edge ---------- */
+/* `.xm-trim` is put on <html> by ChristmasPageDecor while the campaign's
+   Section accents switch is on for this page, and taken off again the moment
+   it is not — so no card component changes and the server-rendered HTML is
+   untouched.
+
+   The edge is ONE gradient running top-left → bottom-right: green at the start,
+   fading to nothing through the middle, red at the far corner. It is painted on
+   a pseudo-element and cut to a 1.5px ring with a mask (background in the
+   padding box minus the content box), never as a real `border`, so a card's box
+   is exactly the size it always was — switching the campaign on moves nothing.
+
+   On hover the gradient's angle turns a full circle, so the green and the red
+   corner travel round the card and come back where they started — one property
+   animating, no jump at the loop. The angle is a registered custom property
+   because an unregistered one would snap at the end of the keyframe instead of
+   interpolating; where @property is unsupported the edge simply stays still.
+   Mouse only: on touch a :hover that animates costs the first tap. */
+@property --xm-ang {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 135deg;
+}
+.xm-trim .gl-pcard {
+  position: relative;
+}
+.xm-trim .gl-pcard::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  pointer-events: none;
+  padding: 1.5px;
+  --xm-ang: 135deg;
+  background-image: linear-gradient(
+    var(--xm-ang),
+    rgba(47, 178, 87, 0.95) 0%,
+    rgba(47, 178, 87, 0) 38%,
+    rgba(224, 18, 38, 0) 62%,
+    rgba(224, 18, 38, 0.95) 100%
+  );
+  /* keep only the ring: the whole box minus its content box */
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+@media (hover: hover) and (pointer: fine) {
+  .xm-trim .gl-pcard:hover::after {
+    animation: xm-trim-turn 3.4s linear infinite;
+  }
+}
+@keyframes xm-trim-turn {
+  to { --xm-ang: 495deg; }
+}
+
+/* ---------- corner gift stack ---------- */
+/* A fixed, click-through display in the bottom-right: about a quarter of the
+   viewport wide and a third of it tall, clipped at the bottom so the front row
+   is only half seen. z-index 30 keeps it UNDER the snow (35), the sticky header
+   (50) and every floating control the shopper needs (help bubble, sticky buy
+   bar), and `contain: strict` keeps its painting off the rest of the page.
+   On phones it is lifted clear of the bottom tab bar, so the pile is clipped
+   by its own edge rather than disappearing behind the navigation. */
+.xm-stack {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  width: 21vw;
+  min-width: 190px;
+  max-width: 280px;
+  height: 36vh;
+  max-height: 390px;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  z-index: 30;
+  contain: strict;
+}
+@media (max-width: 639px) {
+  .xm-stack {
+    width: 38vw;
+    min-width: 0;
+    height: 22vh;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 58px);
+  }
+}
+/* warm light pooling behind the parcels */
+.xm-stack-glow {
+  position: absolute;
+  inset: 10% -12% -18% -12%;
+  background: radial-gradient(58% 58% at 68% 82%, rgba(255, 185, 97, 0.22), transparent 70%);
+  animation: xm-glow 6.5s ease-in-out infinite;
+}
+@keyframes xm-glow {
+  0%, 100% { opacity: 0.65; }
+  50%      { opacity: 1; }
+}
+
+/* ---------- the tree ---------- */
+/* One SVG, so it stays crisp at any corner size. It leans a degree or two,
+   its bulbs breathe in two groups and the star pulses — all transform and
+   opacity, nothing that triggers layout. */
+.xm-tree {
+  transform-origin: 50% 100%;
+  animation: xm-tree-sway 7s ease-in-out infinite;
+  /* the extra saturation is what stops a dark-green tree reading as grey-green
+     next to the product photography */
+  filter: saturate(1.18) brightness(1.06) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.3));
+}
+@keyframes xm-tree-sway {
+  0%, 100% { transform: rotate(-1.2deg); }
+  50%      { transform: rotate(1.2deg); }
+}
+.xm-tree-lights {
+  filter: drop-shadow(0 0 4px rgba(255, 176, 32, 0.8));
+  animation: xm-twinkle 2.8s ease-in-out infinite;
+}
+.xm-tree-lights.xm-l-b {
+  animation-duration: 3.9s;
+  animation-delay: -1.3s;
+}
+.xm-star {
+  transform-origin: 60px 12px;
+  filter: drop-shadow(0 0 7px rgba(255, 215, 110, 0.9));
+  animation: xm-star-pulse 3.2s ease-in-out infinite;
+}
+@keyframes xm-star-pulse {
+  0%, 100% { opacity: 0.85; transform: scale(0.97); }
+  50%      { opacity: 1; transform: scale(1.05); }
+}
+
+/* ---------- bells: a slightly quicker rock than the baubles ---------- */
+.xm-ring {
+  transform-origin: top center;
+  animation: xm-ring-swing 3.6s ease-in-out infinite;
+}
+@keyframes xm-ring-swing {
+  0%, 100% { transform: rotate(-7deg); }
+  50%      { transform: rotate(7deg); }
+}
+
+/* ---------- gentle sway for hanging pieces (baubles, sprigs) ---------- */
+.xm-hang {
+  transform-origin: top center;
+  animation: xm-swing 5.5s ease-in-out infinite;
+}
+@keyframes xm-swing {
+  0%, 100% { transform: rotate(-3.5deg); }
+  50%      { transform: rotate(3.5deg); }
+}
+
+/* ---------- reduced motion: keep the decoration, drop the movement ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .xm-snow { display: none !important; }
+  .xm-twinkle-star { animation: none !important; opacity: 0.95 !important; }
+  .xm-bulb { animation: none !important; opacity: 0.95 !important; }
+  .xm-trim .gl-pcard:hover::after { animation: none !important; }
+  .xm-hang,
+  .xm-ring,
+  .xm-stack-glow,
+  .xm-tree,
+  .xm-tree-lights,
+  .xm-star { animation: none !important; }
+}

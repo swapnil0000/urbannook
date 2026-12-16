@@ -7,7 +7,7 @@ import CouponOffersSection from '../../component/offers/CouponOffersSection';
 import FestiveCountdown from '../../component/festive/FestiveCountdown';
 import { useGetHomeComboOffersQuery } from '../../store/api/userApi';
 import { useGetProductsQuery } from '../../store/api/productsApi';
-import { useSiteCampaign, THEME_COPY } from '../../hooks/useSiteCampaign';
+import { useSiteCampaign } from '../../hooks/useSiteCampaign';
 import { OFFER_SORTS, sortOffers } from '../../utils/offerSort';
 import { offerName } from '../../utils/offerName';
 
@@ -23,7 +23,7 @@ const OffersPage = () => {
   const { data, isLoading } = useGetHomeComboOffersQuery();
   // Same args as header/home: a cache hit, used only for the "Trending" sort.
   const { data: prodRes } = useGetProductsQuery({ page: 1, limit: 24 });
-  const { active, can, themeKey } = useSiteCampaign();
+  const { active, can, copy } = useSiteCampaign();
   const [sort, setSort] = useState('featured');
 
   useEffect(() => { window.scrollTo(0, 0); }, []);
@@ -42,7 +42,6 @@ const OffersPage = () => {
   const combos = useMemo(() => sortOffers(data?.data?.combos || [], sort, productsById), [data, sort, productsById]);
 
   const festive = active && can('sectionAccents');
-  const copy = THEME_COPY[themeKey] || {};
   const goCheckout = () => navigate('/checkout');
 
   return (

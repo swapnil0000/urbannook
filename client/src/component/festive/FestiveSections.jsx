@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import ComboOfferSection from '../ComboOfferSection';
 import FestiveCountdown from './FestiveCountdown';
 import SectionDecor from './SectionDecor';
-import { useSiteCampaign, THEME_COPY } from '../../hooks/useSiteCampaign';
+import { useSiteCampaign } from '../../hooks/useSiteCampaign';
 
 const inr = (n) => '₹' + Number(n || 0).toLocaleString('en-IN');
 
@@ -14,8 +14,7 @@ const inr = (n) => '₹' + Number(n || 0).toLocaleString('en-IN');
  * claim is written here. Prices shown are plain current prices ("From ₹X").
  */
 const GiftingSection = ({ section }) => {
-  const { can, themeKey } = useSiteCampaign();
-  const copy = THEME_COPY[themeKey] || {};
+  const { can, copy } = useSiteCampaign();
   const accents = can('sectionAccents');
 
   return (

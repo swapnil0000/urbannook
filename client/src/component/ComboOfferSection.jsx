@@ -3,7 +3,7 @@ import { useDispatch } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { addItem } from '../store/slices/cartSlice';
 import { useGetHomeComboOffersQuery } from '../store/api/userApi';
-import { useSiteCampaign, THEME_COPY } from '../hooks/useSiteCampaign';
+import { useSiteCampaign } from '../hooks/useSiteCampaign';
 import FestiveCountdown from './festive/FestiveCountdown';
 import SectionDecor from './festive/SectionDecor';
 import ComboBuilderSheet from './ComboBuilderSheet';
@@ -323,11 +323,10 @@ const OfferRow = ({ combo }) => {
 // the sale header (FestiveOfferBand) so sale + price drops + combos are one section.
 const ComboOfferSection = ({ title, subtitle, lead }) => {
   const { data, isLoading } = useGetHomeComboOffersQuery();
-  const { active, can, themeKey } = useSiteCampaign();
+  const { active, can, copy } = useSiteCampaign();
   const combos = data?.data?.combos || [];
 
   const festive = active && can('sectionAccents');
-  const copy = THEME_COPY[themeKey] || {};
   const n = combos.length;
 
   if (isLoading) return null;
