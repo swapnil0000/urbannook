@@ -549,3 +549,19 @@ franchise goes in `FRANCHISE_TERMS` in the same file - never a character name,
 that is what brings the one-character-returns-the-franchise bug back. A new
 character in an existing franchise is one keyword in `series.js` and needs
 nothing here.
+
+## 2026-12-16 - Blog "Shop the pieces" grid shows the exact variants (branch `fix/blog-shop-variant-cards`)
+
+- **Bug:** the grid at the bottom of a blog post rendered one card per linked *product* with that product's
+  **first variant** (`UnProductCard`). All figures are one product, so every figure story (Carnage, Itachi,
+  Sukuna…) showed the Zoro Asura statue at ₹8,499; LED katana stories showed the Vergil LED katana, wooden ones
+  Vergil wooden. 64 of 72 posts showed a card the story was not about.
+- **Now:** the grid uses the same picks as the strip, sidebar, end card and sticky bar
+  (`client/src/pages/blog/blogPicks.js`, `toPicks`), up to 16: the variants in the post's `skus`, in the order
+  the post lists them, then the first in-stock variant of any linked product with no listed SKU. Each card has
+  the variant's photo, name, price and MRP, links to `/product/<id>/<SKU>`, and shows "Out of stock" when it is.
+  The picks also now follow the post's `skus` order (before: product order, then variant order).
+- **Analytics:** `select_item` from the grid (placement `shop`) now carries `sku`, `item_variant` and `price` of
+  the clicked variant, and the grid's `view_item_list` lists the shown variants (before: product id and name
+  only). Same event names, list id and placements; no change to `analytics.js`.
+- Test: `client/src/pages/blog/__tests__/blogPicks.test.js`.
