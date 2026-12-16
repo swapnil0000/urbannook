@@ -81,4 +81,18 @@ describe("GET /api/v1/blog/:slug", () => {
     await request(app).get("/api/v1/blog/draft-post").expect(404);
     await request(app).get("/api/v1/blog/nope").expect(404);
   });
+
+  it("hides scheduled posts (publishedAt in the future) until their time", async () => {
+    await BlogPost.collection.insertOne({ slug: "scheduled", title: "Comic Con dates", status: "published",
+      publishedAt: new Date(Date.now() + 3 * 864e5), contentHtml: "<p>soon</p>" });
+    apiCache.clear();
+    const list = await request(app).get("/api/v1/blog").expect(200);
+    expect(list.body.data.map((p) => p.slug)).not.toContain("scheduled");
+    await request(app).get("/api/v1/blog/scheduled").expect(404);
+    await BlogPost.collection.updateOne({ slug: "scheduled" }, { $set: { publishedAt: new Date(Date.now() - 60_000) } });
+    apiCache.clear();
+    const after = await request(app).get("/api/v1/blog").expect(200);
+    expect(after.body.data.map((p) => p.slug)).toContain("scheduled");
+    await request(app).get("/api/v1/blog/scheduled").expect(200);
+  });
 });
