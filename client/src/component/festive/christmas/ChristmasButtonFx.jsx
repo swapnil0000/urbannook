@@ -39,16 +39,22 @@ const ChristmasButtonFx = () => {
     };
     document.addEventListener('click', onClick, true);
 
+    // the button being tapped, so Santa can fly over it (this listener runs before the button's own handler)
+    let tapped = null;
+    const onTap = (e) => { tapped = e.target instanceof Element ? e.target.closest('button, a') : null; };
+    document.addEventListener('click', onTap, true);
+
     let flying = false;
     const checkoutFx = (go) => {
       if (flying) return; // a second tap while Santa is in the air changes nothing
       flying = true;
-      santaThen(() => { flying = false; go(); });
+      santaThen(() => { flying = false; go(); }, tapped);
     };
     window.__unCheckoutFx = checkoutFx;
     return () => {
       cancelled = true;
       document.removeEventListener('click', onClick, true);
+      document.removeEventListener('click', onTap, true);
       if (window.__unCheckoutFx === checkoutFx) delete window.__unCheckoutFx;
     };
   }, [enabled, celebrate]);

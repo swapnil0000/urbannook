@@ -44,7 +44,8 @@ export const loadGarland = () => afterPageLoad().then(() => loadScript(GARLAND_S
 // at once (delay 0), never come back (every is far off) and is taken away when its flight is over. It is lifted
 // above the cart drawer (z 9999), which would otherwise hide it.
 const SANTA_FLIGHT_SECONDS = 7;
-export const flySanta = async (seconds = SANTA_FLIGHT_SECONDS) => {
+// `topPercent`: how far down the screen the sleigh flies (percent of the height); the default is high up
+export const flySanta = async (seconds = SANTA_FLIGHT_SECONDS, topPercent = 12) => {
   try { await loadXmas({ now: true }); } catch { return false; }
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false; // <xmas-santa> itself stays on the ground then
   if (document.querySelector('xmas-santa[data-once]')) return false; // one sleigh in the air at a time
@@ -54,7 +55,7 @@ export const flySanta = async (seconds = SANTA_FLIGHT_SECONDS) => {
   el.setAttribute('delay', '0');
   el.setAttribute('every', '99999');
   el.setAttribute('duration', String(seconds));
-  el.setAttribute('top', '12');
+  el.setAttribute('top', String(topPercent));
   el.style.cssText = '--xmas-santa-z:10001;--xmas-santa-size:190px';
   document.body.appendChild(el);
   setTimeout(() => el.remove(), (seconds + 3) * 1000);
@@ -65,10 +66,20 @@ export const flySanta = async (seconds = SANTA_FLIGHT_SECONDS) => {
 // script not loaded) `go` happens at once, so a shopper is never held up by decoration.
 const CHECKOUT_FLIGHT_SECONDS = 2.6;
 const FLIGHT_START_WAIT_MS = 1200; // the effect script (a small file) is not up by then: skip the flight, never keep a buyer waiting
-export const santaThen = async (go) => {
-  const flew = await Promise.race([flySanta(CHECKOUT_FLIGHT_SECONDS), new Promise((r) => setTimeout(() => r(false), FLIGHT_START_WAIT_MS))]);
+// `button`: the checkout button that was tapped. The sleigh flies just above it and the button gets stars, snow and a glow.
+export const santaThen = async (go, button) => {
+  const rect = button?.isConnected ? button.getBoundingClientRect() : null;
+  const topPercent = rect ? Math.min(90, Math.max(5, ((rect.top - 40) / window.innerHeight) * 100)) : 12;
+  const flew = await Promise.race([flySanta(CHECKOUT_FLIGHT_SECONDS, topPercent), new Promise((r) => setTimeout(() => r(false), FLIGHT_START_WAIT_MS))]);
   if (!flew) { go(); return; }
-  playXmas('snow', { x: window.innerWidth / 2, y: 70 });
+  const at = rect ? { x: rect.left + rect.width / 2, y: rect.top } : { x: window.innerWidth / 2, y: 70 };
+  playXmas('snow', at);
+  if (rect) {
+    button.classList.add('xm-btn-glow');
+    setTimeout(() => playXmas('stars', at), 700); // as the sleigh passes over the button
+    setTimeout(() => playXmas('stars', { x: rect.left + rect.width * 0.8, y: rect.top + rect.height / 2 }), 1100);
+    setTimeout(() => button.classList.remove('xm-btn-glow'), CHECKOUT_FLIGHT_SECONDS * 1000);
+  }
   setTimeout(go, CHECKOUT_FLIGHT_SECONDS * 1000 + 100);
 };
 

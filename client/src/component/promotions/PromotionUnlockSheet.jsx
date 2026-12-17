@@ -74,7 +74,7 @@ const offerBadge = (product) => {
 // `fill`: the card takes its grid cell (3 options shown side by side, no swiping)
 const RecommendationCard = ({ product, onAdd, isAdding, isBusy, isSingle, fill = false, xm = false }) => (xm ? (
   // Christmas: the picture in a small red card (as in the cart's offer box), name and price under it
-  <article className={`h-full min-w-0 shrink-0 ${isSingle ? "flex w-full gap-3" : fill ? "w-full" : "w-[calc((100vw-52px)/2.1)] min-w-[124px] max-w-[152px] sm:w-[148px]"}`}>
+  <article className={`h-full min-w-0 shrink-0 ${isSingle ? "flex w-full gap-3" : fill ? "w-full" : "w-[104px]"}`}>
     <div className={`xmo-rec-frame ${isSingle ? "xmo-rec-single" : ""}`}>
       {offerBadge(product) && <span className="xmo-rec-badge">{offerBadge(product)}</span>}
       {product.image ? <img src={product.image} alt={product.productName} loading="lazy" /> : null}
@@ -531,7 +531,7 @@ const PromotionUnlockSheet = () => {
           </div>
         )}
         <div
-          className={`mx-auto h-1 w-11 shrink-0 md:invisible ${xm ? "mt-3 bg-ink/15 sm:mt-2.5" : festive && justUnlocked ? "mt-4 bg-ink/15" : festive ? "mt-4 bg-paper/30 sm:mt-4" : "mt-3 bg-ink/15 sm:mt-2.5"}`}
+          className={`h-1 w-11 shrink-0 md:invisible ${xm ? "absolute left-1/2 top-1.5 z-50 -translate-x-1/2 bg-[#fde0c4]/55" : "mx-auto"} ${xm ? "" : festive && justUnlocked ? "mt-4 bg-ink/15" : festive ? "mt-4 bg-paper/30 sm:mt-4" : "mt-3 bg-ink/15 sm:mt-2.5"}`}
           onTouchStart={(event) => { touchStartRef.current = event.touches[0]?.clientY ?? null; }}
           onTouchEnd={(event) => {
             if (touchStartRef.current != null && event.changedTouches[0]?.clientY - touchStartRef.current > 80) close(true);
@@ -543,7 +543,7 @@ const PromotionUnlockSheet = () => {
           type="button"
           onClick={() => close(true)}
           aria-label="Dismiss offer"
-          className={`absolute right-4 z-40 grid h-9 w-9 place-items-center border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${festive && !justUnlocked ? "top-5 border-paper/35 text-paper hover:bg-white/10" : festive ? "top-5 border-hair text-ink hover:bg-surface" : "top-4 border-hair text-ink hover:bg-surface"}`}
+          className={`absolute right-4 z-40 grid h-9 w-9 place-items-center border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${xm ? "top-[9px] border-[#fde0c4]/50 text-[#fde0c4] hover:bg-white/10" : festive && !justUnlocked ? "top-5 border-paper/35 text-paper hover:bg-white/10" : festive ? "top-5 border-hair text-ink hover:bg-surface" : "top-4 border-hair text-ink hover:bg-surface"}`}
         >
           <i className="fa-solid fa-xmark text-sm" aria-hidden="true" />
         </button>
@@ -597,7 +597,7 @@ const PromotionUnlockSheet = () => {
         ) : (
           <div className="un-scroll min-h-0 overflow-y-auto bg-paper px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-4 sm:px-7">
             <div
-              className={`sticky -top-4 z-30 -mx-5 -mt-4 mb-3 px-5 pb-4 pt-1 sm:-mx-7 sm:px-7 ${festive ? "" : "bg-paper border-b border-hair"}`}
+              className={`sticky -top-4 z-30 -mx-5 -mt-4 mb-3 px-5 sm:-mx-7 sm:px-7 ${xm ? "flex min-h-[54px] items-center py-3" : "pb-4 pt-1"} ${festive ? "" : "bg-paper border-b border-hair"}`}
               style={xm ? { background: "#92071a" } : festive ? { background: "radial-gradient(70% 120% at 50% -10%, rgb(var(--gl-brand) / 0.28), transparent 70%), rgb(var(--gl-ink))" } : undefined}
             >
 
@@ -640,7 +640,7 @@ const PromotionUnlockSheet = () => {
                 sideways through its own eligible products. */}
             {/* at checkout: free gift first (people missed it at the bottom), then the offers */}
             {checkoutMode && (
-              <div className="mt-4 empty:hidden">
+              <div className={`${xm ? "mt-3" : "mt-4"} empty:hidden`}>
                 <GiftClaimList />
               </div>
             )}
@@ -663,13 +663,14 @@ const PromotionUnlockSheet = () => {
                 ))}
               </div>
             )}
-            {checkoutMode && rows.length > 0 && <p className={`mt-5 text-[15px] font-extrabold text-ink ${xm ? "xmo-sheet-sub" : "font-archivo"}`}>More offers</p>}
+            {checkoutMode && !xm && rows.length > 0 && <p className={`mt-5 text-[15px] font-extrabold text-ink ${xm ? "xmo-sheet-sub" : "font-archivo"}`}>More offers</p>}
             {rows.map((row, rowIndex) => {
               const items = row.recommendedProducts || [];
               return (
-                <div key={row.id} data-offer-row className={`overflow-hidden ${xm ? "xmo-panel" : "rounded-xl border border-hair bg-white p-3 shadow-sm"} ${rowIndex === 0 ? "mt-3" : "mt-4"}`}>
-                  <div className="mb-3 flex items-end justify-between gap-3">
+                <div key={row.id} data-offer-row className={`overflow-hidden ${xm ? "xmo-panel" : "rounded-xl border border-hair bg-white p-3 shadow-sm"} ${rowIndex === 0 || xm ? "mt-3" : "mt-4"}`}>
+                  <div className={`${xm ? "mb-2.5 min-h-[28px] items-center" : "mb-3 items-end"} flex justify-between gap-3`}>
                     <div className="min-w-0">
+                      {xm ? (row.title ? <p className="xmo-panel-title">{row.title}</p> : null) : (<>
                       <p className="truncate text-[10px] font-extrabold uppercase tracking-[0.13em] text-brand">
                         {row.title || "Complete your offer"}
                       </p>
@@ -685,6 +686,7 @@ const PromotionUnlockSheet = () => {
                           </p>
                         ) : null;
                       })()}
+                      </>)}
                     </div>
                     {items.length > 3 && (
                       // our own scroll control instead of the browser's scrollbar
@@ -700,16 +702,16 @@ const PromotionUnlockSheet = () => {
                     )}
                   </div>
                   {/* up to 3 options sit side by side (Single / Double / Triple stand all visible, none hidden off-screen) */}
-                  <div className={`pb-1 ${items.length === 1 ? "flex" : items.length <= 3 ? `grid gap-2 ${items.length === 2 ? "grid-cols-2" : "grid-cols-3"}` : "flex gap-3 snap-x snap-mandatory overflow-x-auto overscroll-x-contain px-1 scrollbar-hide"}`} aria-label="Eligible products">
+                  <div className={`pb-1 ${items.length === 1 ? "flex" : items.length <= 3 && !xm ? `grid gap-2 ${items.length === 2 ? "grid-cols-2" : "grid-cols-3"}` : "flex gap-3 snap-x snap-mandatory overflow-x-auto overscroll-x-contain px-1 scrollbar-hide"}`} aria-label="Eligible products">
                     {items.map((product) => (
-                      <div key={`${row.id}-${product.productId}-${product.sku || ""}`} className={items.length > 3 ? "shrink-0 snap-start" : "w-full min-w-0"}>
+                      <div key={`${row.id}-${product.productId}-${product.sku || ""}`} className={items.length > 3 || (xm && items.length > 1) ? "shrink-0 snap-start" : "w-full min-w-0"}>
                         <RecommendationCard
                           product={product}
                           onAdd={handleAdd}
                           isAdding={addingProductId === `${product.productId}:${product.sku || ""}`}
                           isBusy={Boolean(addingProductId)}
                           isSingle={items.length === 1}
-                          fill={items.length > 1 && items.length <= 3}
+                          fill={items.length > 1 && items.length <= 3 && !xm}
                           xm={xm}
                         />
                       </div>
@@ -735,10 +737,12 @@ const PromotionUnlockSheet = () => {
               if (!cards.length) return null;
               return (
                 <div key={`more-${row.id}`} data-offer-row className={`mt-4 overflow-hidden ${xm ? "xmo-panel" : "rounded-xl border border-hair bg-white p-3 shadow-sm"}`}>
+                  {xm ? (row.title ? <p className="xmo-panel-title mb-2.5">{row.title}</p> : null) : (<>
                   <p className="text-[10px] font-extrabold uppercase tracking-[0.13em] text-brand">{row.title}</p>
                   <p className="mt-0.5 text-sm font-bold text-ink">Add 1 more {nounOf(cards[0].productName)} to get 1 more {(row.rewardLabel || "").trim().split(/\s+/).pop() || "reward"} FREE</p>
                   {row.rewardLabel && <p className="mt-0.5 text-[12px] text-muted">Every {nounOf(cards[0].productName)} unlocks one {row.rewardLabel.replace(/^FREE\s+/i, "")}.</p>}
-                  <div className="mt-3 flex gap-3 snap-x snap-mandatory overflow-x-auto overscroll-x-contain px-1 pb-1 scrollbar-hide" aria-label="Eligible products">
+                  </>)}
+                  <div className={`${xm ? "" : "mt-3"} flex gap-3 snap-x snap-mandatory overflow-x-auto overscroll-x-contain px-1 pb-1 scrollbar-hide`} aria-label="Eligible products">
                     {cards.map((product) => (
                       <div key={`${row.id}-${product.sku}`} className="shrink-0 snap-start">
                         <RecommendationCard product={product} onAdd={handleAdd} isAdding={addingProductId === `${product.productId}:${product.sku || ""}`} isBusy={Boolean(addingProductId)} xm={xm} />
@@ -749,7 +753,7 @@ const PromotionUnlockSheet = () => {
               );
             })}
             {addError && <p className="mt-3 border border-brand/20 bg-brand/5 px-3 py-2 text-xs font-semibold text-brand" role="alert">{addError}</p>}
-            <p className={`mt-4 text-center text-[11px] leading-relaxed text-muted`}>Offer applies after eligible items are in your cart. Final total is confirmed at checkout.</p>
+            {!xm && <p className={`mt-4 text-center text-[11px] leading-relaxed text-muted`}>Offer applies after eligible items are in your cart. Final total is confirmed at checkout.</p>}
           </div>
         )}
         {/* checkout lives OUTSIDE the scrolling list (footer of the sheet), so it never covers products */}

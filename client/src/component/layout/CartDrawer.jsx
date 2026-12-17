@@ -23,6 +23,7 @@ import { requestCheckout } from '../../utils/checkoutIntent';
 import GiftClaimList from '../promotions/GiftClaimList';
 import { CartFall, ChristmasOfferBox } from '../festive/christmas/ChristmasOffers';
 import { useChristmasOffers } from '../festive/christmas/useChristmasOffers';
+import '../festive/christmas/christmasPdp.css';
 import ManualOfferList from '../promotions/ManualOfferList';
 import { CartGiftProgress } from '../offers/CartValueGift';
 import { useCartPromotions } from '../../hooks/useCartPromotions';
@@ -172,6 +173,18 @@ const CartDrawer = ({ isOpen, onClose }) => {
 
   if (!mounted && !isOpen) return null;
 
+  // offers the shopper can still take: other live offers, apply-yourself offers, free gifts to claim
+  const giftBlocks = (
+    <>
+      {/* Other active Promotion V2 offers - renders nothing when none apply */}
+      <CartGiftProgress promotions={cartPromotions} className="mb-3" />
+      {/* offers the shopper applies themselves (e.g. ₹100 off): Apply / Remove */}
+      <ManualOfferList promotions={cartPromotions} className="mb-3" />
+      {/* free gifts: claim card, then a FREE GIFT line once claimed - never added automatically */}
+      <GiftClaimList className="mb-3" />
+    </>
+  );
+
   // Promotion V2 returns a server-calculated product discount preview. Gift
   // wrap still adds the Admin-configured amount charged at checkout.
   const giftWrapOffer = giftWrapOfferRes?.data;
@@ -210,6 +223,66 @@ const CartDrawer = ({ isOpen, onClose }) => {
                   const priceLine = promotionPricing?.lines?.find((line) =>
                     line.productId === String(itemId) &&
                     (line.selectedVariant || 'N/A') === (item.selectedVariant || 'N/A'));
+
+                  if (christmasOffers) {
+                    // Christmas: one tight row - picture, the variant's own name, then quantity on the left and the price on the right, on one line
+                    const shownName = variant || displayName;
+                    const lineTotal = priceLine?.lineTotal ?? rawLineTotal;
+                    return (
+                      <div key={`${itemId}-${item.selectedVariant || 'N/A'}`} className="xm-cart-row flex items-center gap-2.5 py-2 first:pt-0">
+                        <button
+                          onClick={() => { onClose(); navigate(`/product/${item.productId || itemId}`); }}
+                          className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-hair bg-surface"
+                          aria-label={`View ${shownName}`}
+                        >
+                          <Suspense fallback={<div className="h-full w-full animate-pulse bg-hair" />}>
+                            <OptimizedImage src={item.image || '/placeholder.jpg'} alt={shownName} className="h-full w-full object-cover" loading="lazy" />
+                          </Suspense>
+                        </button>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-start justify-between gap-2">
+                            <h4
+                              className="line-clamp-1 cursor-pointer text-[13px] font-bold leading-snug transition-colors hover:text-brand"
+                              onClick={() => { onClose(); navigate(`/product/${item.productId || itemId}`); }}
+                            >
+                              {shownName}
+                            </h4>
+                            <button
+                              onClick={() => handleRemoveItem(itemId, item.selectedVariant, item.mongoId)}
+                              aria-label="Remove item"
+                              className="-mr-1 -mt-0.5 shrink-0 p-1 text-faint transition-colors hover:text-brand"
+                              title="Remove"
+                            >
+                              <i className="fa-regular fa-trash-can text-xs" />
+                            </button>
+                          </div>
+                          <div className="mt-1 flex items-center justify-between gap-2">
+                            <div className="flex h-6 items-center rounded-full border border-hair">
+                              <button
+                                onClick={() => handleQuantityChange(itemId, item.selectedVariant, Math.max(0, itemQty - 1), item.mongoId, itemQty, item.image)}
+                                className="grid h-full w-6 place-items-center text-muted transition-colors hover:text-brand"
+                                aria-label="Decrease quantity"
+                              >
+                                <i className="fa-solid fa-minus text-[9px]" />
+                              </button>
+                              <span className="min-w-[18px] text-center text-xs font-bold tabular-nums">{itemQty}</span>
+                              <button
+                                onClick={() => handleQuantityChange(itemId, item.selectedVariant, itemQty + 1, item.mongoId, itemQty, item.image)}
+                                className="grid h-full w-6 place-items-center text-muted transition-colors hover:text-brand"
+                                aria-label="Increase quantity"
+                              >
+                                <i className="fa-solid fa-plus text-[9px]" />
+                              </button>
+                            </div>
+                            <p className="flex items-baseline gap-1.5 text-right">
+                              {priceLine?.savings > 0 && <s className="text-[11px] font-semibold text-muted">₹{priceLine.originalLineTotal.toLocaleString('en-IN')}</s>}
+                              <b className={`text-sm font-extrabold ${priceLine?.savings > 0 ? 'text-brand' : ''}`}>₹{lineTotal.toLocaleString('en-IN')}</b>
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  }
 
                   return (
                     <div key={`${itemId}-${item.selectedVariant || 'N/A'}`} className="flex gap-3 py-3 first:pt-0">
@@ -373,12 +446,7 @@ const CartDrawer = ({ isOpen, onClose }) => {
             <>
               {/* Free-shipping threshold nudge - hidden unless admin's promotion is on */}
               <OfferProgress location="cart" className="mb-3" fallback={<FreeShippingStrip cartTotal={subtotal} variant="compact" className="mb-3" />} />
-              {/* Other active Promotion V2 offers - renders nothing when none apply */}
-              <CartGiftProgress promotions={cartPromotions} className="mb-3" />
-              {/* offers the shopper applies themselves (e.g. ₹100 off): Apply / Remove */}
-              <ManualOfferList promotions={cartPromotions} className="mb-3" />
-              {/* free gifts: claim card, then a FREE GIFT line once claimed - never added automatically */}
-              <GiftClaimList className="mb-3" />
+              {!christmasOffers && giftBlocks}
               <div className="divide-y divide-hair">
                 {/* Offers grouped with what unlocked them: "because you added → you get" */}
                 {offerGroups.groups.map(({ promo, savings, triggers, rewards }) => (christmasOffers ? (
@@ -389,14 +457,8 @@ const CartDrawer = ({ isOpen, onClose }) => {
                         {promo.prepaidOnly && <span> · on online payment</span>}
                       </p>
                     )}
-                    {triggers.length > 0 && (
-                      <>
-                        <p className="xmo-group-label">Because you added</p>
-                        <div className="divide-y divide-hair">{triggers.map(renderItem)}</div>
-                      </>
-                    )}
-                    <p className="xmo-group-label">You get</p>
-                    <div className="divide-y divide-hair">{rewards.map(renderItem)}</div>
+                    {/* the items that unlocked the offer, then what it gives - no sub-headings: the rows speak for themselves */}
+                    <div className="divide-y divide-hair">{[...triggers, ...rewards].map(renderItem)}</div>
                   </ChristmasOfferBox>
                 ) : (
                   <section key={promo.id} className="mb-3 overflow-hidden rounded-xl border border-ink/15 bg-white shadow-sm" aria-label={`Offer: ${promo.title}`}>
@@ -431,6 +493,8 @@ const CartDrawer = ({ isOpen, onClose }) => {
               {/* offers still to finish ("pick a pen stand for ₹150") come AFTER the cart's own items:
                   above them, a 4-option picker pushed the lamp the shopper just added off the screen */}
               <PromotionBannerList promotions={pendingPromotions} pricing={promotionPricing} className="mt-3" />
+              {/* Christmas: the gift and offer options sit under the items, not above them */}
+              {christmasOffers && <div className="mt-3">{giftBlocks}</div>}
             </>
           )}
         </div>
@@ -438,17 +502,31 @@ const CartDrawer = ({ isOpen, onClose }) => {
         {/* --- FOOTER (CHECKOUT) --- */}
         {cartItems?.length > 0 && (
           <div className="px-4 pt-2.5 pb-3 sm:px-5 sm:pt-3 sm:pb-4 border-t border-hair shrink-0 shadow-[0_-8px_20px_-14px_rgba(0,0,0,0.25)]">
-            <ShipsWithinNote className="mb-2 sm:mb-3" />
+            {!christmasOffers && <ShipsWithinNote className="mb-2 sm:mb-3" />}
 
             {/* Subtotal / shipping / total folded into one block: the total
                 is what matters, the breakdown sits on one line under it. */}
             {/* Total, its amount right under it, then the breakdown */}
             <div className="mb-3 sm:mb-4">
-              <p className="text-[12px] font-semibold uppercase tracking-wide text-muted">Total</p>
-              <div className="mt-0.5 flex items-baseline justify-between gap-3">
-                <span className="text-2xl font-extrabold tabular-nums text-ink">₹{(Number(subtotal) || 0).toLocaleString('en-IN')}</span>
-                {promotionSavings > 0 && <span className="rounded-full bg-save/10 px-2.5 py-1 text-[12px] font-extrabold text-save">You save ₹{promotionSavings.toLocaleString('en-IN')}</span>}
-              </div>
+              {christmasOffers ? (
+                <>
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-[12px] font-semibold uppercase tracking-wide text-muted">Total</p>
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      {promotionSavings > 0 && <span className="whitespace-nowrap rounded-full bg-save/10 px-2.5 py-1 text-[12px] font-extrabold text-save">You save ₹{promotionSavings.toLocaleString('en-IN')}</span>}
+                      <span className="text-2xl font-extrabold tabular-nums text-ink">₹{(Number(subtotal) || 0).toLocaleString('en-IN')}</span>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="text-[12px] font-semibold uppercase tracking-wide text-muted">Total</p>
+                  <div className="mt-0.5 flex items-baseline justify-between gap-3">
+                    <span className="text-2xl font-extrabold tabular-nums text-ink">₹{(Number(subtotal) || 0).toLocaleString('en-IN')}</span>
+                    {promotionSavings > 0 && <span className="rounded-full bg-save/10 px-2.5 py-1 text-[12px] font-extrabold text-save">You save ₹{promotionSavings.toLocaleString('en-IN')}</span>}
+                  </div>
+                </>
+              )}
               <div className="mt-1.5 space-y-0.5 text-[12px] text-muted">
                 <p className="flex justify-between"><span>Subtotal</span><span className="tabular-nums">₹{(Number(subtotal) || 0).toLocaleString('en-IN')}</span></p>
                 {promotionSavings > 0 && <p className="flex justify-between"><span>Original price</span><span className="tabular-nums line-through">₹{((promotionPricing?.subtotal ?? totalAmount) + giftWrapAmount).toLocaleString('en-IN')}</span></p>}
@@ -460,7 +538,7 @@ const CartDrawer = ({ isOpen, onClose }) => {
                 only while at least one public coupon is live (same rule as
                 checkout's coupon entry: no coupon, no promise of one). */}
             <div className="relative">
-              {hasLiveCoupons && <div className="absolute left-4 -top-3 z-10 overflow-visible rounded-lg bg-gradient-to-br from-[#e6322a] via-[#d30505] to-[#7a0000] px-3 py-1.5 border border-[#ffffff33]" style={{ boxShadow: '0 4px 12px rgba(211,5,5,0.45), 0 1px 3px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.35)' }}>
+              {hasLiveCoupons && <div className={`absolute left-4 -top-3 z-10 overflow-visible rounded-lg px-3 py-1.5 border ${christmasOffers ? 'xm-coupon-badge' : 'bg-gradient-to-br from-[#e6322a] via-[#d30505] to-[#7a0000] border-[#ffffff33]'}`} style={christmasOffers ? undefined : { boxShadow: '0 4px 12px rgba(211,5,5,0.45), 0 1px 3px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.35)' }}>
                 <span className="un-coupon-star" style={{ top: '-9px', right: '10px', fontSize: '10px', color: '#ffd23f' }} aria-hidden="true">
                   <i className="fa-solid fa-star" />
                 </span>
@@ -472,7 +550,7 @@ const CartDrawer = ({ isOpen, onClose }) => {
                 </span>
                 <div className="relative z-[1] overflow-hidden rounded-lg">
                   <span className="relative z-[1] flex items-center">
-                    <span className="text-[8px] font-bold text-white uppercase tracking-wide whitespace-nowrap">
+                    <span className={`text-[8px] font-bold uppercase tracking-wide whitespace-nowrap ${christmasOffers ? 'text-[#5b1c24]' : 'text-white'}`}>
                       Avail Coupons at Checkout
                     </span>
                   </span>
@@ -485,10 +563,11 @@ const CartDrawer = ({ isOpen, onClose }) => {
               </div>}
               <button
                 onClick={handleCheckout}
-                className="gl-press relative z-0 w-full h-12 bg-ink text-white rounded-xl font-bold uppercase tracking-[0.15em] text-[10px] hover:bg-brandHi transition-colors flex items-center justify-center gap-2 px-6"
+                data-checkout-btn=""
+                className={`gl-press relative z-0 w-full h-12 text-white rounded-xl font-bold uppercase tracking-[0.15em] text-[10px] transition-colors flex items-center justify-center gap-2 px-6 ${christmasOffers ? 'xm-checkout-btn' : 'bg-ink hover:bg-brandHi'}`}
               >
                   <span>Proceed to Checkout</span>
-                  <i className="fa-solid fa-arrow-right-long"></i>
+                  <i className={`fa-solid ${christmasOffers ? 'fa-gift' : 'fa-arrow-right-long'}`}></i>
               </button>
             </div>
             {/* Trust line - secure checkout + partial COD on one row */}

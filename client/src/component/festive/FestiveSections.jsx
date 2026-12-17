@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import ComboOfferSection from '../ComboOfferSection';
 import FestiveCountdown from './FestiveCountdown';
 import SectionDecor from './SectionDecor';
@@ -11,8 +11,8 @@ import { afterPageLoad } from './christmas/afterLoad';
 // (fetched only after the page has loaded, and its place is held meanwhile so nothing jumps when it arrives)
 const ChristmasBox = lazy(() => afterPageLoad().then(() => import('./christmas/campaign/ChristmasCampaign')).then((m) => ({ default: m.ChristmasBox })));
 const BoxPlaceholder = ({ tall }) => (
-  <div className="mx-auto w-full max-w-[390px] px-[13px] py-[16px] md:max-w-[720px]" aria-hidden="true">
-    <div className={`rounded-[14px] bg-[#f1d8ba] ${tall ? 'aspect-[364/456] md:aspect-[694/422]' : 'aspect-[688/242]'}`} />
+  <div className="mx-auto w-full max-w-[520px] px-2 py-[16px] md:max-w-[960px] md:px-[13px]" aria-hidden="true">
+    <div style={{ '--xm-ph': 'calc((min(100vw, 520px) - 16px) * 0.3517 + 104px + 2 * min((min(100vw, 520px) - 66px) / 3, 124px))' }} className={`rounded-[14px] bg-[#f1d8ba] ${tall ? 'h-[var(--xm-ph)] md:h-auto md:aspect-[934/507]' : 'aspect-[688/242]'}`} />
   </div>
 );
 
@@ -86,13 +86,14 @@ const GiftingSection = ({ section }) => {
 const FestiveSections = ({ lead }) => {
   const { active, sections, page, themeKey, can } = useSiteCampaign();
   const cards = useChristmasCards(); // the live offers, as the cards of the Christmas box
+  const navigate = useNavigate();
   // Christmas draws its own box in the slot of the sale header + combo offers.
   const christmasBox = active && page === 'home' && themeKey === 'christmas' && can('sectionAccents');
   const list = active && page === 'home' ? sections : [];
   // Combo Offers always renders under one key, so it stays mounted when the campaign answer arrives late.
   const comboAt = list.findIndex((x) => x.type === 'combos');
   // The box stands alone: no "Gift Picks" (or any other admin section) under it.
-  if (christmasBox) return <Suspense fallback={<BoxPlaceholder tall={cards.length > 0} />}><ChristmasBox cards={cards} /></Suspense>;
+  if (christmasBox) return <Suspense fallback={<BoxPlaceholder tall={cards.length > 0} />}><ChristmasBox cards={cards} onSanta={() => navigate('/offers')} /></Suspense>;
   const offers = (props) => <ComboOfferSection key="combos" {...props} />;
   const items = list.map((s, i) => (s.type === 'combos'
     ? offers({ title: s.title, subtitle: s.subtitle, lead: i === comboAt ? lead : undefined })

@@ -1,5 +1,7 @@
 import { useSiteCampaign } from '../../hooks/useSiteCampaign';
 import { useCountdown } from './FestiveCountdown';
+import { useChristmasOffers } from './christmas/useChristmasOffers';
+import './christmas/christmasPdp.css';
 
 const pad = (n) => String(n).padStart(2, '0');
 const endLabel = (ms) => new Date(ms).toLocaleString('en-IN', {
@@ -15,6 +17,7 @@ const endLabel = (ms) => new Date(ms).toLocaleString('en-IN', {
 const SaleDealBox = ({ className = '' }) => {
   const { active, can, countdownLabel, endsAtMs } = useSiteCampaign();
   const t = useCountdown({ seconds: true });
+  const christmas = useChristmasOffers(); // Christmas: crimson instead of black
   if (!active || !can('countdown') || !t.visible) return null;
 
   const tile = (v, l) => (
@@ -26,8 +29,8 @@ const SaleDealBox = ({ className = '' }) => {
 
   return (
     <section
-      className={`relative overflow-hidden rounded-xl bg-ink p-3.5 text-paper sm:p-4 ${className}`}
-      style={{ background: 'radial-gradient(90% 140% at 0% 0%, rgb(var(--gl-brand-hi) / 0.35), transparent 65%), rgb(var(--gl-ink))' }}
+      className={`relative overflow-hidden rounded-xl bg-ink p-3.5 text-paper sm:p-4 ${christmas ? 'xm-pdp-sale' : ''} ${className}`}
+      style={christmas ? undefined : { background: 'radial-gradient(90% 140% at 0% 0%, rgb(var(--gl-brand-hi) / 0.35), transparent 65%), rgb(var(--gl-ink))' }}
       aria-label={countdownLabel}
     >
       <div className="flex items-center justify-between gap-2">

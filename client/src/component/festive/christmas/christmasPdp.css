@@ -1,0 +1,25 @@
+/* Product page, Christmas only (the classes are added by useChristmasOffers()): the sale box and the offers list in the
+   same crimson and cream as the cart's offers box. Small on purpose: it is loaded with the product page. */
+.xm-pdp-sale { background: linear-gradient(135deg, #c53545, #9d2536) !important; border: 1px solid rgba(253, 224, 196, 0.35); border-radius: 14px !important; color: #fde0c4; }
+.xm-pdp-sale .bg-brand\/20 { background: rgba(253, 224, 196, 0.18) !important; }
+.xm-pdp-sale .bg-brand { background: #fde0c4 !important; }
+.xm-pdp-offers { padding: 12px !important; background: #f7e8d3 !important; border: 1px solid rgba(179, 48, 63, 0.35) !important; border-radius: 14px !important; box-shadow: 0 1px 4px rgba(90, 30, 40, 0.12); }
+.xm-pdp-offers .text-brand, .xm-pdp-offers .gl-lbl { color: #a3333c !important; }
+.xm-pdp-offers li { background: #fffaf3 !important; border: 1px solid rgba(179, 48, 63, 0.18); border-radius: 12px !important; }
+.xm-pdp-offers li img { border-radius: 10px !important; }
+.xm-pdp-offers li .text-ink { color: #5b1c24 !important; }
+.xm-pdp-offers li button { background: #c53545 !important; color: #fde0c4 !important; border-radius: 10px !important; }
+.xm-pdp-offers li button:hover { background: #d54051 !important; }
+.xm-pdp-offers > button { border-color: rgba(179, 48, 63, 0.4) !important; background: #fffaf3 !important; color: #5b1c24 !important; border-radius: 10px !important; }
+
+/* Cart: the Proceed to Checkout button - crimson, gold edge, a slow shine; while Santa flies over it, it glows */
+.xm-checkout-btn { position: relative; overflow: hidden; background: linear-gradient(135deg, #d54051, #9d2536) !important; border: 1.5px solid #f3c33b; color: #fde0c4 !important; box-shadow: 0 4px 14px rgba(143, 34, 49, 0.35); }
+.xm-checkout-btn:hover { background: linear-gradient(135deg, #e54d5f, #b02e40) !important; }
+.xm-checkout-btn::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 35%, rgba(255, 255, 255, 0.35) 50%, transparent 65%); transform: translateX(-120%); animation: xm-btn-shine 3.2s ease-in-out infinite; pointer-events: none; }
+@keyframes xm-btn-shine { 0%, 55% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+.xm-checkout-btn.xm-btn-glow { animation: xm-btn-glow 0.9s ease-in-out 3; }
+@keyframes xm-btn-glow { 0%, 100% { box-shadow: 0 4px 14px rgba(143, 34, 49, 0.35); } 50% { box-shadow: 0 0 0 3px rgba(243, 195, 59, 0.55), 0 0 22px 6px rgba(243, 195, 59, 0.7); transform: scale(1.02); } }
+@media (prefers-reduced-motion: reduce) { .xm-checkout-btn::after, .xm-checkout-btn.xm-btn-glow { animation: none; } }
+
+/* Cart: the "Avail Coupons at Checkout" tag is gold with dark red text, so it never blends into the crimson button below it */
+.xm-coupon-badge { background: linear-gradient(135deg, #ffe08a, #f3c33b 55%, #d99f1c); border-color: #fff3c4 !important; box-shadow: 0 4px 12px rgba(120, 80, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.6); }

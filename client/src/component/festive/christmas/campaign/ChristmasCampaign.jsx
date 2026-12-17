@@ -1,7 +1,7 @@
 /* eslint-disable */
 // Supplied design component, copied as delivered. Only the screen wrapper was split into
 // <ChristmasBox> and <SantaSearchBar>. Load it with React.lazy: the artwork is ~400 KB.
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { SANTA_FACE } from "../santaFace";
 
 /**
@@ -18,16 +18,16 @@ import { SANTA_FACE } from "../santaFace";
 /* ------------------------------------- the two pieces the storefront uses */
 
 /** The "Christmas is calling" box (the Santa-train scene + one card per live offer). */
-export function ChristmasBox({ cards = [] }) {
+export function ChristmasBox({ cards = [], onSanta }) {
   return (
-    <div className="xmas xm-box mx-auto w-full max-w-[390px] px-[13px] py-[16px] md:max-w-[720px] text-[#0b0c10] antialiased">
+    <div className="xmas xm-box mx-auto w-full max-w-[520px] px-2 py-[16px] md:max-w-[960px] md:px-[13px] text-[#0b0c10] antialiased">
       <style>{CSS}</style>
       <section
         aria-label="Christmas is calling"
         className="overflow-hidden rounded-b-[15.5px] rounded-t-[12.7px] bg-[#f1d8ba]"
       >
         <HeroScene />
-        {cards.length > 0 && <CategoryGrid cards={cards} />}
+        {cards.length > 0 && <CategoryGrid cards={cards} onSanta={onSanta} />}
       </section>
     </div>
   );
@@ -65,9 +65,9 @@ export function SantaSearchBar({ onSearch, onSanta }) {
           >
             <img src={IMG.santa} alt="" className="mt-[1.1px] h-[33.3px] w-[32.8px] rounded-[8px]" />
             <span className="ml-[4px] mt-[2.4px] text-[12px] font-[630] leading-[13.8px] tracking-[0.01em] text-[#b3303f]">
-              Secret
-              <br />
               Santa
+              <br />
+              Offers
             </span>
           </button>
         </div>
@@ -323,12 +323,36 @@ function Traced({ art }) {
 
 /* -------------------------------------------------- campaign: categories */
 
-function CategoryGrid({ cards }) {
+// A Santa tile (his picture only) that fills an empty place of the grid when there are too few offers to fill it
+const FILLERS = [{ key: "xm-gifts", title: ["Santa", "Gifts"], image: SANTA_FACE }];
+
+function CategoryGrid({ cards, onSanta }) {
   // two rows that swipe sideways on a phone, one centred row on a computer
+  const ref = useRef(null);
+  const [fillers, setFillers] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return undefined;
+    const measure = () => {
+      const wide = window.matchMedia("(min-width: 768px)").matches;
+      const cell = wide ? 124 : Math.min(124, (el.clientWidth - 24 - 26) / 3);
+      const columns = Math.max(1, Math.floor((el.clientWidth - (wide ? 34 : 24) + 13) / (cell + 13) + 0.001));
+      const rows = wide ? 1 : 2;
+      const lastRowGap = cards.length % rows ? rows - (cards.length % rows) : 0; // an odd count leaves a hole in the second row
+      setFillers(Math.max(0, Math.min(FILLERS.length, Math.max(columns * rows - cards.length, lastRowGap))));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [cards.length]);
   return (
-    <div className="no-scrollbar grid auto-cols-[112px] grid-flow-col grid-rows-2 gap-x-[13px] gap-y-[14px] overflow-x-auto px-[17px] pb-[16px] pt-[2px] overscroll-x-contain md:auto-cols-[124px] md:grid-rows-1 md:justify-center">
+    <div ref={ref} className="no-scrollbar grid auto-cols-[min(calc((100%_-_26px)/3),124px)] grid-flow-col grid-rows-2 gap-x-[13px] gap-y-[14px] overflow-x-auto px-3 pb-[16px] md:px-[17px] pt-[2px] overscroll-x-contain md:auto-cols-[124px] md:grid-rows-1 md:[justify-content:safe_center]">
       {cards.map((category) => (
         <CategoryCard key={category.key || category.title.join(" ")} {...category} />
+      ))}
+      {FILLERS.slice(0, fillers).map((tile) => (
+        <CategoryCard key={tile.key} title={tile.title} image={tile.image} onClick={onSanta} />
       ))}
     </div>
   );
