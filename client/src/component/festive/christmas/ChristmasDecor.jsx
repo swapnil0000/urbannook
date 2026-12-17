@@ -121,11 +121,12 @@ export const GiftBox = ({ className = '', size = 46, tone = 'berry', style }) =>
  * hangs over the top of the page like the string it replaces, so turning it
  * on or off never moves anything.
  * ---------------------------------------------------------------- */
-const Garland = () => {
+const Garland = ({ right = false }) => {
   useEffect(() => {
     loadGarland().catch(() => console.warn('Christmas garland script did not load'));
   }, []);
-  return <xmas-garland overlay="" aria-hidden="true" />;
+  // right: hangs only from the right part of the page (see christmas.css), so text on the left stays clear
+  return <xmas-garland overlay="" aria-hidden="true" class={right ? 'xm-garland-right' : undefined} />;
 };
 
 const TREE_AWAY_PX = 80; // scrolled further than this: the tree is gone
@@ -225,7 +226,7 @@ export const SnowFall = () => (
  * Mounted once by FestiveEffects, directly under <NewHeader/>.
  * ---------------------------------------------------------------- */
 export const ChristmasPageDecor = () => {
-  const { can, themeKey } = useSiteCampaign();
+  const { can, themeKey, page } = useSiteCampaign();
   // `headerAccent` and `sectionAccents` are SHARED switches — Diwali has them
   // too — so both have to be checked against the theme as well, or a Diwali
   // campaign would pull Christmas pieces onto the page.
@@ -268,7 +269,7 @@ export const ChristmasPageDecor = () => {
                 style={{ background: `linear-gradient(90deg, transparent, ${BULB}80, transparent)` }}
               />
             )}
-            {garland && <Garland />}
+            {garland && <Garland right={page !== 'home'} />}
           </div>
         </div>
       )}

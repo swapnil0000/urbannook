@@ -5,9 +5,16 @@ import FestiveCountdown from './FestiveCountdown';
 import SectionDecor from './SectionDecor';
 import { useSiteCampaign } from '../../hooks/useSiteCampaign';
 import { useChristmasCards } from './christmas/useChristmasCards';
+import { afterPageLoad } from './christmas/afterLoad';
 
 // ~400 KB of artwork: only fetched while a Christmas campaign shows it.
-const ChristmasBox = lazy(() => import('./christmas/campaign/ChristmasCampaign').then((m) => ({ default: m.ChristmasBox })));
+// (fetched only after the page has loaded, and its place is held meanwhile so nothing jumps when it arrives)
+const ChristmasBox = lazy(() => afterPageLoad().then(() => import('./christmas/campaign/ChristmasCampaign')).then((m) => ({ default: m.ChristmasBox })));
+const BoxPlaceholder = ({ tall }) => (
+  <div className="mx-auto w-full max-w-[390px] px-[13px] py-[16px] md:max-w-[720px]" aria-hidden="true">
+    <div className={`rounded-[14px] bg-[#f1d8ba] ${tall ? 'aspect-[364/456] md:aspect-[694/422]' : 'aspect-[688/242]'}`} />
+  </div>
+);
 
 const inr = (n) => '₹' + Number(n || 0).toLocaleString('en-IN');
 
@@ -85,7 +92,7 @@ const FestiveSections = ({ lead }) => {
   // Combo Offers always renders under one key, so it stays mounted when the campaign answer arrives late.
   const comboAt = list.findIndex((x) => x.type === 'combos');
   // The box stands alone: no "Gift Picks" (or any other admin section) under it.
-  if (christmasBox) return <Suspense fallback={null}><ChristmasBox cards={cards} /></Suspense>;
+  if (christmasBox) return <Suspense fallback={<BoxPlaceholder tall={cards.length > 0} />}><ChristmasBox cards={cards} /></Suspense>;
   const offers = (props) => <ComboOfferSection key="combos" {...props} />;
   const items = list.map((s, i) => (s.type === 'combos'
     ? offers({ title: s.title, subtitle: s.subtitle, lead: i === comboAt ? lead : undefined })

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useChristmasEffects, santaThen } from './xmasEffects';
+import { afterPageLoad } from './afterLoad';
 
 // the buttons that put something in the bag, by what they say ("Add to Cart", "Buy Now")
 const BAG_BUTTON = /^(add to cart|buy now)\b/i;
@@ -17,6 +18,14 @@ const ChristmasButtonFx = () => {
   const { celebrate, enabled } = useChristmasEffects();
   useEffect(() => {
     if (!enabled) return undefined;
+    // the sleigh picture (the biggest effect file) is fetched quietly once the page is idle, so the first flight is instant
+    let cancelled = false;
+    afterPageLoad().then(() => {
+      if (cancelled || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+      const img = new Image();
+      img.fetchPriority = 'low';
+      img.src = '/christmas/assets/santa-flight.webp';
+    });
     let last = 0;
     const onClick = (e) => {
       const btn = e.target instanceof Element ? e.target.closest('button, a') : null;
@@ -38,6 +47,7 @@ const ChristmasButtonFx = () => {
     };
     window.__unCheckoutFx = checkoutFx;
     return () => {
+      cancelled = true;
       document.removeEventListener('click', onClick, true);
       if (window.__unCheckoutFx === checkoutFx) delete window.__unCheckoutFx;
     };

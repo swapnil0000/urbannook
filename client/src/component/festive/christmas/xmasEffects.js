@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { useSiteCampaign } from '../../../hooks/useSiteCampaign';
+import { afterPageLoad } from './afterLoad';
 
 /*
  * Bridge to the supplied <xmas-magic> effects (/public/christmas/christmas.js):
@@ -34,16 +35,17 @@ const loadScript = (src, element) => {
 };
 
 /** christmas.js: <xmas-tree>, <xmas-santa>, <xmas-magic>. */
-export const loadXmas = () => loadScript(SCRIPT, 'xmas-magic');
+// `now`: the shopper just tapped something, so it must not wait for the page to finish loading
+export const loadXmas = ({ now = false } = {}) => (now ? loadScript(SCRIPT, 'xmas-magic') : afterPageLoad().then(() => loadScript(SCRIPT, 'xmas-magic')));
 /** garland.js: <xmas-garland>. */
-export const loadGarland = () => loadScript(GARLAND_SCRIPT, 'xmas-garland');
+export const loadGarland = () => afterPageLoad().then(() => loadScript(GARLAND_SCRIPT, 'xmas-garland'));
 
 // Santa's sleigh across the screen, once. <xmas-santa> normally repeats on a timer, so this one is told to start
 // at once (delay 0), never come back (every is far off) and is taken away when its flight is over. It is lifted
 // above the cart drawer (z 9999), which would otherwise hide it.
 const SANTA_FLIGHT_SECONDS = 7;
 export const flySanta = async (seconds = SANTA_FLIGHT_SECONDS) => {
-  try { await loadXmas(); } catch { return false; }
+  try { await loadXmas({ now: true }); } catch { return false; }
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false; // <xmas-santa> itself stays on the ground then
   if (document.querySelector('xmas-santa[data-once]')) return false; // one sleigh in the air at a time
   const el = document.createElement('xmas-santa');
@@ -73,7 +75,7 @@ export const santaThen = async (go) => {
 /** @param {'snow'|'stars'|'gift'|'bell'|'santa'} type @param {{x:number,y:number}} point viewport pixels */
 export const playXmas = async (type, point) => {
   if (type === 'santa') { await flySanta(); return; }
-  try { await loadXmas(); } catch { return; }
+  try { await loadXmas({ now: true }); } catch { return; }
   const el = document.createElement('xmas-magic');
   el.setAttribute('type', type);
   el.setAttribute('aria-hidden', 'true');

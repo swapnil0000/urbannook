@@ -13,6 +13,7 @@ import { buildNavMenu } from '../../utils/navMenu';
 import NavDropdown from './NavDropdown';
 import MobileNavAccordion from './MobileNavAccordion';
 import { useSiteCampaign } from '../../hooks/useSiteCampaign';
+import { afterPageLoad } from '../festive/christmas/afterLoad';
 
 /* Labels the team already uses. Anything new falls back to the admin's own
    category name - better a plain "Decor" than an invented "Decors". */
@@ -23,7 +24,8 @@ const SignupForm = lazy(() => import('./auth/SignupForm'));
 const LoginForm = lazy(() => import('./auth/LoginForm'));
 const CartDrawer = lazy(() => import('./CartDrawer'));
 const SearchOverlay = lazy(() => import('./SearchOverlay'));
-const SantaSearchBar = lazy(() => import('../festive/christmas/campaign/ChristmasCampaign').then((m) => ({ default: m.SantaSearchBar })));
+// (fetched after the page has loaded; the bar's place is held meanwhile so the page does not jump)
+const SantaSearchBar = lazy(() => afterPageLoad().then(() => import('../festive/christmas/campaign/ChristmasCampaign')).then((m) => ({ default: m.SantaSearchBar })));
 
 /* Dark sticky header with the animated URBANNOOK wordmark.
    Cart open/close lives in Redux (uiSlice.showCartModal) so the PDP / bottom-nav
@@ -245,7 +247,7 @@ const NewHeader = () => {
         </div>
 
         {santaSearch && !isMenuOpen && (
-          <Suspense fallback={null}>
+          <Suspense fallback={<div className="h-[62px] border-b border-white/10 bg-ink" aria-hidden="true" />}>
             <SantaSearchBar onSearch={() => setShowSearch(true)} onSanta={() => navigate('/offers')} />
           </Suspense>
         )}

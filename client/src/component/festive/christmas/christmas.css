@@ -151,3 +151,5 @@ xmas-tree {
 /* the supplied <xmas-garland> hangs over the top of the page (overlay: no layout height); a little smaller than its default so it does not sit heavily on the hero */
 xmas-garland { --xmas-garland-size: 40px; }
 @media (max-width: 640px) { xmas-garland { --xmas-garland-size: 32px; } }
+/* every page except home: the garland hangs from the right part only, and longer, so its threads end at very different heights; the page title, breadcrumb and filters on the left are never covered */
+xmas-garland.xm-garland-right { width: 56%; margin-left: 44%; --xmas-garland-height: calc(var(--xmas-garland-size) * 3.2); }

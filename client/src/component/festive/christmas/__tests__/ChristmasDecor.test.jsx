@@ -4,6 +4,9 @@ import { MemoryRouter } from 'react-router-dom';
 import { SiteCampaignProvider } from '../../../../hooks/useSiteCampaign';
 import ChristmasPageDecor, { ChristmasSectionDecor, HollyDivider } from '../ChristmasDecor';
 
+// the wait for the page to finish loading is covered in afterLoad.test.js; here the effect scripts may start at once
+vi.mock('../afterLoad', () => ({ afterPageLoad: () => Promise.resolve() }));
+
 /**
  * What actually reaches the page for a Christmas campaign. The gate itself is
  * covered in hooks/__tests__/useSiteCampaign.test.jsx; this file renders the

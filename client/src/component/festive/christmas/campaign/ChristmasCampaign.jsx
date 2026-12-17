@@ -1,7 +1,7 @@
 /* eslint-disable */
 // Supplied design component, copied as delivered. Only the screen wrapper was split into
 // <ChristmasBox> and <SantaSearchBar>. Load it with React.lazy: the artwork is ~400 KB.
-import { useId } from "react";
+import { useEffect, useId, useRef } from "react";
 import { SANTA_FACE } from "../santaFace";
 
 /**
@@ -80,8 +80,18 @@ export function SantaSearchBar({ onSearch, onSanta }) {
 
 /** One SVG in reference-pixel coordinates (x 25-713, y 444-686). */
 export function HeroScene() {
+  // the train only runs while the scene is on screen (an SVG animation runs on the main thread)
+  const ref = useRef(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") return undefined;
+    const io = new IntersectionObserver((e) => el.classList.toggle("xm-paused", !e[e.length - 1].isIntersecting));
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   return (
     <svg
+      ref={ref}
       viewBox="25 444.9 688 242"
       className="block h-auto w-full"
       role="img"
@@ -94,6 +104,7 @@ export function HeroScene() {
           @keyframes xm-train-bob { 0%, 100% { transform: translateY(0); } 25% { transform: translateY(-0.9px); } 50% { transform: translateY(0.3px); } 75% { transform: translateY(-0.6px); } }
           .xm-train { animation: xm-train-drive 17s linear infinite; }
           .xm-train-bob { animation: xm-train-bob 0.5s ease-in-out infinite; }
+          .xm-paused .xm-train, .xm-paused .xm-train-bob { animation-play-state: paused; }
           @media (prefers-reduced-motion: reduce) { .xm-train, .xm-train-bob { animation: none; } }
         `}</style>
         <linearGradient id="xmas-cream" x1="0" x2="3936" y1="0" y2="0" gradientUnits="userSpaceOnUse">
