@@ -129,6 +129,9 @@ const PromotionUnlockSheet = () => {
   // what's left to unlock, then continue to checkout.
   const [checkoutIntent, setCheckoutIntent] = useState(false);
   const [checkoutMode, setCheckoutMode] = useState(false);
+  // read in close(): the Escape handler keeps the close() of an older render
+  const checkoutModeRef = useRef(false);
+  checkoutModeRef.current = checkoutMode;
   const { promotions, pricing, isFetching, gifts, ready } = useCartPromotions("cart", null, pendingAdd, Boolean(pendingAdd || activePromoId || checkoutIntent), externalIds);
   const [addToCartAPI] = useAddToCartMutation();
 
@@ -388,9 +391,13 @@ const PromotionUnlockSheet = () => {
   }, [visible, livePromo?.applied, livePromo?.rewardTargetPending]);
 
   const close = (dismiss = false) => {
+    // Opened by a Checkout / Buy now tap: closing it any way (X, swipe, backdrop, Esc)
+    // still continues to checkout. Before, closing left the shopper on the page and
+    // about half of Buy now taps never reached checkout.
+    const continueToCheckout = dismiss && checkoutModeRef.current;
     if (dismiss && activePromoId) {
       markDismissed(activePromoId);
-      track("promo_unlock_sheet_dismissed", { promotion_id: activePromoId });
+      track("promo_unlock_sheet_dismissed", { promotion_id: activePromoId, at_checkout: continueToCheckout });
     }
     setVisible(false);
     setJustUnlocked(false);
@@ -399,6 +406,7 @@ const PromotionUnlockSheet = () => {
     autoAddRef.current = false;
     clearTimeout(closeTimerRef.current);
     closeTimerRef.current = setTimeout(() => { setActivePromoId(null); setExternalIds(null); }, 300);
+    if (continueToCheckout) navigate("/checkout");
   };
 
   useEffect(() => {

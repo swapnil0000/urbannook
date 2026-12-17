@@ -58,6 +58,11 @@ locations (cart drawer / mini cart / product pages) and phone visibility. Opt-in
   in the offer's condition (both come from `GET /promotions/display/home`).
 * **After adding to the cart:** the existing offer bottom sheet (`PromotionUnlockSheet`) opens by itself when the add
   puts the shopper one step from an offer, showing the offer and the eligible products to add.
+* **At a Checkout / Buy now tap** (`utils/checkoutIntent.js`): if an offer is one step away or a free gift is
+  unclaimed, the same sheet opens once in *checkout mode* with "Continue to checkout". Closing it any way (×, swipe
+  down, backdrop, Esc) also continues to `/checkout`; only an explicit "Keep shopping" keeps the shopper on the page.
+  (Before Dec 2026 closing it stayed on the page: 169 of 334 lost Buy now shoppers, 11–15 Dec, stopped there.)
+  The dismiss event carries `at_checkout: true` for these.
 * **Checkout reminder:** on `/checkout` (`OfferCheckoutReminder`), only if the shopper opened that offer **and added
   at least one of its products**, the offer is still live, and no combination of it is complete yet, the combo sheet
   opens in *reminder* mode: items already in the cart fill their slots (locked, never added twice) and only the
