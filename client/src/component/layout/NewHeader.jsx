@@ -12,6 +12,7 @@ import { categoryPath, CATEGORY_LABEL, sortByCategoryPriority } from '../../util
 import { buildNavMenu } from '../../utils/navMenu';
 import NavDropdown from './NavDropdown';
 import MobileNavAccordion from './MobileNavAccordion';
+import { useSiteCampaign } from '../../hooks/useSiteCampaign';
 
 /* Labels the team already uses. Anything new falls back to the admin's own
    category name - better a plain "Decor" than an invented "Decors". */
@@ -22,12 +23,15 @@ const SignupForm = lazy(() => import('./auth/SignupForm'));
 const LoginForm = lazy(() => import('./auth/LoginForm'));
 const CartDrawer = lazy(() => import('./CartDrawer'));
 const SearchOverlay = lazy(() => import('./SearchOverlay'));
+const SantaSearchBar = lazy(() => import('../festive/christmas/campaign/ChristmasCampaign').then((m) => ({ default: m.SantaSearchBar })));
 
 /* Dark sticky header with the animated URBANNOOK wordmark.
    Cart open/close lives in Redux (uiSlice.showCartModal) so the PDP / bottom-nav
    can open this same drawer instance via useUI().openCart(). */
 const NewHeader = () => {
   const location = useLocation();
+  const { can, themeKey } = useSiteCampaign();
+  const santaSearch = location.pathname === '/' && themeKey === 'christmas' && can('headerAccent');
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
@@ -239,6 +243,12 @@ const NewHeader = () => {
             </button>
           </div>
         </div>
+
+        {santaSearch && !isMenuOpen && (
+          <Suspense fallback={null}>
+            <SantaSearchBar onSearch={() => setShowSearch(true)} onSanta={() => navigate('/offers')} />
+          </Suspense>
+        )}
 
         {/* mobile dropdown */}
         {isMenuOpen && (

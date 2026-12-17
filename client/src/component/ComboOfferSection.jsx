@@ -100,7 +100,7 @@ const OrnateDiya = ({ className = '', length = 10, size = 30, delay = 0 }) => {
 // Kept for the next phase (what a tile does on click): the full card with its combo builder sheet.
 // `onAdded` (optional): called once the offer's items are in the cart; the
 // /offers page uses it to go straight on to checkout.
-export const OfferCard = ({ combo, festive, priceLabel, onAdded }) => {
+export const OfferCard = ({ combo, festive, priceLabel, onAdded, variant = 'card' }) => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const [added, setAdded] = useState(false);
@@ -155,6 +155,46 @@ export const OfferCard = ({ combo, festive, priceLabel, onAdded }) => {
     if (isReward) { onCta(); return; }
     navigate(`/products/${first?.productId}`);
   };
+
+  // Offers page: a dense dark row (small photo, name, price, button) so many offers fit one screen
+  if (variant === 'row') {
+    const photo = first?.image || (combo.mysteryGift ? combo.rewardImage : null) || combo.productImage || combo.choices?.[0]?.cards?.[0]?.image || combo.builder?.combos?.[0]?.reward?.image || combo.bannerImage || '/assets/logo.webp';
+    return (
+      <article className="group relative flex h-full gap-3 border border-white/15 bg-[#1f1b18] p-2.5 text-paper sm:gap-4 sm:p-3">
+        <button type="button" onClick={viewOffer} className="relative block aspect-square w-[92px] shrink-0 self-start overflow-hidden bg-white focus-visible:outline-none sm:w-[112px]" aria-label={`View ${combo.title}`}>
+          <img src={photo} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" onError={(e) => { e.currentTarget.src = '/assets/logo.webp'; }} />
+          {second && !isReward && (
+            <span className="absolute bottom-1 right-1 aspect-square w-[38%] overflow-hidden border-2 border-paper bg-white shadow">
+              <img src={second.image || '/assets/logo.webp'} alt="" loading="lazy" className="h-full w-full object-cover" onError={(e) => { e.currentTarget.src = '/assets/logo.webp'; }} />
+            </span>
+          )}
+        </button>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <p className="gl-lbl flex items-center gap-1 text-[9.5px] leading-none text-star"><span aria-hidden="true">✦</span> {badge}</p>
+          <h3 className="mt-1.5 font-archivo text-[15px] font-bold leading-[1.25] tracking-tight text-paper line-clamp-2 sm:text-[16px]" title={combo.title}>{combo.title}</h3>
+          <div className="mt-auto flex items-end justify-between gap-2 pt-2">
+            <div className="min-w-0">
+              {isReward ? (
+                <>
+                  <p className="whitespace-nowrap text-[10.5px] leading-none text-paper/60">With your order</p>
+                  <p className="mt-1 flex items-baseline gap-1.5"><span className="font-archivo text-[20px] font-bold leading-none text-star">FREE</span>{combo.rewardValue > 0 && <span className="whitespace-nowrap text-[11px] font-medium leading-none text-paper/70">worth {inr(combo.rewardValue)}</span>}</p>
+                </>
+              ) : (
+                <>
+                  <p className="text-[10.5px] leading-none text-paper/60">MRP <span className="line-through">{inr(combo.mrp)}</span></p>
+                  <p className="mt-1 flex items-baseline gap-1.5"><span className="font-archivo text-[20px] font-bold leading-none text-star">{inr(combo.price)}</span><span className="max-w-[90px] truncate bg-save px-1.5 py-[3px] text-[10.5px] font-semibold leading-none text-white">{tag}</span></p>
+                </>
+              )}
+            </div>
+            <button type="button" onClick={onCta} className={`flex h-9 shrink-0 items-center justify-center gap-1 px-3 text-[13px] font-semibold transition-colors ${added ? 'border-2 border-paper bg-transparent text-paper' : 'bg-brand text-white hover:bg-brandHi'}`}>
+              {added ? 'Added ✓' : <>{cta} <Arrow /></>}
+            </button>
+          </div>
+        </div>
+        {builderOpen && <ComboBuilderSheet combo={combo} onClose={() => setBuilderOpen(false)} onAdded={onAdded} />}
+      </article>
+    );
+  }
 
   return (
     <article className="un-card un-r-card un-shine group relative flex h-full flex-col p-[5px]">

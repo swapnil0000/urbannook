@@ -926,7 +926,7 @@ const HomePage = () => {
       {/* Diwali offers sit above Bestsellers (only with a catalog big enough to have them) */}
       {/* sale header (price drops) + combo offers as one section */}
       {!isFewProducts && shownBestsellers.length >= MIN_TAGGED && <FestiveSections lead={<FestiveOfferBand products={products} selection={homeDisplay.festiveDeals} />} />}
-      <RangoliDivider />
+      {/* <RangoliDivider /> */}
       {isFewProducts ? (
         /* Small, curated catalog: ONE collection, no repeated grids. */
         <section className="bg-surface border-y border-hair mt-4">

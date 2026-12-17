@@ -1,5 +1,8 @@
 import { useState } from 'react';
 import { useGiftClaims } from '../../hooks/useGiftClaims';
+import { useChristmasEffects } from '../festive/christmas/xmasEffects';
+import { GiftIcon, OfferCard } from '../festive/christmas/ChristmasOffers';
+import { useChristmasOffers } from '../festive/christmas/useChristmasOffers';
 
 const inr = (n) => `₹${Math.round(Number(n) || 0).toLocaleString('en-IN')}`;
 
@@ -42,12 +45,27 @@ const VariantChoices = ({ options, value, onChange }) => (
  */
 const GiftClaimList = ({ className = '', readOnly = false }) => {
   const { claimable, claimed, claim, unclaim } = useGiftClaims();
+  const christmas = useChristmasOffers(); // Christmas: the claim card is drawn as a "Christmas offers" box
+  const { celebrate } = useChristmasEffects(); // Christmas only: confetti and a bell from the Claim button
   const [picked, setPicked] = useState({}); // gift key -> chosen variant sku (pick-one gifts)
   if (!claimed.length && (readOnly || !claimable.length)) return null;
 
   return (
     <div className={`space-y-2 ${className}`} aria-label="Free gifts">
-      {claimed.map((g) => (
+      {christmas && claimed.map((g) => (
+        <div key={g.key} className="xmo-line xmo-line-claimed">
+          {g.image ? <span className="xmo-line-thumb"><img src={g.image} alt="" /></span> : <GiftIcon />}
+          <span className="xmo-line-name" title={g.name}>
+            <span className="xmo-line-sub">Free gift · claimed</span>
+            {g.name}{g.variantName && g.image ? ` · ${g.variantName}` : ''}
+          </span>
+          <span className="xmo-line-was">{inr(g.originalPrice * g.claimedQuantity)}</span>
+          <span className="xmo-line-price">₹0</span>
+          {!readOnly && <button type="button" onClick={() => unclaim(g)} className="xmo-line-remove">Remove</button>}
+        </div>
+      ))}
+
+      {!christmas && claimed.map((g) => (
         <div key={g.key} className="flex items-center gap-3 border border-star/60 bg-gradient-to-r from-star/15 to-white p-2.5">
           <GiftThumb image={g.image} />
           <div className="min-w-0 flex-1">
@@ -63,7 +81,41 @@ const GiftClaimList = ({ className = '', readOnly = false }) => {
         </div>
       ))}
 
-      {!readOnly && claimable.map((g) => (
+      {!readOnly && christmas && claimable.map((g) => {
+        const name = String(g.name || "").replace(/^free\s+/i, "").replace(/^./, (c) => c.toUpperCase());
+        const blocked = !g.available || (g.choice && !picked[g.key]);
+        return (
+          <div key={g.key}>
+            <div className="xmo-line">
+              <GiftIcon />
+              <span className="xmo-line-name" title={name}>{name}</span>
+              <span className="xmo-line-price">₹0</span>
+              <button
+                type="button"
+                onClick={(e) => { celebrate(["gift"], e); claim(g, g.choice ? picked[g.key] : undefined); }}
+                disabled={blocked}
+                className="xmo-btn"
+              >
+                {!g.available ? "Out of stock" : g.choice && !picked[g.key] ? "Choose one" : "Claim"}
+              </button>
+            </div>
+            {g.choice && (
+              <div className="xmo-line-picks">
+                <div className="xmo-row" style={{ marginTop: 0 }} role="radiogroup" aria-label="Choose your free item">
+                  {(g.options || []).map((o) => (
+                    <div key={o.sku} className="xmo-cell" style={o.available ? undefined : { opacity: 0.45 }}>
+                      <OfferCard title={o.variantName} image={o.image} on={(picked[g.key] || "") === o.sku} onClick={() => o.available && setPicked((p) => ({ ...p, [g.key]: o.sku }))} />
+                      <span className="xmo-price">{o.available ? inr(o.price) : "Sold out"}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })}
+
+      {!readOnly && !christmas && claimable.map((g) => (
         <div key={g.key} className="relative overflow-hidden border border-star/70 bg-gradient-to-br from-white via-white to-star/20 px-3 py-2 shadow-sm">
           <span className="absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-brand via-star to-brand" aria-hidden="true" />
           <p className="gl-lbl text-[9.5px] text-brand" style={{ letterSpacing: '0.2em' }}>✦ Free gift unlocked</p>
@@ -82,7 +134,7 @@ const GiftClaimList = ({ className = '', readOnly = false }) => {
           {g.choice && <VariantChoices options={g.options || []} value={picked[g.key] || ''} onChange={(sku) => setPicked((p) => ({ ...p, [g.key]: sku }))} />}
           <button
             type="button"
-            onClick={() => claim(g, g.choice ? picked[g.key] : undefined)}
+            onClick={(e) => { celebrate(['gift'], e); claim(g, g.choice ? picked[g.key] : undefined); }}
             disabled={!g.available || (g.choice && !picked[g.key])}
             className="mt-2 flex h-9 w-full items-center justify-center bg-ink text-[12px] font-semibold text-paper transition-colors hover:bg-brand disabled:cursor-not-allowed disabled:opacity-50"
           >

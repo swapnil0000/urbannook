@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
+import { useChristmasEffects } from "../festive/christmas/xmasEffects";
 import { addItem, claimGift } from "../../store/slices/cartSlice";
 import { useAddToCartMutation } from "../../store/api/userApi";
 import { useCartPromotions } from "../../hooks/useCartPromotions";
@@ -71,7 +72,30 @@ const offerBadge = (product) => {
 };
 
 // `fill`: the card takes its grid cell (3 options shown side by side, no swiping)
-const RecommendationCard = ({ product, onAdd, isAdding, isBusy, isSingle, fill = false }) => (
+const RecommendationCard = ({ product, onAdd, isAdding, isBusy, isSingle, fill = false, xm = false }) => (xm ? (
+  // Christmas: the picture in a small red card (as in the cart's offer box), name and price under it
+  <article className={`h-full min-w-0 shrink-0 ${isSingle ? "flex w-full gap-3" : fill ? "w-full" : "w-[calc((100vw-52px)/2.1)] min-w-[124px] max-w-[152px] sm:w-[148px]"}`}>
+    <div className={`xmo-rec-frame ${isSingle ? "xmo-rec-single" : ""}`}>
+      {offerBadge(product) && <span className="xmo-rec-badge">{offerBadge(product)}</span>}
+      {product.image ? <img src={product.image} alt={product.productName} loading="lazy" /> : null}
+      <button
+        type="button"
+        onClick={() => onAdd(product)}
+        disabled={isBusy}
+        aria-label={`Add ${product.productName}${product.variantName ? `, ${product.variantName}` : ""} to cart`}
+        className="xmo-rec-add"
+      >
+        {isAdding ? <i className="fa-solid fa-spinner fa-spin text-[11px]" aria-hidden="true" /> : <i className="fa-solid fa-plus text-[11px]" aria-hidden="true" />}
+      </button>
+    </div>
+    <div className="xmo-rec-text min-w-0 flex-1">
+      <h4 className="truncate" title={product.variantName || product.productName}>{product.variantName || product.productName}</h4>
+      <p>
+        {product.offerPrice != null ? <><b>{inr(product.offerPrice)}</b> <s>{inr(product.price)}</s></> : <b>{product.price != null ? inr(product.price) : "-"}</b>}
+      </p>
+    </div>
+  </article>
+) : (
   <article className={`h-full min-w-0 shrink-0 border border-hair bg-paper p-2 ${isSingle ? "w-full flex gap-3" : fill ? "w-full flex flex-col gap-2" : "w-[calc((100vw-52px)/2.1)] min-w-[124px] max-w-[152px] sm:w-[148px] flex flex-col gap-2"}`}>
     <div className={`relative shrink-0 overflow-hidden bg-surface ${isSingle ? "h-24 w-24 sm:h-28 sm:w-28" : "aspect-square w-full"}`}>
       {offerBadge(product) && (
@@ -107,15 +131,19 @@ const RecommendationCard = ({ product, onAdd, isAdding, isBusy, isSingle, fill =
       </div>
     </div>
   </article>
-);
+));
 
 const PromotionUnlockSheet = () => {
   // Festive framing only while a campaign is live and the admin left section
   // accents on; otherwise this sheet renders exactly as before.
-  const { can } = useSiteCampaign();
+  const { can, themeKey, copy } = useSiteCampaign();
   const festive = can('sectionAccents');
+  // Christmas: the sheet takes the red-and-cream look of the cart's Christmas offers box; Diwali keeps its own
+  const xm = festive && themeKey === 'christmas';
+  const sheetTitle = copy.offersTitle || 'Christmas Offers'; // the admin's own words (Festive campaigns -> texts), else the theme's
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const { celebrate } = useChristmasEffects();
   const { isAuthenticated } = useSelector((s) => s.auth);
   const showCartModal = useSelector((s) => s.ui.showCartModal);
   const totalQuantity = useSelector((s) => s.cart.totalQuantity);
@@ -493,17 +521,17 @@ const PromotionUnlockSheet = () => {
         aria-labelledby="promotion-sheet-title"
         aria-describedby="promotion-sheet-description"
         className={`relative flex max-h-[88dvh] min-w-0 w-[100dvw] flex-col overflow-hidden border shadow-2xl sm:w-full sm:max-w-[540px] md:max-w-[480px] md:max-h-[80vh] transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none ${
-          festive && !justUnlocked ? "border-star/60 bg-ink" : festive ? "border-star/60 bg-paper" : "border-hair bg-paper"
+          xm ? "border-[#92071a]/45 bg-paper" : festive && !justUnlocked ? "border-star/60 bg-ink" : festive ? "border-star/60 bg-paper" : "border-hair bg-paper"
         } ${visible ? "translate-y-0 md:opacity-100" : "translate-y-full md:translate-y-4 md:opacity-0"}`}
       >
-        {festive && (
+        {festive && !xm && (
           <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[22px] overflow-hidden" aria-hidden="true">
             <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-star/70 to-transparent" />
             <Garland arcs={4} tone={justUnlocked ? "onLight" : undefined} />
           </div>
         )}
         <div
-          className={`mx-auto h-1 w-11 shrink-0 md:invisible ${festive && justUnlocked ? "mt-4 bg-ink/15" : festive ? "mt-4 bg-paper/30 sm:mt-4" : "mt-3 bg-ink/15 sm:mt-2.5"}`}
+          className={`mx-auto h-1 w-11 shrink-0 md:invisible ${xm ? "mt-3 bg-ink/15 sm:mt-2.5" : festive && justUnlocked ? "mt-4 bg-ink/15" : festive ? "mt-4 bg-paper/30 sm:mt-4" : "mt-3 bg-ink/15 sm:mt-2.5"}`}
           onTouchStart={(event) => { touchStartRef.current = event.touches[0]?.clientY ?? null; }}
           onTouchEnd={(event) => {
             if (touchStartRef.current != null && event.changedTouches[0]?.clientY - touchStartRef.current > 80) close(true);
@@ -549,7 +577,7 @@ const PromotionUnlockSheet = () => {
               ) : (
                 <button
                   type="button"
-                  onClick={() => dispatch(claimGift({ promotionId: entitlement.promotionId, productId: entitlement.productId, variantSku: entitlement.variantSku, quantity: entitlement.quantity }))}
+                  onClick={(e) => { celebrate(['gift'], e); dispatch(claimGift({ promotionId: entitlement.promotionId, productId: entitlement.productId, variantSku: entitlement.variantSku, quantity: entitlement.quantity })); }}
                   disabled={!entitlement.available}
                   className="mt-4 h-12 w-full bg-ink text-sm font-bold text-paper transition-colors hover:bg-brand disabled:opacity-50"
                 >
@@ -570,17 +598,17 @@ const PromotionUnlockSheet = () => {
           <div className="un-scroll min-h-0 overflow-y-auto bg-paper px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-4 sm:px-7">
             <div
               className={`sticky -top-4 z-30 -mx-5 -mt-4 mb-3 px-5 pb-4 pt-1 sm:-mx-7 sm:px-7 ${festive ? "" : "bg-paper border-b border-hair"}`}
-              style={festive ? { background: "radial-gradient(70% 120% at 50% -10%, rgb(var(--gl-brand) / 0.28), transparent 70%), rgb(var(--gl-ink))" } : undefined}
+              style={xm ? { background: "#92071a" } : festive ? { background: "radial-gradient(70% 120% at 50% -10%, rgb(var(--gl-brand) / 0.28), transparent 70%), rgb(var(--gl-ink))" } : undefined}
             >
 
-            <h3 id="promotion-sheet-title" className={`truncate pr-10 text-xl font-black leading-tight tracking-tight sm:text-2xl ${festive ? "text-paper" : "text-ink"}`} title={checkoutMode || rows.length > 1 ? "Your offers" : promo?.title}>{checkoutMode || rows.length > 1 ? "Your offers" : promo?.title}</h3>
-            {festive && (
+            <h3 id="promotion-sheet-title" className={`truncate pr-10 text-xl font-black leading-tight tracking-tight sm:text-2xl ${xm ? "xmo-sheet-title" : festive ? "text-paper" : "text-ink"}`} title={xm ? sheetTitle : checkoutMode || rows.length > 1 ? "Your offers" : promo?.title}>{xm ? sheetTitle : checkoutMode || rows.length > 1 ? "Your offers" : promo?.title}</h3>
+            {festive && !xm && (
               <>
                 <span className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-gradient-to-r from-transparent via-star to-transparent" aria-hidden="true" />
               </>
             )}
             </div>
-            {festive && (
+            {festive && !xm && (
               <div className="pointer-events-none relative -mt-4 mb-2 h-[22px] overflow-hidden" aria-hidden="true">
                 <Garland arcs={4} tone="onLight" />
               </div>
@@ -617,7 +645,7 @@ const PromotionUnlockSheet = () => {
               </div>
             )}
             {checkoutMode && promotions.some((p) => p.applied && p.displayType !== "free_gift" && p.displayType !== "free_shipping") && (
-              <div className="mt-4 rounded-xl border border-ink/15 bg-white px-3 py-2.5">
+              <div className={xm ? "xmo-panel mt-4" : "mt-4 rounded-xl border border-ink/15 bg-white px-3 py-2.5"}>
                 <p className="text-[11px] font-bold uppercase tracking-wide text-muted">Applied now</p>
                 {promotions.filter((p) => p.applied && p.displayType !== "free_gift" && p.displayType !== "free_shipping").map((p) => (
                   <p key={p.id} className="mt-1 flex items-start gap-2 text-[13px] font-bold text-ink">
@@ -635,11 +663,11 @@ const PromotionUnlockSheet = () => {
                 ))}
               </div>
             )}
-            {checkoutMode && rows.length > 0 && <p className="mt-5 font-archivo text-[15px] font-extrabold text-ink">More offers</p>}
+            {checkoutMode && rows.length > 0 && <p className={`mt-5 text-[15px] font-extrabold text-ink ${xm ? "xmo-sheet-sub" : "font-archivo"}`}>More offers</p>}
             {rows.map((row, rowIndex) => {
               const items = row.recommendedProducts || [];
               return (
-                <div key={row.id} data-offer-row className={`overflow-hidden rounded-xl border border-hair bg-white p-3 shadow-sm ${rowIndex === 0 ? "mt-3" : "mt-4"}`}>
+                <div key={row.id} data-offer-row className={`overflow-hidden ${xm ? "xmo-panel" : "rounded-xl border border-hair bg-white p-3 shadow-sm"} ${rowIndex === 0 ? "mt-3" : "mt-4"}`}>
                   <div className="mb-3 flex items-end justify-between gap-3">
                     <div className="min-w-0">
                       <p className="truncate text-[10px] font-extrabold uppercase tracking-[0.13em] text-brand">
@@ -682,6 +710,7 @@ const PromotionUnlockSheet = () => {
                           isBusy={Boolean(addingProductId)}
                           isSingle={items.length === 1}
                           fill={items.length > 1 && items.length <= 3}
+                          xm={xm}
                         />
                       </div>
                     ))}
@@ -705,14 +734,14 @@ const PromotionUnlockSheet = () => {
                 .slice(0, 12);
               if (!cards.length) return null;
               return (
-                <div key={`more-${row.id}`} data-offer-row className="mt-4 overflow-hidden rounded-xl border border-hair bg-white p-3 shadow-sm">
+                <div key={`more-${row.id}`} data-offer-row className={`mt-4 overflow-hidden ${xm ? "xmo-panel" : "rounded-xl border border-hair bg-white p-3 shadow-sm"}`}>
                   <p className="text-[10px] font-extrabold uppercase tracking-[0.13em] text-brand">{row.title}</p>
                   <p className="mt-0.5 text-sm font-bold text-ink">Add 1 more {nounOf(cards[0].productName)} to get 1 more {(row.rewardLabel || "").trim().split(/\s+/).pop() || "reward"} FREE</p>
                   {row.rewardLabel && <p className="mt-0.5 text-[12px] text-muted">Every {nounOf(cards[0].productName)} unlocks one {row.rewardLabel.replace(/^FREE\s+/i, "")}.</p>}
                   <div className="mt-3 flex gap-3 snap-x snap-mandatory overflow-x-auto overscroll-x-contain px-1 pb-1 scrollbar-hide" aria-label="Eligible products">
                     {cards.map((product) => (
                       <div key={`${row.id}-${product.sku}`} className="shrink-0 snap-start">
-                        <RecommendationCard product={product} onAdd={handleAdd} isAdding={addingProductId === `${product.productId}:${product.sku || ""}`} isBusy={Boolean(addingProductId)} />
+                        <RecommendationCard product={product} onAdd={handleAdd} isAdding={addingProductId === `${product.productId}:${product.sku || ""}`} isBusy={Boolean(addingProductId)} xm={xm} />
                       </div>
                     ))}
                   </div>

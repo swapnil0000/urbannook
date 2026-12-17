@@ -1,8 +1,13 @@
+import { lazy, Suspense } from 'react';
 import { Link } from 'react-router-dom';
 import ComboOfferSection from '../ComboOfferSection';
 import FestiveCountdown from './FestiveCountdown';
 import SectionDecor from './SectionDecor';
 import { useSiteCampaign } from '../../hooks/useSiteCampaign';
+import { useChristmasCards } from './christmas/useChristmasCards';
+
+// ~400 KB of artwork: only fetched while a Christmas campaign shows it.
+const ChristmasBox = lazy(() => import('./christmas/campaign/ChristmasCampaign').then((m) => ({ default: m.ChristmasBox })));
 
 const inr = (n) => '₹' + Number(n || 0).toLocaleString('en-IN');
 
@@ -72,14 +77,20 @@ const GiftingSection = ({ section }) => {
  * (first, if the campaign has no combos section).
  */
 const FestiveSections = ({ lead }) => {
-  const { active, sections, page } = useSiteCampaign();
+  const { active, sections, page, themeKey, can } = useSiteCampaign();
+  const cards = useChristmasCards(); // the live offers, as the cards of the Christmas box
+  // Christmas draws its own box in the slot of the sale header + combo offers.
+  const christmasBox = active && page === 'home' && themeKey === 'christmas' && can('sectionAccents');
   const list = active && page === 'home' ? sections : [];
   // Combo Offers always renders under one key, so it stays mounted when the campaign answer arrives late.
   const comboAt = list.findIndex((x) => x.type === 'combos');
+  // The box stands alone: no "Gift Picks" (or any other admin section) under it.
+  if (christmasBox) return <Suspense fallback={null}><ChristmasBox cards={cards} /></Suspense>;
+  const offers = (props) => <ComboOfferSection key="combos" {...props} />;
   const items = list.map((s, i) => (s.type === 'combos'
-    ? <ComboOfferSection key="combos" title={s.title} subtitle={s.subtitle} lead={i === comboAt ? lead : undefined} />
+    ? offers({ title: s.title, subtitle: s.subtitle, lead: i === comboAt ? lead : undefined })
     : <GiftingSection key={s.id} section={s} />));
-  if (comboAt < 0) items.unshift(<ComboOfferSection key="combos" lead={lead} />);
+  if (comboAt < 0) items.unshift(offers({ lead }));
   return <>{items}</>;
 };
 

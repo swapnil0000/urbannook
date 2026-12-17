@@ -55,48 +55,6 @@
   to   { transform: translate3d(9px, 0, 0); }
 }
 
-/* ---------- the hanging string: stars, moon, baubles, bells ---------- */
-/* No pine, no bough: a hairline cord with pieces hanging off it on threads.
-   Each piece is its own small SVG with a CSS glow, so the string costs a
-   handful of nodes and animates only transform/opacity. */
-.xm-garland {
-  pointer-events: none;
-}
-/* the cord itself — faint, and fading out at both ends so it never reads as a
-   hard rule across the page */
-.xm-cord {
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(255, 255, 255, 0.28) 8%,
-    rgba(255, 255, 255, 0.28) 92%,
-    transparent
-  );
-}
-/* stars and the moon: a warm halo, breathing out of phase with their
-   neighbours (each one carries its own animation-delay inline) */
-.xm-twinkle-star {
-  filter: drop-shadow(0 0 7px rgba(255, 196, 86, 0.75));
-  animation: xm-twinkle 3.6s ease-in-out infinite;
-}
-.xm-twinkle-star.xm-cool {
-  filter: drop-shadow(0 0 7px rgba(186, 220, 245, 0.7));
-}
-@keyframes xm-twinkle {
-  0%, 100% { opacity: 0.62; }
-  50%      { opacity: 1; }
-}
-/* fairy-light bulbs: each carries its own glow colour and blink delay inline,
-   so the green and red ones pulse out of step like a real light string */
-.xm-bulb {
-  filter: drop-shadow(0 0 5px var(--xm-bulb-glow, rgba(255, 196, 86, 0.85)));
-  animation: xm-bulb-blink 2.4s ease-in-out infinite;
-}
-@keyframes xm-bulb-blink {
-  0%, 100% { opacity: 0.5; }
-  50%      { opacity: 1; }
-}
-
 /* ---------- card trim: one diagonal green→red gradient edge ---------- */
 /* `.xm-trim` is put on <html> by ChristmasPageDecor while the campaign's
    Section accents switch is on for this page, and taken off again the moment
@@ -158,112 +116,38 @@
   to { --xm-ang: 495deg; }
 }
 
-/* ---------- corner gift stack ---------- */
-/* A fixed, click-through display in the bottom-right: about a quarter of the
-   viewport wide and a third of it tall, clipped at the bottom so the front row
-   is only half seen. z-index 30 keeps it UNDER the snow (35), the sticky header
-   (50) and every floating control the shopper needs (help bubble, sticky buy
-   bar), and `contain: strict` keeps its painting off the rest of the page.
-   On phones it is lifted clear of the bottom tab bar, so the pile is clipped
-   by its own edge rather than disappearing behind the navigation. */
-.xm-stack {
-  position: fixed;
-  right: 0;
-  bottom: 0;
-  width: 21vw;
-  min-width: 190px;
-  max-width: 280px;
-  height: 36vh;
-  max-height: 390px;
-  overflow: hidden;
-  pointer-events: none;
-  user-select: none;
-  z-index: 30;
-  contain: strict;
+/* ---------- corner tree (<xmas-tree>) ---------- */
+/* Only sizes and positions; the component draws itself. Pushed out past the
+   right edge so about half of it shows, and on phones it stands on the bottom
+   tab bar. While the page is scrolled (.xm-tree-away) it slides off to the
+   right; the host is click-through, so nothing is ever blocked either way. */
+xmas-tree {
+  --xmas-tree-size: 300px;
+  --xmas-tree-right: calc(var(--xmas-tree-size) * -0.45);
+  --xmas-tree-bottom: 0px;
+  transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
 }
-@media (max-width: 639px) {
-  .xm-stack {
-    width: 38vw;
-    min-width: 0;
-    height: 22vh;
-    bottom: calc(env(safe-area-inset-bottom, 0px) + 58px);
+.xm-tree-away xmas-tree { transform: translateX(110%); }
+@media (max-width: 767px) {
+  xmas-tree {
+    --xmas-tree-size: 200px;
+    --xmas-tree-bottom: calc(env(safe-area-inset-bottom, 0px) + 60px);
   }
 }
-/* warm light pooling behind the parcels */
-.xm-stack-glow {
-  position: absolute;
-  inset: 10% -12% -18% -12%;
-  background: radial-gradient(58% 58% at 68% 82%, rgba(255, 185, 97, 0.22), transparent 70%);
-  animation: xm-glow 6.5s ease-in-out infinite;
-}
-@keyframes xm-glow {
-  0%, 100% { opacity: 0.65; }
-  50%      { opacity: 1; }
-}
-
-/* ---------- the tree ---------- */
-/* One SVG, so it stays crisp at any corner size. It leans a degree or two,
-   its bulbs breathe in two groups and the star pulses — all transform and
-   opacity, nothing that triggers layout. */
-.xm-tree {
-  transform-origin: 50% 100%;
-  animation: xm-tree-sway 7s ease-in-out infinite;
-  /* the extra saturation is what stops a dark-green tree reading as grey-green
-     next to the product photography */
-  filter: saturate(1.18) brightness(1.06) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.3));
-}
-@keyframes xm-tree-sway {
-  0%, 100% { transform: rotate(-1.2deg); }
-  50%      { transform: rotate(1.2deg); }
-}
-.xm-tree-lights {
-  filter: drop-shadow(0 0 4px rgba(255, 176, 32, 0.8));
-  animation: xm-twinkle 2.8s ease-in-out infinite;
-}
-.xm-tree-lights.xm-l-b {
-  animation-duration: 3.9s;
-  animation-delay: -1.3s;
-}
-.xm-star {
-  transform-origin: 60px 12px;
-  filter: drop-shadow(0 0 7px rgba(255, 215, 110, 0.9));
-  animation: xm-star-pulse 3.2s ease-in-out infinite;
-}
-@keyframes xm-star-pulse {
-  0%, 100% { opacity: 0.85; transform: scale(0.97); }
-  50%      { opacity: 1; transform: scale(1.05); }
-}
-
-/* ---------- bells: a slightly quicker rock than the baubles ---------- */
-.xm-ring {
-  transform-origin: top center;
-  animation: xm-ring-swing 3.6s ease-in-out infinite;
-}
-@keyframes xm-ring-swing {
-  0%, 100% { transform: rotate(-7deg); }
-  50%      { transform: rotate(7deg); }
-}
-
-/* ---------- gentle sway for hanging pieces (baubles, sprigs) ---------- */
-.xm-hang {
-  transform-origin: top center;
-  animation: xm-swing 5.5s ease-in-out infinite;
-}
-@keyframes xm-swing {
-  0%, 100% { transform: rotate(-3.5deg); }
-  50%      { transform: rotate(3.5deg); }
+/* the help button gives the tree its corner */
+.xm-tree-on .un-help-fab { right: auto; left: 0.75rem; }
+@media (min-width: 768px) {
+  .xm-tree-on .un-help-fab { left: 1.5rem; }
+  .xm-tree-on .un-help-panel { right: auto; left: 1.5rem; }
 }
 
 /* ---------- reduced motion: keep the decoration, drop the movement ---------- */
 @media (prefers-reduced-motion: reduce) {
+  xmas-tree { transition: none; }
   .xm-snow { display: none !important; }
-  .xm-twinkle-star { animation: none !important; opacity: 0.95 !important; }
-  .xm-bulb { animation: none !important; opacity: 0.95 !important; }
   .xm-trim .gl-pcard:hover::after { animation: none !important; }
-  .xm-hang,
-  .xm-ring,
-  .xm-stack-glow,
-  .xm-tree,
-  .xm-tree-lights,
-  .xm-star { animation: none !important; }
 }
+
+/* the supplied <xmas-garland> hangs over the top of the page (overlay: no layout height); a little smaller than its default so it does not sit heavily on the hero */
+xmas-garland { --xmas-garland-size: 40px; }
+@media (max-width: 640px) { xmas-garland { --xmas-garland-size: 32px; } }

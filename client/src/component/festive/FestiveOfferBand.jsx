@@ -47,10 +47,10 @@ const FestiveOfferBand = ({ products = [], selection }) => {
         <h2 className="mt-2 font-anton uppercase text-[34px] leading-[0.95] tracking-tight text-paper sm:text-5xl md:text-6xl">{copy.offersTitle || headline}</h2>
         {copy.bandLine && <p className="mt-3 max-w-md text-[15px] leading-snug text-paper/80 md:text-lg">{copy.bandLine}</p>}
         <p className="mt-2 gl-lbl text-[9.5px] text-star sm:text-[10px]">✦ {STORE_PROMISES[0]} ✦ {STORE_PROMISES[1].split(' · ')[0]}</p>
-        <div className="mt-4 flex flex-wrap items-center gap-2.5">
+        {/* <div className="mt-4 flex flex-wrap items-center gap-2.5">
           {upTo > 0 && <span className="rounded-full bg-sale px-3.5 py-1.5 text-[15px] font-extrabold leading-none text-white md:text-lg">Up to {upTo}% OFF</span>}
           <FestiveCountdown tone="light" />
-        </div>
+        </div> */}
         <div className="mt-4 flex flex-wrap gap-2.5">
           <Link to="/offers" className="gl-press inline-flex h-11 items-center gap-2 rounded-xl bg-brand px-5 text-sm font-bold text-white hover:bg-brandHi">See all offers <span aria-hidden="true">→</span></Link>
           <Link to="/products" className="gl-press inline-flex h-11 items-center gap-2 rounded-xl border border-white/30 px-5 text-sm font-bold text-paper hover:border-white">{copy.bandCta || 'Shop the sale'}</Link>

@@ -1,0 +1,107 @@
+/*
+ * "Christmas offers" box for the cart: the same look as the home page's
+ * "Christmas is calling" box (crimson, cream, rounded red cards with the
+ * picture at the bottom), around the cart's existing offer logic. Scoped to
+ * .xmo-*; only rendered while a Christmas campaign is live on the page.
+ */
+.xmo { font-family: "Figtree", system-ui, -apple-system, sans-serif; overflow: hidden; border-radius: 12.7px 12.7px 15.5px 15.5px !important; background: #f7e8d3; color: #5b1c24; box-shadow: 0 1px 6px rgba(90, 30, 40, 0.18); }
+.xmo, .xmo * { box-sizing: border-box; }
+.xmo-scene-ph { aspect-ratio: 688 / 242; background: #b3303f; }
+.xmo svg { display: block; width: 100%; height: auto; }
+.xmo-body { padding: 10px 12px 12px; }
+.xmo-label { margin: 0 0 7px; font-size: 11px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: #a3333c; }
+.xmo-deal { margin: 0; font-size: 13px; font-weight: 700; color: #5b1c24; }
+.xmo-deal s { font-weight: 500; opacity: 0.6; }
+.xmo-deal em { font-style: normal; font-weight: 600; opacity: 0.65; }
+.xmo-row { display: flex; gap: 9px; margin: 8px -12px 0; padding: 0 12px 2px; overflow-x: auto; scrollbar-width: none; }
+.xmo-row::-webkit-scrollbar { display: none; }
+
+/* the red card: title on top, picture at the bottom — as in the home box */
+.xmo-card { position: relative; flex: none; width: 84px; height: 84px; padding: 0; overflow: hidden; border: 0; border-radius: 16px !important; text-align: center; color: #fdf1e3; cursor: pointer;
+  background:
+    radial-gradient(52% 64% at 51% 84%, rgba(205, 70, 90, 0.55), rgba(205, 70, 90, 0.3) 45%, rgba(205, 70, 90, 0) 100%),
+    linear-gradient(180deg, #a62b3b 0%, #a62b3b 22%, #ac2f3f 42%, #b2333f 62%, #b83745 100%); }
+.xmo-card::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 2;
+  box-shadow: inset 0 0 1.6px 0.5px rgba(246, 206, 190, 0.55), inset 0 2.2px 2.4px -0.4px rgba(246, 206, 190, 0.6); }
+.xmo-card img { position: absolute; inset: 5px; width: calc(100% - 10px); height: calc(100% - 10px); object-fit: cover; border-radius: 12px !important; }
+.xmo-parcel { position: absolute; left: 50%; top: 50%; width: 50px; height: 44px; transform: translate(-50%, -50%); }
+.xmo-card[aria-checked="true"] { outline: 2px solid #fde0c4; outline-offset: 1px; }
+.xmo-card[aria-checked="true"]::after { content: "✓"; position: absolute; right: 5px; bottom: 5px; z-index: 3; display: grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: #fde0c4; color: #b3303f; font-size: 10px; font-weight: 800; }
+.xmo-card:not([aria-checked="true"]) { opacity: 0.88; }
+.xmo-card:not([aria-checked="true"]):hover { opacity: 1; }
+.xmo-card:focus-visible, .xmo-btn:focus-visible { outline: 2px solid #5b1c24; outline-offset: 2px; }
+.xmo-price { display: block; margin-top: 3px; font-size: 10.5px; text-align: center; color: #5b1c24; }
+.xmo-cell { flex: none; width: 84px; }
+
+.xmo-btn { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 10px; padding: 11px 12px; border: 0; border-radius: 11px !important; cursor: pointer;
+  background: #b3303f; color: #fde0c4; font-size: 12.5px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; box-shadow: inset 0 1px 0 rgba(246, 206, 190, 0.45); }
+.xmo-btn:hover { background: #c23a4a; }
+.xmo-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.xmo-btn span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; text-transform: none; letter-spacing: 0; opacity: 0.85; }
+.xmo-error { margin: 6px 0 0; font-size: 11px; font-weight: 700; color: #b3303f; }
+.xmo-gift { display: flex; align-items: center; gap: 10px; }
+.xmo-gift .xmo-card { width: 84px; height: 84px; }
+.xmo-gift-body { min-width: 0; flex: 1; }
+.xmo-gift-name { margin: 0; font-size: 13px; font-weight: 800; line-height: 1.2; color: #5b1c24; }
+.xmo-gift-price { margin: 4px 0 0; font-size: 13px; font-weight: 800; color: #14663a; }
+.xmo-gift-price s { margin-right: 6px; font-weight: 500; color: #5b1c24; opacity: 0.55; }
+
+/* free gift: one slim line (gift box, "Mystery gift", Claim) */
+.xmo-line { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 6px 6px 6px 10px; border: 1px solid rgba(179, 48, 63, 0.35); border-radius: 12px !important; background: #f7e8d3; color: #5b1c24; font-family: "Figtree", system-ui, -apple-system, sans-serif; }
+.xmo-line svg { flex: none; width: 24px; height: 22px; }
+.xmo-line-name { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 700; }
+.xmo-line-price { flex: none; font-size: 12.5px; font-weight: 800; color: #14663a; }
+.xmo-line .xmo-btn { width: auto; margin: 0; flex: none; padding: 8px 14px; font-size: 11.5px; border-radius: 9px !important; }
+.xmo-line-picks { margin-top: 6px; padding: 8px 10px 10px; border-radius: 12px !important; background: #f7e8d3; }
+
+/* snow + gold stars falling over the cart drawer: transform/opacity only, click-through */
+.xmo-fall { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
+.xmo-fall-item { position: absolute; top: -16px; will-change: transform; animation: xmo-fall linear infinite; }
+.xmo-flake, .xmo-star { display: block; animation: xmo-drift ease-in-out infinite alternate; animation-duration: 3.2s; }
+.xmo-flake { border-radius: 9999px; background: #fff; box-shadow: 0 0 0 0.6px rgba(110, 140, 180, 0.5), 0 0 4px rgba(150, 180, 220, 0.7); opacity: 0.95; }
+.xmo-star { filter: drop-shadow(0 0 2px rgba(240, 185, 77, 0.7)); animation-name: xmo-drift, xmo-twirl; animation-duration: 3.6s, 5s; animation-iteration-count: infinite; animation-direction: alternate, normal; animation-timing-function: ease-in-out, linear; }
+@keyframes xmo-fall { to { transform: translate3d(0, calc(100vh + 32px), 0); } }
+@keyframes xmo-drift { from { transform: translateX(calc(var(--xmo-x, 10px) * -1)); } to { transform: translateX(var(--xmo-x, 10px)); } }
+@keyframes xmo-twirl { to { rotate: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .xmo-fall { display: none; } }
+
+/* a claimed free gift keeps the same Christmas look as the line it came from */
+.xmo-line-claimed .xmo-line-sub { display: block; font-size: 10.5px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: #a3333c; }
+.xmo-line-claimed .xmo-line-name { display: block; }
+.xmo-line-was { flex: none; font-size: 11.5px; text-decoration: line-through; opacity: 0.6; }
+.xmo-line-remove { flex: none; padding: 0 4px; border: 0; background: none; color: #a3333c; font: inherit; font-size: 11.5px; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.xmo-line-thumb { flex: none; width: 34px; height: 34px; overflow: hidden; border-radius: 9px !important; background: #fff; }
+.xmo-line-thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+/* the "Your offers" sheet (PromotionUnlockSheet) in the Christmas look */
+.xmo-sheet-title { font-family: "Fraunces", "Playfair Display", Georgia, "Times New Roman", serif; font-weight: 700 !important; letter-spacing: 0.005em !important; color: #fde0c4; text-shadow: 0 2px 2px rgba(91, 28, 36, 0.55); }
+.xmo-sheet-sub { font-family: "Fraunces", Georgia, serif; color: #a3333c !important; }
+.xmo-panel { padding: 12px; border: 1px solid rgba(179, 48, 63, 0.3); border-radius: 14px !important; background: #f7e8d3 !important; color: #5b1c24; box-shadow: 0 1px 4px rgba(90, 30, 40, 0.12); }
+.xmo-panel .text-brand { color: #a3333c !important; }
+.xmo-panel .text-ink, .xmo-panel .text-muted { color: #5b1c24 !important; }
+.xmo-rec-frame { position: relative; aspect-ratio: 1; width: 100%; padding: 5px; overflow: hidden; border-radius: 16px !important;
+  background:
+    radial-gradient(52% 64% at 51% 84%, rgba(205, 70, 90, 0.55), rgba(205, 70, 90, 0.3) 45%, rgba(205, 70, 90, 0) 100%),
+    linear-gradient(180deg, #a62b3b 0%, #ac2f3f 42%, #b83745 100%); box-shadow: inset 0 0 1.6px 0.5px rgba(246, 206, 190, 0.55), inset 0 2.2px 2.4px -0.4px rgba(246, 206, 190, 0.6); }
+.xmo-rec-frame img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 12px !important; background: #fff; }
+.xmo-rec-single { width: 6.5rem; flex: none; }
+.xmo-rec-badge { position: absolute; left: 9px; top: 9px; z-index: 2; padding: 2px 6px; border-radius: 6px !important; background: #b3303f; color: #fde0c4; font-size: 9.5px; font-weight: 800; line-height: 1.2; }
+.xmo-rec-add { position: absolute; right: 8px; bottom: 8px; z-index: 2; display: grid; place-items: center; width: 28px; height: 28px; border: 2px solid #f7e8d3; border-radius: 9999px; background: #b3303f; color: #fde0c4; cursor: pointer; }
+.xmo-rec-add:hover { background: #c23a4a; }
+.xmo-rec-add:disabled { opacity: 0.6; cursor: not-allowed; }
+.xmo-rec-text { padding-top: 6px; color: #5b1c24; }
+.xmo-rec-text h4 { margin: 0; font-size: 12px; font-weight: 800; line-height: 1.25; }
+.xmo-rec-text p { margin: 2px 0 0; font-size: 12px; }
+.xmo-rec-text b { font-size: 15px; font-weight: 900; }
+.xmo-rec-text s { opacity: 0.6; }
+
+/* the cart's "Offer applied" group inside the Christmas offers box */
+.xmo-saved { margin: 0 0 4px; padding: 6px 10px; border-radius: 9px !important; background: rgba(179, 48, 63, 0.1); color: #a3333c; font-size: 12px; font-weight: 800; }
+.xmo-saved span { font-weight: 600; opacity: 0.75; }
+.xmo-group-label { margin: 8px 0 0; font-size: 10px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: #a3333c; }
+.xmo-group-label:first-child { margin-top: 0; }
+
+/* the Santa-train scene keeps its drawing but takes the lighter palette here (its sky and snow are fixed colours in the SVG) */
+.xmo svg path[fill="#92071a"] { fill: #b9505a; }
+.xmo svg rect[fill="#f1d8ba"] { fill: #f7e8d3; }
+.xmo svg path[fill="#fdeedb"] { fill: #fdf3e6; }

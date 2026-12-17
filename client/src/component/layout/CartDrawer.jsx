@@ -21,6 +21,8 @@ import { offerName } from '../../utils/offerName';
 import { useGetProductsQuery } from '../../store/api/productsApi';
 import { requestCheckout } from '../../utils/checkoutIntent';
 import GiftClaimList from '../promotions/GiftClaimList';
+import { CartFall, ChristmasOfferBox } from '../festive/christmas/ChristmasOffers';
+import { useChristmasOffers } from '../festive/christmas/useChristmasOffers';
 import ManualOfferList from '../promotions/ManualOfferList';
 import { CartGiftProgress } from '../offers/CartValueGift';
 import { useCartPromotions } from '../../hooks/useCartPromotions';
@@ -34,6 +36,7 @@ const OptimizedImage = lazy(() => import('../OptimizedImage'));
 
 const CartDrawer = ({ isOpen, onClose }) => {
   const navigate = useNavigate();
+  const christmasOffers = useChristmasOffers(); // Christmas: applied offers are drawn as the red Christmas offers box
   const dispatch = useDispatch();
   const [mounted, setMounted] = useState(false);
   // `shown` flips one frame AFTER mount, so the panel first paints off-screen
@@ -163,8 +166,8 @@ const CartDrawer = ({ isOpen, onClose }) => {
   };
 
   const handleCheckout = () => {
-    onClose();
-    requestCheckout(navigate);
+    // the drawer closes as the move happens (after Santa's flight on a Christmas campaign)
+    requestCheckout(navigate, onClose);
   };
 
   if (!mounted && !isOpen) return null;
@@ -329,6 +332,8 @@ const CartDrawer = ({ isOpen, onClose }) => {
           shown ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
+        {/* Christmas campaign only: snow and gold stars drifting down over the drawer */}
+        <CartFall />
 
         {/* --- HEADER --- */}
         <div className="px-5 py-3 border-b border-hair flex items-center justify-between shrink-0">
@@ -376,7 +381,24 @@ const CartDrawer = ({ isOpen, onClose }) => {
               <GiftClaimList className="mb-3" />
               <div className="divide-y divide-hair">
                 {/* Offers grouped with what unlocked them: "because you added → you get" */}
-                {offerGroups.groups.map(({ promo, savings, triggers, rewards }) => (
+                {offerGroups.groups.map(({ promo, savings, triggers, rewards }) => (christmasOffers ? (
+                  <ChristmasOfferBox key={promo.id} className="mb-3" label={`Offer applied · ${offerTitle(promo)}`}>
+                    {savings > 0 && (
+                      <p className="xmo-saved">
+                        You saved ₹{savings.toLocaleString('en-IN')} with this offer
+                        {promo.prepaidOnly && <span> · on online payment</span>}
+                      </p>
+                    )}
+                    {triggers.length > 0 && (
+                      <>
+                        <p className="xmo-group-label">Because you added</p>
+                        <div className="divide-y divide-hair">{triggers.map(renderItem)}</div>
+                      </>
+                    )}
+                    <p className="xmo-group-label">You get</p>
+                    <div className="divide-y divide-hair">{rewards.map(renderItem)}</div>
+                  </ChristmasOfferBox>
+                ) : (
                   <section key={promo.id} className="mb-3 overflow-hidden rounded-xl border border-ink/15 bg-white shadow-sm" aria-label={`Offer: ${promo.title}`}>
                     {/* theme colours: ink header, red check + accent */}
                     {/* one line: label + standard offer name (wraps, never truncated) */}
@@ -402,7 +424,7 @@ const CartDrawer = ({ isOpen, onClose }) => {
                       <div className="divide-y divide-hair">{rewards.map(renderItem)}</div>
                     </div>
                   </section>
-                ))}
+                )))}
                 {offerGroups.groups.length > 0 && offerGroups.rest.length > 0 && <p className="pt-1 text-[10px] font-semibold uppercase tracking-wide text-muted">Also in your cart</p>}
                 {offerGroups.rest.map(renderItem)}
               </div>

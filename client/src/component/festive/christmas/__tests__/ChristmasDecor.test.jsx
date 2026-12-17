@@ -68,19 +68,12 @@ const mount = async ({ live = null, route = '/', phone = false, answers } = {}) 
   const count = () => ({
     snow: within(c).queryAllByTestId ? c.querySelectorAll('.xm-snow').length : 0,
     flakes: c.querySelectorAll('.xm-flake').length,
-    garland: c.querySelectorAll('.xm-garland').length,
-    stars: c.querySelectorAll('svg[viewBox="0 0 24 24"]').length,
-    moons: c.querySelectorAll('svg[viewBox="0 0 28 28"]').length,
-    bulbs: c.querySelectorAll('svg[viewBox="0 0 12 18"]').length,
+    // the supplied <xmas-garland>, hung over the top of the page (overlay: takes no space)
+    garland: c.querySelectorAll('xmas-garland[overlay]').length,
+    garlandScript: document.querySelectorAll('script[src="/christmas-garland/garland.js"]').length,
     holly: c.querySelectorAll('svg[viewBox="0 0 48 34"]').length,
     gifts: c.querySelectorAll('svg[viewBox="0 0 44 42"]').length,
-    // pieces hanging off the swag only — the corner gift stack has a bauble
-    // and a bell of its own, and those belong to the gift switch
-    baubles: [...c.querySelectorAll('.xm-hang')].filter((n) => !n.closest('.xm-stack')).length,
-    bells: [...c.querySelectorAll('.xm-ring')].filter((n) => !n.closest('.xm-stack')).length,
-    stack: c.querySelectorAll('.xm-stack').length,
-    tree: c.querySelectorAll('.xm-tree').length,
-    stackGifts: c.querySelectorAll('.xm-stack svg[viewBox="0 0 100 96"]').length,
+    tree: c.querySelectorAll('xmas-tree[corner]').length,
   });
   return Object.assign(count, { unmount: view.unmount, container: c });
 };
@@ -101,6 +94,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   delete document.documentElement.dataset.festive;
   document.documentElement.classList.remove('xm-trim');
+  document.querySelectorAll('script[src^="/christmas"]').forEach((el) => el.remove());
 });
 
 describe('Christmas decorations', () => {
@@ -111,16 +105,10 @@ describe('Christmas decorations', () => {
     expect(n().flakes).toBeGreaterThan(10);
     expect(n().holly).toBeGreaterThan(0);
     expect(n().gifts).toBeGreaterThan(0);
-    expect(n().baubles).toBeGreaterThan(0);
-    expect(n().bells).toBeGreaterThan(0);
-    // the string is stars and a moon, not a pine swag
-    expect(n().stars).toBeGreaterThan(4);
-    expect(n().moons).toBeGreaterThan(0);
-    // green/red fairy lights fill the gaps between them
-    expect(n().bulbs).toBeGreaterThan(4);
-    expect(n().stack).toBe(1);
+    // exactly one garland, and its classic script is added once (never in index.html)
+    expect(n().garland).toBe(1);
+    await waitFor(() => expect(n().garlandScript).toBe(1));
     expect(n().tree).toBe(1);
-    expect(n().stackGifts).toBeGreaterThan(3);
   });
 
   it('B — snow off: no flakes, everything else stays', async () => {
@@ -132,15 +120,10 @@ describe('Christmas decorations', () => {
     expect(n().gifts).toBeGreaterThan(0);
   });
 
-  it('C — garlands off: no swag and no baubles, everything else stays', async () => {
+  it('C — garlands off: no garland, everything else stays', async () => {
     const n = await mount({ live: campaign(off('baubles')) });
     await waitFor(() => expect(n().flakes).toBeGreaterThan(0));
     expect(n().garland).toBe(0);
-    expect(n().baubles).toBe(0);
-    expect(n().bells).toBe(0);
-    expect(n().stars).toBe(0);
-    expect(n().moons).toBe(0);
-    expect(n().bulbs).toBe(0);
     expect(n().holly).toBeGreaterThan(0);
     expect(n().gifts).toBeGreaterThan(0);
   });
@@ -157,20 +140,33 @@ describe('Christmas decorations', () => {
     const n = await mount({ live: campaign(off('gifts')) });
     await waitFor(() => expect(n().garland).toBeGreaterThan(0));
     expect(n().gifts).toBe(0);
-    expect(n().stack).toBe(0);
     expect(n().tree).toBe(0);
-    expect(n().stackGifts).toBe(0);
     expect(n().holly).toBeGreaterThan(0);
     expect(n().flakes).toBeGreaterThan(0);
   });
 
-  it('S — the corner gift stack is hidden from assistive tech and holds nothing focusable', async () => {
+  it('S — the corner tree moves the help button while it shows, and undoes that on unmount', async () => {
     const n = await mount({ live: campaign() });
-    await waitFor(() => expect(n().stack).toBe(1));
-    const stack = n.container.querySelector('.xm-stack');
-    expect(stack.getAttribute('aria-hidden')).toBe('true');
-    // every piece inside is decorative, so nothing in it can be tabbed to
-    expect(stack.querySelectorAll('a,button,input,[tabindex]').length).toBe(0);
+    await waitFor(() => expect(n().tree).toBe(1));
+    expect(n.container.querySelector('xmas-tree').getAttribute('aria-hidden')).toBe('true');
+    expect(document.documentElement.classList.contains('xm-tree-on')).toBe(true);
+    expect(document.querySelectorAll('script[src="/christmas/christmas.js"]').length).toBe(1);
+    // scrolled down: the tree slides away; back at the top: it returns
+    const root = document.documentElement;
+    expect(root.classList.contains('xm-tree-away')).toBe(false);
+    window.scrollY = 400;
+    window.dispatchEvent(new Event('scroll'));
+    await waitFor(() => expect(root.classList.contains('xm-tree-away')).toBe(true));
+    window.scrollY = 0;
+    window.dispatchEvent(new Event('scroll'));
+    await waitFor(() => expect(root.classList.contains('xm-tree-away')).toBe(false));
+    window.scrollY = 400;
+    window.dispatchEvent(new Event('scroll'));
+    await waitFor(() => expect(root.classList.contains('xm-tree-away')).toBe(true));
+    n.unmount();
+    expect(root.classList.contains('xm-tree-on')).toBe(false);
+    expect(root.classList.contains('xm-tree-away')).toBe(false);
+    window.scrollY = 0;
   });
 
   it('T — the card trim class goes on <html> with Section accents, and comes off again', async () => {
@@ -194,7 +190,7 @@ describe('Christmas decorations', () => {
   it('F — all four off while the campaign runs: no decoration at all', async () => {
     const n = await mount({ live: campaign(off(...CHRISTMAS_PARTS)) });
     await waitFor(() => expect(document.documentElement.dataset.festive).toBe('christmas'));
-    expect(n()).toMatchObject({ snow: 0, garland: 0, holly: 0, gifts: 0, baubles: 0 });
+    expect(n()).toMatchObject({ snow: 0, garland: 0, holly: 0, gifts: 0 });
   });
 
   it('G — no campaign: nothing renders', async () => {
@@ -242,7 +238,7 @@ describe('Christmas decorations', () => {
   it('R — a Diwali campaign draws no Christmas decoration', async () => {
     const n = await mount({ live: campaign({ themeKey: 'diwali' }) });
     await waitFor(() => expect(document.documentElement.dataset.festive).toBe('diwali'));
-    expect(n()).toMatchObject({ snow: 0, garland: 0, holly: 0, gifts: 0, baubles: 0 });
+    expect(n()).toMatchObject({ snow: 0, garland: 0, holly: 0, gifts: 0 });
   });
 
   it('a theme this build does not know draws nothing (never Christmas as a fallback)', async () => {

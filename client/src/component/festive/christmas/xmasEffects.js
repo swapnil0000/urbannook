@@ -1,0 +1,110 @@
+import { useCallback } from 'react';
+import { useSiteCampaign } from '../../../hooks/useSiteCampaign';
+
+/*
+ * Bridge to the supplied <xmas-magic> effects (/public/christmas/christmas.js):
+ * snow, shooting stars, gift confetti and the bell. The script has no public
+ * "play at x,y" call, so an effect is played the documented way — an
+ * <xmas-magic> element's play() — on a throw-away invisible one placed where
+ * the effect should start. christmas.js itself is never edited.
+ */
+const SCRIPT = '/christmas/christmas.js';
+const GARLAND_SCRIPT = '/christmas-garland/garland.js';
+const pending = {};
+const dead = new Set(); // one try only: a script that cannot load simply means no effects
+
+// Loads a supplied script once, as a classic script (they find their images through document.currentScript),
+// and resolves when its custom element exists.
+const loadScript = (src, element) => {
+  if (dead.has(src) || typeof document === 'undefined') return Promise.reject(new Error(`${src} unavailable`));
+  // (a tag that was removed from the page is added again, so a cached promise never hides a missing script)
+  if (!pending[src] || !document.querySelector(`script[src="${src}"]`)) {
+    pending[src] = new Promise((resolve, reject) => {
+      let tag = document.querySelector(`script[src="${src}"]`);
+      if (!tag) {
+        tag = document.createElement('script');
+        tag.src = src;
+        tag.onerror = () => { dead.add(src); delete pending[src]; reject(new Error(`${src} did not load`)); };
+        document.body.appendChild(tag);
+      }
+      customElements.whenDefined(element).then(resolve);
+    });
+  }
+  return pending[src];
+};
+
+/** christmas.js: <xmas-tree>, <xmas-santa>, <xmas-magic>. */
+export const loadXmas = () => loadScript(SCRIPT, 'xmas-magic');
+/** garland.js: <xmas-garland>. */
+export const loadGarland = () => loadScript(GARLAND_SCRIPT, 'xmas-garland');
+
+// Santa's sleigh across the screen, once. <xmas-santa> normally repeats on a timer, so this one is told to start
+// at once (delay 0), never come back (every is far off) and is taken away when its flight is over. It is lifted
+// above the cart drawer (z 9999), which would otherwise hide it.
+const SANTA_FLIGHT_SECONDS = 7;
+export const flySanta = async (seconds = SANTA_FLIGHT_SECONDS) => {
+  try { await loadXmas(); } catch { return false; }
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false; // <xmas-santa> itself stays on the ground then
+  if (document.querySelector('xmas-santa[data-once]')) return false; // one sleigh in the air at a time
+  const el = document.createElement('xmas-santa');
+  el.setAttribute('data-once', '');
+  el.setAttribute('aria-hidden', 'true');
+  el.setAttribute('delay', '0');
+  el.setAttribute('every', '99999');
+  el.setAttribute('duration', String(seconds));
+  el.setAttribute('top', '12');
+  el.style.cssText = '--xmas-santa-z:10001;--xmas-santa-size:190px';
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), (seconds + 3) * 1000);
+  return true;
+};
+
+// Santa and snow, then `go`: the checkout opens as the sleigh leaves. Where the flight cannot run (reduced motion,
+// script not loaded) `go` happens at once, so a shopper is never held up by decoration.
+const CHECKOUT_FLIGHT_SECONDS = 2.6;
+const FLIGHT_START_WAIT_MS = 1200; // the effect script (a small file) is not up by then: skip the flight, never keep a buyer waiting
+export const santaThen = async (go) => {
+  const flew = await Promise.race([flySanta(CHECKOUT_FLIGHT_SECONDS), new Promise((r) => setTimeout(() => r(false), FLIGHT_START_WAIT_MS))]);
+  if (!flew) { go(); return; }
+  playXmas('snow', { x: window.innerWidth / 2, y: 70 });
+  setTimeout(go, CHECKOUT_FLIGHT_SECONDS * 1000 + 100);
+};
+
+/** @param {'snow'|'stars'|'gift'|'bell'|'santa'} type @param {{x:number,y:number}} point viewport pixels */
+export const playXmas = async (type, point) => {
+  if (type === 'santa') { await flySanta(); return; }
+  try { await loadXmas(); } catch { return; }
+  const el = document.createElement('xmas-magic');
+  el.setAttribute('type', type);
+  el.setAttribute('aria-hidden', 'true');
+  el.style.cssText = `position:fixed;left:${point.x - 1}px;top:${point.y - 1}px;width:2px;height:2px;opacity:0;pointer-events:none;--xmas-magic-size:2px`;
+  document.body.appendChild(el);
+  try { el.play(); } finally { setTimeout(() => el.remove(), 60); }
+};
+
+// where an effect starts: the clicked element's centre, else the upper middle of the screen
+const pointOf = (from) => {
+  const el = from?.currentTarget || from?.target;
+  if (el?.getBoundingClientRect) {
+    const r = el.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }
+  return { x: window.innerWidth / 2, y: window.innerHeight * 0.3 };
+};
+
+/**
+ * `celebrate(['gift', 'bell'], clickEvent)` — plays those effects, a beat apart,
+ * from the clicked button. A no-op unless a Christmas campaign is live here with
+ * the Gift decorations switch on, so it is safe to call from any claim button;
+ * checkout and payment pages are excluded by the campaign hook itself.
+ */
+export function useChristmasEffects() {
+  const { can, themeKey } = useSiteCampaign();
+  const on = themeKey === 'christmas' && can('gifts');
+  const celebrate = useCallback((types, from) => {
+    if (!on) return;
+    const point = pointOf(from); // read now: React reuses the event object
+    types.forEach((type, i) => setTimeout(() => playXmas(type, point), i * 200));
+  }, [on]);
+  return { celebrate, enabled: on };
+}

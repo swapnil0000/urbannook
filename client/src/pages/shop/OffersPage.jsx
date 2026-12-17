@@ -5,6 +5,8 @@ import SortMenu from '../../component/SortMenu';
 import { OfferCard } from '../../component/ComboOfferSection';
 import CouponOffersSection from '../../component/offers/CouponOffersSection';
 import FestiveCountdown from '../../component/festive/FestiveCountdown';
+import SantaGreeting from '../../component/festive/christmas/SantaGreeting';
+import { useChristmasOffers } from '../../component/festive/christmas/useChristmasOffers';
 import { useGetHomeComboOffersQuery } from '../../store/api/userApi';
 import { useGetProductsQuery } from '../../store/api/productsApi';
 import { useSiteCampaign } from '../../hooks/useSiteCampaign';
@@ -42,47 +44,52 @@ const OffersPage = () => {
   const combos = useMemo(() => sortOffers(data?.data?.combos || [], sort, productsById), [data, sort, productsById]);
 
   const festive = active && can('sectionAccents');
+  const christmas = useChristmasOffers(); // Santa beside the heading
   const goCheckout = () => navigate('/checkout');
 
   return (
-    <div className="font-inter bg-surface text-ink min-h-screen">
+    <div className="font-inter bg-ink text-paper min-h-screen">
       <SEOHead
         title="Offers & Combos"
         url="/offers"
         description="All live UrbanNook offers in one place: combo deals, free stands and gifts, and coupons on 3D-printed lamps, anime katanas and décor."
       />
 
-      <div className="max-w-[1280px] mx-auto px-5 pt-14 md:pt-12">
-        <p className="gl-lbl text-[11px] text-brand">{festive ? copy.eyebrow || 'Festive offers' : 'Live offers'}</p>
-        <h1 className="mt-1 text-4xl md:text-5xl font-extrabold tracking-tight">{festive ? copy.offersTitle || 'Offers' : 'Offers & Combos'}</h1>
-        <p className="text-muted mt-2 max-w-xl">Pick an offer, choose your designs, and checkout. The discount is applied for you, no code needed.</p>
-        {festive && <div className="mt-3"><FestiveCountdown tone="dark" /></div>}
+      <div className="mx-auto max-w-[1240px] px-4 pt-14 sm:px-6 md:pt-16">{/* clears the hanging garland at the top */}
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="gl-lbl text-[11px] text-star">{festive ? copy.eyebrow || 'Festive offers' : 'Live offers'}</p>
+            <h1 className="mt-1 text-[32px] leading-[1.05] md:text-5xl font-extrabold tracking-tight text-paper">{festive ? copy.offersTitle || 'Offers' : 'Offers & Combos'}</h1>
+          </div>
+          {christmas && <SantaGreeting className="mt-3" />}
+        </div>
+        {festive && <div className="mt-3"><FestiveCountdown tone="light" /></div>}
       </div>
 
-      <section className="max-w-[1280px] mx-auto px-5 py-8">
+      <section className="mx-auto max-w-[1240px] px-4 py-5 sm:px-6 md:py-8">
         <div className="mb-4 flex items-center justify-between gap-2">
-          <p className="whitespace-nowrap text-xs text-muted sm:text-sm">{combos.length} {combos.length === 1 ? 'offer' : 'offers'} live</p>
-          <SortMenu value={sort} options={OFFER_SORTS} onChange={setSort} />
+          <p className="whitespace-nowrap text-xs text-paper/70 sm:text-sm">{combos.length} {combos.length === 1 ? 'offer' : 'offers'} live</p>
+          <SortMenu value={sort} options={OFFER_SORTS} onChange={setSort} tone="dark" />
         </div>
 
         {isLoading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">{[...Array(6)].map((_, i) => <div key={i} className="aspect-[4/5] bg-hair animate-pulse" />)}</div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">{[...Array(6)].map((_, i) => <div key={i} className="h-[118px] bg-white/10 animate-pulse" />)}</div>
         ) : combos.length === 0 ? (
-          <div className="text-center py-20 border border-hair bg-white">
+          <div className="text-center py-16 border border-white/15 bg-[#1f1b18]">
             <p className="font-extrabold text-lg">No combo offers right now</p>
-            <p className="text-muted mt-1 text-sm">Coupons below still apply at checkout.</p>
+            <p className="mt-1 text-sm text-paper/70">Coupons below still apply at checkout.</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-5">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {combos.map((c) => (
-              <OfferCard key={c.id} combo={{ ...c, title: offerName(c, names) }} festive={festive} priceLabel={copy.priceLabel} onAdded={goCheckout} />
+              <OfferCard key={c.id} variant="row" combo={{ ...c, title: offerName(c, names) }} festive={festive} priceLabel={copy.priceLabel} onAdded={goCheckout} />
             ))}
           </div>
         )}
       </section>
 
-      <section className="max-w-[1280px] mx-auto px-5 pb-28">
-        <CouponOffersSection />
+      <section className="pb-14">
+        <CouponOffersSection variant="strip" />
       </section>
     </div>
   );

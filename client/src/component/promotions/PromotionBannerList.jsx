@@ -4,6 +4,8 @@ import PromotionBanner from "./PromotionBanner";
 import { addItem } from "../../store/slices/cartSlice";
 import { useAddToCartMutation } from "../../store/api/userApi";
 import { trackAddToCart } from "../../utils/analytics";
+import { ChristmasOfferBox, OfferCard } from "../festive/christmas/ChristmasOffers";
+import { useChristmasOffers } from "../festive/christmas/useChristmasOffers";
 
 const inr = (n) => `₹${Math.round(Number(n) || 0).toLocaleString("en-IN")}`;
 
@@ -24,6 +26,7 @@ export const PendingRewardRow = ({ promo }) => {
   const [error, setError] = useState("");
   const cards = promo.recommendedProducts || [];
   const [pick, setPick] = useState(0);
+  const christmas = useChristmasOffers(); // Christmas: the same offer in the red "Christmas offers" box
   const card = cards[Math.min(pick, cards.length - 1)];
   if (!card) return null;
 
@@ -55,6 +58,29 @@ export const PendingRewardRow = ({ promo }) => {
   // every option at one price (the usual case) -> say it once, in the headline
   const onePrice = cards.every((c) => c.offerPrice === card.offerPrice && c.price === card.price);
   const addLabel = card.offerPrice === 0 ? "Add free" : card.offerPrice != null ? `Add for ${inr(card.offerPrice)}` : "Add";
+
+  if (christmas) {
+    return (
+      <ChristmasOfferBox label={`Offer unlocked${promo.title ? ` · ${promo.title}` : ""}`}>
+        <p className="xmo-deal">
+          Add 1 {onePrice && card.offerPrice != null ? <>for {card.offerPrice === 0 ? "FREE" : inr(card.offerPrice)}{card.offerPrice < card.price && <> <s>{inr(card.price)}</s></>}</> : "at the offer price"}
+          <em> · {cards.length > 1 ? "pick one" : label(card)}</em>
+        </p>
+        <div className="xmo-row" role="radiogroup" aria-label="Pick one">
+          {cards.map((c, i) => (
+            <div key={c.sku || c.productId || i} className="xmo-cell">
+              <OfferCard title={label(c)} image={c.image} on={c === card} onClick={() => setPick(i)} />
+              {!onePrice && <span className="xmo-price">{c.offerPrice === 0 ? "FREE" : c.offerPrice != null ? inr(c.offerPrice) : ""}</span>}
+            </div>
+          ))}
+        </div>
+        <button type="button" onClick={add} disabled={busy} className="xmo-btn">
+          {busy ? "Adding…" : <>{addLabel} <span>· {label(card)}</span></>}
+        </button>
+        {error && <p className="xmo-error" role="alert">{error}</p>}
+      </ChristmasOfferBox>
+    );
+  }
 
   return (
     // Same family as the cart's "Offer applied" group: ink header, red accent.
