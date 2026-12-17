@@ -81,14 +81,16 @@ describe('orderAttribution: what the order stores', () => {
       firstTouch: { channel: 'meta_ads', utm_campaign: 'katana_dec', landing_page: '/product/p1' },
       touches: [
         { channel: 'meta_ads', at: '2026-12-01T10:00:00Z', landing_page: '/product/p1', fbclid: 'IwAR1' },
+        { channel: 'google_ads', at: '2026-12-03T08:00:00Z', referrer: 'google.com', landing_page: '/category/anime-katana', gclid: 'Cj0KCQ' },
         { channel: 'google_organic', at: '2026-12-03T09:00:00Z', referrer: 'google.com', landing_page: '/' },
         { channel: 'direct', at: '2026-12-04T09:00:00Z', landing_page: '/cart' },
       ],
     });
     expect(out.firstTouch.channel).toBe('meta_ads');
     expect(out.lastTouch.channel).toBe('google_organic');
-    expect(out.touches.map((x) => x.channel)).toEqual(['meta_ads', 'google_organic', 'direct']);
+    expect(out.touches.map((x) => x.channel)).toEqual(['meta_ads', 'google_ads', 'google_organic', 'direct']);
     expect(out.touches[0].fbclid).toBeUndefined(); // the list stays compact
+    expect(out.touches[1].gclid).toBe('Cj0KCQ'); // except the Google Ads click id
   });
 
   it('only direct visits: first and last touch are direct', () => {

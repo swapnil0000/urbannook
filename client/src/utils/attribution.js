@@ -135,7 +135,7 @@ export function addTouch(list, touch) {
  * What an order stores about its source (sent with the order at checkout):
  *   firstTouch  the stored first-touch record (else the first visit touch);
  *   lastTouch   the latest visit with a real source (direct only if there is none);
- *   touches     every recorded visit, compact: channel, time, landing page, referrer, campaign.
+ *   touches     every recorded visit, compact: channel, time, landing page, referrer, campaign, gclid.
  */
 export function orderAttribution({ firstTouch, touches } = {}) {
   const list = Array.isArray(touches) ? touches.filter((t) => t && t.channel) : [];
@@ -151,6 +151,9 @@ export function orderAttribution({ firstTouch, touches } = {}) {
       ...(t.landing_page ? { landing_page: t.landing_page } : {}),
       ...(t.referrer ? { referrer: t.referrer } : {}),
       ...(t.utm_campaign ? { utm_campaign: t.utm_campaign } : {}),
+      // the Google Ads click id, kept on every visit (not only first / last): an ad click in the
+      // middle of the journey is the one Google Ads credits, and the gclid ties it to that click
+      ...(t.gclid ? { gclid: t.gclid } : {}),
     })),
   };
 }
