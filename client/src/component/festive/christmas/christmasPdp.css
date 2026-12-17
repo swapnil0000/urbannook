@@ -23,3 +23,13 @@
 
 /* Cart: the "Avail Coupons at Checkout" tag is gold with dark red text, so it never blends into the crimson button below it */
 .xm-coupon-badge { background: linear-gradient(135deg, #ffe08a, #f3c33b 55%, #d99f1c); border-color: #fff3c4 !important; box-shadow: 0 4px 12px rgba(120, 80, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.6); }
+
+/* Product page: the "Christmas Sale" tag is a small pill at the right end of the price row */
+.xm-sale-pill { padding: 4px 11px !important; gap: 6px !important; }
+.xm-sale-pill span:last-child { font-size: 12px !important; }
+/* the price row is a plain block on the product page; with the pill in it, it becomes price on the left, pill on the right */
+.pdp-page .pdp-purchase-pricing:has(> .xm-sale-pill) { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+/* Cart: the checkout button and the coupon tag on its shoulder share one rounded shape (the site's CSS squares rounded-* classes, so the radius is set here) */
+button.xm-checkout-btn.xm-checkout-btn { border-radius: 12px !important; }
+div.xm-coupon-badge.xm-coupon-badge { border-radius: 12px !important; }
+div.xm-coupon-badge.xm-coupon-badge > div { border-radius: 10px !important; }

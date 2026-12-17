@@ -40,7 +40,7 @@ import ProductOffers from '../../component/offers/ProductOffers';
 import CouponOffersSection from '../../component/offers/CouponOffersSection';
 import { requestCheckout } from '../../utils/checkoutIntent';
 import { useCartPromotions } from '../../hooks/useCartPromotions';
-import SaleTag from '../../component/festive/SaleTag';
+import { PdpSaleTag } from '../../component/festive/SaleTag';
 import { useSiteCampaignState } from '../../hooks/useSiteCampaign';
 import SaleDealBox from '../../component/festive/SaleDealBox';
 import { shortVariantNames } from '../../utils/variantShortName';
@@ -1050,8 +1050,9 @@ const ProductDetailPage = () => {
                     </div>
                   )}
                 </div>
-                <SaleTag />
+                <PdpSaleTag side="under" />
               </div>
+              <PdpSaleTag side="right" />
             </div>
 
             {/* ZONE B - BUY CARD: price → savings → variants → urgency → CTA → trust, one unit.

@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { createContext, lazy, Suspense, useContext } from 'react';
 import { useSiteCampaign } from '../../../hooks/useSiteCampaign';
 import './christmasOffers.css';
 
@@ -13,15 +13,41 @@ import './christmasOffers.css';
 // the placeholder has the scene's exact proportions (688 x 242), so nothing jumps when it arrives.
 const HeroScene = lazy(() => import('./campaign/ChristmasCampaign').then((m) => ({ default: m.HeroScene })));
 
+// Inside a <ChristmasOfferStack> a ChristmasOfferBox is only a section of the one big box (no second scene).
+const InStack = createContext(false);
+
 /** `label` is the small line under the scene: what this particular box is about. */
-export const ChristmasOfferBox = ({ label, children, className = '' }) => (
+export const ChristmasOfferBox = ({ label, children, className = '' }) => {
+  const inStack = useContext(InStack);
+  if (inStack) {
+    return (
+      <div className="xmo-sect">
+        {label && <p className="xmo-label">{label}</p>}
+        {children}
+      </div>
+    );
+  }
+  return (
+    <section className={`xmo ${className}`} aria-label="Christmas offers">
+      <Suspense fallback={<div className="xmo-scene-ph" aria-hidden="true" />}>
+        <HeroScene />
+      </Suspense>
+      <div className="xmo-body">
+        {label && <p className="xmo-label">{label}</p>}
+        {children}
+      </div>
+    </section>
+  );
+};
+
+/** The cart's one main box: the Santa-train scene once, and every offer (applied or still to finish) as a section inside it. */
+export const ChristmasOfferStack = ({ children, className = '' }) => (
   <section className={`xmo ${className}`} aria-label="Christmas offers">
     <Suspense fallback={<div className="xmo-scene-ph" aria-hidden="true" />}>
       <HeroScene />
     </Suspense>
-    <div className="xmo-body">
-      {label && <p className="xmo-label">{label}</p>}
-      {children}
+    <div className="xmo-body xmo-stack">
+      <InStack.Provider value>{children}</InStack.Provider>
     </div>
   </section>
 );

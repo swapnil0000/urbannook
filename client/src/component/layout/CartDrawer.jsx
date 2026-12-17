@@ -21,7 +21,7 @@ import { offerName } from '../../utils/offerName';
 import { useGetProductsQuery } from '../../store/api/productsApi';
 import { requestCheckout } from '../../utils/checkoutIntent';
 import GiftClaimList from '../promotions/GiftClaimList';
-import { CartFall, ChristmasOfferBox } from '../festive/christmas/ChristmasOffers';
+import { CartFall, ChristmasOfferBox, ChristmasOfferStack } from '../festive/christmas/ChristmasOffers';
 import { useChristmasOffers } from '../festive/christmas/useChristmasOffers';
 import '../festive/christmas/christmasPdp.css';
 import ManualOfferList from '../promotions/ManualOfferList';
@@ -369,6 +369,25 @@ const CartDrawer = ({ isOpen, onClose }) => {
   // Applied offers now live in their groups above; the banner list keeps the
   // ones still in progress ("add 1 more…"), so nothing is shown twice.
   const pendingPromotions = cartPromotions.filter((pr) => !offerGroups.groups.some((g) => g.promo.id === pr.id));
+  // Christmas: ONE main box (the scene once) holding every applied offer and every offer still to finish
+  const hasPendingBox = pendingPromotions.some((p) => p.rewardTargetPending && p.qualifying && p.recommendedProducts?.length > 0);
+  const christmasStack = christmasOffers && (offerGroups.groups.length > 0 || hasPendingBox) ? (
+    <ChristmasOfferStack>
+      {offerGroups.groups.map(({ promo, savings, triggers, rewards }) => (
+        <ChristmasOfferBox key={promo.id} label={`Offer applied · ${offerTitle(promo)}`}>
+          {savings > 0 && (
+            <p className="xmo-saved">
+              You saved ₹{savings.toLocaleString('en-IN')} with this offer
+              {promo.prepaidOnly && <span> · on online payment</span>}
+            </p>
+          )}
+          {/* the items that unlocked the offer, then what it gives - no sub-headings: the rows speak for themselves */}
+          <div className="divide-y divide-hair">{[...triggers, ...rewards].map(renderItem)}</div>
+        </ChristmasOfferBox>
+      ))}
+      <PromotionBannerList promotions={pendingPromotions} pricing={promotionPricing} className="!contents" />
+    </ChristmasOfferStack>
+  ) : null;
 
   return (
     <div className="fixed inset-0 z-[9999] flex justify-end font-inter text-ink">
@@ -449,18 +468,8 @@ const CartDrawer = ({ isOpen, onClose }) => {
               {!christmasOffers && giftBlocks}
               <div className="divide-y divide-hair">
                 {/* Offers grouped with what unlocked them: "because you added → you get" */}
-                {offerGroups.groups.map(({ promo, savings, triggers, rewards }) => (christmasOffers ? (
-                  <ChristmasOfferBox key={promo.id} className="mb-3" label={`Offer applied · ${offerTitle(promo)}`}>
-                    {savings > 0 && (
-                      <p className="xmo-saved">
-                        You saved ₹{savings.toLocaleString('en-IN')} with this offer
-                        {promo.prepaidOnly && <span> · on online payment</span>}
-                      </p>
-                    )}
-                    {/* the items that unlocked the offer, then what it gives - no sub-headings: the rows speak for themselves */}
-                    <div className="divide-y divide-hair">{[...triggers, ...rewards].map(renderItem)}</div>
-                  </ChristmasOfferBox>
-                ) : (
+                {christmasOffers && christmasStack && offerGroups.groups.length > 0 && <div className="pb-3">{christmasStack}</div>}
+                {offerGroups.groups.map(({ promo, savings, triggers, rewards }) => (christmasOffers ? null : (
                   <section key={promo.id} className="mb-3 overflow-hidden rounded-xl border border-ink/15 bg-white shadow-sm" aria-label={`Offer: ${promo.title}`}>
                     {/* theme colours: ink header, red check + accent */}
                     {/* one line: label + standard offer name (wraps, never truncated) */}
@@ -492,7 +501,9 @@ const CartDrawer = ({ isOpen, onClose }) => {
               </div>
               {/* offers still to finish ("pick a pen stand for ₹150") come AFTER the cart's own items:
                   above them, a 4-option picker pushed the lamp the shopper just added off the screen */}
-              <PromotionBannerList promotions={pendingPromotions} pricing={promotionPricing} className="mt-3" />
+              {christmasOffers
+                ? (christmasStack && offerGroups.groups.length === 0 && <div className="mt-3">{christmasStack}</div>)
+                : <PromotionBannerList promotions={pendingPromotions} pricing={promotionPricing} className="mt-3" />}
               {/* Christmas: the gift and offer options sit under the items, not above them */}
               {christmasOffers && <div className="mt-3">{giftBlocks}</div>}
             </>

@@ -1,4 +1,6 @@
 import { useSiteCampaign } from '../../hooks/useSiteCampaign';
+import { useChristmasOffers } from './christmas/useChristmasOffers';
+import './christmas/christmasPdp.css';
 
 /**
  * "● DIWALI SALE" tag for product cards and the PDP price row — only while a
@@ -16,6 +18,16 @@ const SaleTag = ({ className = '' }) => {
       <span className="font-archivo text-[14px] font-extrabold leading-none tracking-wide md:text-[15px]">{label}</span>
     </span>
   );
+};
+
+/**
+ * The tag on the product page's price row. Other themes: under the price, as before. Christmas: a small pill on the
+ * right of the price row (`side="right"`), nothing under the price (`side="under"`).
+ */
+export const PdpSaleTag = ({ side }) => {
+  const christmas = useChristmasOffers();
+  if (side === 'right') return christmas ? <SaleTag className="xm-sale-pill ml-auto shrink-0 self-center" /> : null;
+  return christmas ? null : <SaleTag />;
 };
 
 export default SaleTag;

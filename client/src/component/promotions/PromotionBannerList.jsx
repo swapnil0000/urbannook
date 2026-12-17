@@ -75,7 +75,7 @@ export const PendingRewardRow = ({ promo }) => {
           ))}
         </div>
         <button type="button" onClick={add} disabled={busy} className="xmo-btn">
-          {busy ? "Adding…" : <>{addLabel} <span>· {label(card)}</span></>}
+          {busy ? "Adding…" : addLabel}
         </button>
         {error && <p className="xmo-error" role="alert">{error}</p>}
       </ChristmasOfferBox>

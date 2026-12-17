@@ -27,6 +27,18 @@ const SaleDealBox = ({ className = '' }) => {
     </span>
   );
 
+  // Christmas: just "Christmas Sale ends in" and the clock, nothing else
+  if (christmas) {
+    return (
+      <section className={`xm-pdp-sale flex items-center justify-between gap-3 p-3 text-paper ${className}`} aria-label={countdownLabel}>
+        <p className="gl-lbl min-w-0 text-[11px] leading-snug tracking-[0.14em] text-paper">{countdownLabel}</p>
+        <div className="flex shrink-0 items-center gap-1" role="timer" aria-label={`${t.d} days ${t.h} hours ${t.m} minutes left`}>
+          {tile(t.d, 'Days')}{tile(t.h, 'Hrs')}{tile(t.m, 'Min')}{tile(t.s, 'Sec')}
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section
       className={`relative overflow-hidden rounded-xl bg-ink p-3.5 text-paper sm:p-4 ${christmas ? 'xm-pdp-sale' : ''} ${className}`}

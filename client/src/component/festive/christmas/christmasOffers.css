@@ -9,32 +9,32 @@
 .xmo-scene-ph { aspect-ratio: 688 / 242; background: #cf3343; }
 .xmo svg { display: block; width: 100%; height: auto; }
 .xmo-body { padding: 10px 12px 12px; }
-.xmo-label { margin: 0 0 7px; font-size: 11px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: #a3333c; }
-.xmo-deal { margin: 0; font-size: 13px; font-weight: 700; color: #5b1c24; }
+.xmo-label { margin: 0 0 6px; font-size: 10px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: #a3333c; }
+.xmo-deal { margin: 0; font-size: 12px; font-weight: 700; color: #5b1c24; }
 .xmo-deal s { font-weight: 500; opacity: 0.6; }
 .xmo-deal em { font-style: normal; font-weight: 600; opacity: 0.65; }
-.xmo-row { display: flex; gap: 9px; margin: 8px -12px 0; padding: 0 12px 2px; overflow-x: auto; scrollbar-width: none; }
+.xmo-row { display: flex; gap: 8px; margin: 8px -12px 0; padding: 0 12px 2px; overflow-x: auto; scrollbar-width: none; }
 .xmo-row::-webkit-scrollbar { display: none; }
 
 /* the red card: title on top, picture at the bottom — as in the home box */
-.xmo-card { position: relative; flex: none; width: 84px; height: 84px; padding: 0; overflow: hidden; border: 0; border-radius: 16px !important; text-align: center; color: #fdf1e3; cursor: pointer;
+.xmo-card { position: relative; flex: none; width: 64px; height: 64px; padding: 0; overflow: hidden; border: 0; border-radius: 13px !important; text-align: center; color: #fdf1e3; cursor: pointer;
   background:
     radial-gradient(52% 64% at 51% 84%, rgba(205, 70, 90, 0.55), rgba(205, 70, 90, 0.3) 45%, rgba(205, 70, 90, 0) 100%),
     linear-gradient(180deg, #b72f41 0%, #b72f41 22%, #bd3445 42%, #c43845 62%, #ca3d4c 100%); }
 .xmo-card::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 2;
   box-shadow: inset 0 0 1.6px 0.5px rgba(246, 206, 190, 0.55), inset 0 2.2px 2.4px -0.4px rgba(246, 206, 190, 0.6); }
-.xmo-card img { position: absolute; inset: 5px; width: calc(100% - 10px); height: calc(100% - 10px); object-fit: cover; border-radius: 12px !important; }
+.xmo-card img { position: absolute; inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); object-fit: cover; border-radius: 10px !important; }
 .xmo-parcel { position: absolute; left: 50%; top: 50%; width: 50px; height: 44px; transform: translate(-50%, -50%); }
 .xmo-card[aria-checked="true"] { outline: 2px solid #fde0c4; outline-offset: 1px; }
-.xmo-card[aria-checked="true"]::after { content: "✓"; position: absolute; right: 5px; bottom: 5px; z-index: 3; display: grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: #fde0c4; color: #c53545; font-size: 10px; font-weight: 800; }
+.xmo-card[aria-checked="true"]::after { content: "✓"; position: absolute; right: 3px; bottom: 3px; z-index: 3; display: grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; background: #fde0c4; color: #c53545; font-size: 9px; font-weight: 800; }
 .xmo-card:not([aria-checked="true"]) { opacity: 0.88; }
 .xmo-card:not([aria-checked="true"]):hover { opacity: 1; }
 .xmo-card:focus-visible, .xmo-btn:focus-visible { outline: 2px solid #5b1c24; outline-offset: 2px; }
-.xmo-price { display: block; margin-top: 3px; font-size: 10.5px; text-align: center; color: #5b1c24; }
-.xmo-cell { flex: none; width: 84px; }
+.xmo-price { display: block; margin-top: 3px; font-size: 9.5px; text-align: center; color: #5b1c24; }
+.xmo-cell { flex: none; width: 64px; }
 
-.xmo-btn { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 10px; padding: 11px 12px; border: 0; border-radius: 11px !important; cursor: pointer;
-  background: #c53545; color: #fde0c4; font-size: 12.5px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; box-shadow: inset 0 1px 0 rgba(246, 206, 190, 0.45); }
+.xmo-btn { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 10px; padding: 9px 12px; border: 0; border-radius: 10px !important; cursor: pointer; white-space: nowrap;
+  background: #c53545; color: #fde0c4; font-size: 11px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; box-shadow: inset 0 1px 0 rgba(246, 206, 190, 0.45); }
 .xmo-btn:hover { background: #d54051; }
 .xmo-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .xmo-btn span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; text-transform: none; letter-spacing: 0; opacity: 0.85; }
@@ -96,7 +96,7 @@
 .xmo-rec-text s { opacity: 0.6; }
 
 /* the cart's "Offer applied" group inside the Christmas offers box */
-.xmo-saved { margin: 0 0 4px; padding: 6px 10px; border-radius: 9px !important; background: rgba(179, 48, 63, 0.1); color: #a3333c; font-size: 12px; font-weight: 800; }
+.xmo-saved { margin: 0 0 4px; padding: 5px 10px; border-radius: 9px !important; background: rgba(179, 48, 63, 0.1); color: #a3333c; font-size: 11px; font-weight: 800; }
 .xmo-saved span { font-weight: 600; opacity: 0.75; }
 .xmo-group-label { margin: 8px 0 0; font-size: 10px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: #a3333c; }
 .xmo-group-label:first-child { margin-top: 0; }
@@ -116,3 +116,7 @@
 .xmo-rec-text b { font-size: 13.5px; }
 .xmo-rec-text p { font-size: 11px; }
 .xmo-saved + div { margin-top: 8px; }
+
+/* the cart's one main box: its offers are inner panels, one under the other */
+.xmo-stack { display: flex; flex-direction: column; gap: 10px; }
+.xmo-sect { padding: 10px; border: 1px solid rgba(179, 48, 63, 0.22); border-radius: 12px !important; background: rgba(255, 250, 243, 0.65); }
