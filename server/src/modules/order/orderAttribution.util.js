@@ -5,7 +5,7 @@
  *
  *   firstTouch  first identifiable source of this device (utm_*, click ids, channel, landing page)
  *   lastTouch   latest visit with a real source before the order
- *   touches     every recorded arrival (≤ 15): channel, time, landing page, referrer, campaign
+ *   touches     every recorded arrival (≤ 15): channel, time, landing page, referrer, campaign, gclid
  *
  * It is user input: only known keys, short strings, no nesting. Nothing here is
  * trusted for money or eligibility — it is only reported in the admin.

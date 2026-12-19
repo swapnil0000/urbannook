@@ -1,0 +1,153 @@
+/*
+ * Christmas decorations — scoped styles.
+ *
+ * Every rule here is namespaced `.xm-*` and is only ever mounted by the
+ * Christmas components, which themselves render nothing unless the admin's
+ * Christmas campaign is live for this page and that switch is on. Nothing in
+ * this file touches a brand token, a global element or a CSS variable, so the
+ * site's own colours, type and layout are untouched when the campaign is off.
+ *
+ * Christmas colours live here only (pine, warm bulb, berry, ribbon gold) —
+ * they are never promoted to :root.
+ */
+
+/* ---------- falling snow ---------- */
+/* A fixed, click-through field. Each flake is two spans: the outer one falls
+   at a constant speed, the inner one drifts sideways, so no two flakes share a
+   path. Only `transform`/`opacity` animate, so there is no layout work and no
+   repaint of the page behind. */
+.xm-snow {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  /* under the sticky header (z-50) and every dialog, over the page body */
+  z-index: 35;
+  contain: strict;
+}
+.xm-flake {
+  position: absolute;
+  top: 0;
+  will-change: transform;
+  animation-name: xm-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+.xm-flake > i {
+  display: block;
+  border-radius: 9999px;
+  background: #fff;
+  animation-name: xm-drift;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+}
+.xm-flake > i.xm-soft {
+  background: rgba(255, 255, 255, 0.85);
+  filter: blur(0.6px);
+}
+@keyframes xm-fall {
+  from { transform: translate3d(0, -16px, 0); }
+  to   { transform: translate3d(0, calc(100vh + 16px), 0); }
+}
+@keyframes xm-drift {
+  from { transform: translate3d(-9px, 0, 0); }
+  to   { transform: translate3d(9px, 0, 0); }
+}
+
+/* ---------- card trim: one diagonal green→red gradient edge ---------- */
+/* `.xm-trim` is put on <html> by ChristmasPageDecor while the campaign's
+   Section accents switch is on for this page, and taken off again the moment
+   it is not — so no card component changes and the server-rendered HTML is
+   untouched.
+
+   The edge is ONE gradient running top-left → bottom-right: green at the start,
+   fading to nothing through the middle, red at the far corner. It is painted on
+   a pseudo-element and cut to a 1.5px ring with a mask (background in the
+   padding box minus the content box), never as a real `border`, so a card's box
+   is exactly the size it always was — switching the campaign on moves nothing.
+
+   On hover the gradient's angle turns a full circle, so the green and the red
+   corner travel round the card and come back where they started — one property
+   animating, no jump at the loop. The angle is a registered custom property
+   because an unregistered one would snap at the end of the keyframe instead of
+   interpolating; where @property is unsupported the edge simply stays still.
+   Mouse only: on touch a :hover that animates costs the first tap. */
+@property --xm-ang {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 135deg;
+}
+.xm-trim .gl-pcard {
+  position: relative;
+}
+.xm-trim .gl-pcard::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  pointer-events: none;
+  padding: 1.5px;
+  --xm-ang: 135deg;
+  background-image: linear-gradient(
+    var(--xm-ang),
+    rgba(47, 178, 87, 0.95) 0%,
+    rgba(47, 178, 87, 0) 38%,
+    rgba(224, 18, 38, 0) 62%,
+    rgba(224, 18, 38, 0.95) 100%
+  );
+  /* keep only the ring: the whole box minus its content box */
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+@media (hover: hover) and (pointer: fine) {
+  .xm-trim .gl-pcard:hover::after {
+    animation: xm-trim-turn 3.4s linear infinite;
+  }
+}
+@keyframes xm-trim-turn {
+  to { --xm-ang: 495deg; }
+}
+
+/* ---------- corner tree (<xmas-tree>) ---------- */
+/* Only sizes and positions; the component draws itself. Pushed out past the
+   right edge so about half of it shows, and on phones it stands on the bottom
+   tab bar. While the page is scrolled (.xm-tree-away) it slides off to the
+   right; the host is click-through, so nothing is ever blocked either way. */
+xmas-tree {
+  --xmas-tree-size: 300px;
+  --xmas-tree-right: calc(var(--xmas-tree-size) * -0.45);
+  --xmas-tree-bottom: 0px;
+  transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.xm-tree-away xmas-tree { transform: translateX(110%); }
+@media (max-width: 767px) {
+  xmas-tree {
+    --xmas-tree-size: 200px;
+    --xmas-tree-bottom: calc(env(safe-area-inset-bottom, 0px) + 60px);
+  }
+}
+/* the help button gives the tree its corner */
+.xm-tree-on .un-help-fab { right: auto; left: 0.75rem; }
+@media (min-width: 768px) {
+  .xm-tree-on .un-help-fab { left: 1.5rem; }
+  .xm-tree-on .un-help-panel { right: auto; left: 1.5rem; }
+}
+
+/* ---------- reduced motion: keep the decoration, drop the movement ---------- */
+@media (prefers-reduced-motion: reduce) {
+  xmas-tree { transition: none; }
+  .xm-snow { display: none !important; }
+  .xm-trim .gl-pcard:hover::after { animation: none !important; }
+}
+
+/* the supplied <xmas-garland> hangs over the top of the page (overlay: no layout height); a little smaller than its default so it does not sit heavily on the hero */
+xmas-garland { --xmas-garland-size: 40px; }
+@media (max-width: 640px) { xmas-garland { --xmas-garland-size: 32px; } }

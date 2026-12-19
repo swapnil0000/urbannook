@@ -37,8 +37,25 @@ const PREVIEW_KEY = 'un_festive_preview';
 // Never decorate the money path.
 const SUPPRESSED_PREFIXES = ['/checkout', '/payment-processing', '/payment-failed', '/order-confirm'];
 
+// Which decorations belong to which theme. Shared ones exist for every theme;
+// the rest are that theme's own, so a Diwali campaign can never show a
+// Christmas decoration (or the other way round) however the document is
+// configured. The server sends each theme only its own switches; this is the
+// same rule on the client, so an older server cannot leak the wrong ones.
+const SHARED_ELEMENTS = ['headerAccent', 'countdown', 'sectionAccents'];
+export const THEME_ELEMENTS = {
+  diwali: [...SHARED_ELEMENTS, 'lights', 'diyas', 'torans', 'rangoli', 'sparkles', 'fireworks'],
+  christmas: [...SHARED_ELEMENTS, 'snow', 'baubles', 'holly', 'gifts'],
+};
+
+// A themeKey this build does not know (a newer admin, a typo) is ignored
+// entirely - the site stays its normal self. There is no fallback theme.
+export const isKnownTheme = (themeKey) => Object.prototype.hasOwnProperty.call(THEME_ELEMENTS, themeKey);
+
 // Display copy that belongs to the THEME (not to any offer). Prices, savings
 // and shipping claims never live here - they come from real promotions.
+// The admin can override any of these per campaign (campaign.texts); an empty
+// box in the admin keeps the wording below.
 export const THEME_COPY = {
   diwali: {
     priceLabel: 'Diwali Price',
@@ -52,6 +69,17 @@ export const THEME_COPY = {
     offersTitle: 'Diwali Offers',
     offersSubtitle: 'Festive combos picked for gifting - more value in every box.',
     badge: 'Diwali Special',
+  },
+  christmas: {
+    priceLabel: 'Christmas Price',
+    saleTitle: 'Christmas Sale',
+    bandLine: 'Gifts for every fan on your list, from katanas to lamps.',
+    bandCta: 'Find a gift',
+    bandTitle: 'Biggest price drops',
+    eyebrow: 'This Christmas',
+    offersTitle: 'Christmas Offers',
+    offersSubtitle: 'Gift-ready combos and coupons, live until Christmas Day.',
+    badge: 'Christmas Special',
   },
 };
 
@@ -100,8 +128,11 @@ export function SiteCampaignProvider({ children }) {
       // A failed answer says nothing about the campaign: keep what is shown.
       if (!json) return;
       const serverTime = Date.parse(json?.data?.serverTime);
+      const live = json?.data?.campaign || null;
       setState({
-        campaign: json?.data?.campaign || null,
+        // An unknown theme is treated as "no campaign": never decorate with
+        // another theme's parts because this build has not shipped that one.
+        campaign: live && isKnownTheme(live.themeKey) ? live : null,
         // server clock minus local clock; add to Date.now() to estimate server time
         offset: Number.isFinite(serverTime) ? serverTime - Date.now() : 0,
       });
@@ -184,6 +215,7 @@ export const useSiteCampaignState = () => useContext(Ctx);
  */
 export function useSiteCampaign() {
   const { active, campaign, endsAtMs, nowMs, isPreview } = useContext(Ctx);
+  const texts = campaign?.texts;
   const { pathname } = useLocation();
   const isMobile = useMediaQuery('(max-width: 639px)');
   const suppressed = SUPPRESSED_PREFIXES.some((p) => pathname.startsWith(p));
@@ -191,11 +223,17 @@ export function useSiteCampaign() {
 
   const can = useCallback((effect, { heavy = false } = {}) => {
     if (!active || suppressed) return false;
+    if (!THEME_ELEMENTS[campaign.themeKey]?.includes(effect)) return false;
     if (!campaign.elements?.[effect]) return false;
     if (!campaign.locations?.[page]) return false;
     if (isMobile && (!campaign.showOnMobile || (heavy && !campaign.mobileEffects))) return false;
     return true;
   }, [active, suppressed, campaign, page, isMobile]);
+
+  const themeKey = active ? campaign.themeKey : null;
+  // The theme's wording with the admin's own words over it; {} when nothing is
+  // live, so a component reading copy.x simply shows nothing.
+  const copy = useMemo(() => ({ ...(THEME_COPY[themeKey] || {}), ...(texts || {}) }), [themeKey, texts]);
 
   return {
     active,
@@ -203,7 +241,8 @@ export function useSiteCampaign() {
     isMobile,
     page,
     suppressed,
-    themeKey: active ? campaign.themeKey : null,
+    themeKey,
+    copy,
     can,
     nowMs,
     endsAtMs,

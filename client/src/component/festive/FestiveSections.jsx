@@ -1,8 +1,20 @@
-import { Link } from 'react-router-dom';
+import { lazy, Suspense } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import ComboOfferSection from '../ComboOfferSection';
 import FestiveCountdown from './FestiveCountdown';
 import SectionDecor from './SectionDecor';
-import { useSiteCampaign, THEME_COPY } from '../../hooks/useSiteCampaign';
+import { useSiteCampaign } from '../../hooks/useSiteCampaign';
+import { useChristmasCards } from './christmas/useChristmasCards';
+import { afterPageLoad } from './christmas/afterLoad';
+
+// ~400 KB of artwork: only fetched while a Christmas campaign shows it.
+// (fetched only after the page has loaded, and its place is held meanwhile so nothing jumps when it arrives)
+const ChristmasBox = lazy(() => afterPageLoad().then(() => import('./christmas/campaign/ChristmasCampaign')).then((m) => ({ default: m.ChristmasBox })));
+const BoxPlaceholder = ({ tall }) => (
+  <div className="mx-auto w-full max-w-[520px] px-2 py-[16px] md:max-w-[960px] md:px-[13px]" aria-hidden="true">
+    <div style={{ '--xm-ph': 'calc((min(100vw, 520px) - 16px) * 0.3517 + 104px + 2 * min((min(100vw, 520px) - 66px) / 3, 124px))' }} className={`rounded-[14px] bg-[#f1d8ba] ${tall ? 'h-[var(--xm-ph)] md:h-auto md:aspect-[934/507]' : 'aspect-[688/242]'}`} />
+  </div>
+);
 
 const inr = (n) => '₹' + Number(n || 0).toLocaleString('en-IN');
 
@@ -14,8 +26,7 @@ const inr = (n) => '₹' + Number(n || 0).toLocaleString('en-IN');
  * claim is written here. Prices shown are plain current prices ("From ₹X").
  */
 const GiftingSection = ({ section }) => {
-  const { can, themeKey } = useSiteCampaign();
-  const copy = THEME_COPY[themeKey] || {};
+  const { can, copy } = useSiteCampaign();
   const accents = can('sectionAccents');
 
   return (
@@ -73,14 +84,21 @@ const GiftingSection = ({ section }) => {
  * (first, if the campaign has no combos section).
  */
 const FestiveSections = ({ lead }) => {
-  const { active, sections, page } = useSiteCampaign();
+  const { active, sections, page, themeKey, can } = useSiteCampaign();
+  const cards = useChristmasCards(); // the live offers, as the cards of the Christmas box
+  const navigate = useNavigate();
+  // Christmas draws its own box in the slot of the sale header + combo offers.
+  const christmasBox = active && page === 'home' && themeKey === 'christmas' && can('sectionAccents');
   const list = active && page === 'home' ? sections : [];
   // Combo Offers always renders under one key, so it stays mounted when the campaign answer arrives late.
   const comboAt = list.findIndex((x) => x.type === 'combos');
+  // The box stands alone: no "Gift Picks" (or any other admin section) under it.
+  if (christmasBox) return <Suspense fallback={<BoxPlaceholder tall={cards.length > 0} />}><ChristmasBox cards={cards} onSanta={() => navigate('/offers')} /></Suspense>;
+  const offers = (props) => <ComboOfferSection key="combos" {...props} />;
   const items = list.map((s, i) => (s.type === 'combos'
-    ? <ComboOfferSection key="combos" title={s.title} subtitle={s.subtitle} lead={i === comboAt ? lead : undefined} />
+    ? offers({ title: s.title, subtitle: s.subtitle, lead: i === comboAt ? lead : undefined })
     : <GiftingSection key={s.id} section={s} />));
-  if (comboAt < 0) items.unshift(<ComboOfferSection key="combos" lead={lead} />);
+  if (comboAt < 0) items.unshift(offers({ lead }));
   return <>{items}</>;
 };
 

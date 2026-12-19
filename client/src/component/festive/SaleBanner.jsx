@@ -1,28 +1,18 @@
-import FestiveCountdown from './FestiveCountdown';
-import { useSiteCampaign, THEME_COPY } from '../../hooks/useSiteCampaign';
-
-const LABELS = { diwali: 'Diwali Sale' };
+import { useSiteCampaign, useSiteCampaignState } from '../../hooks/useSiteCampaign';
 
 /**
- * Page-level sale strip for shop/category pages (replaces the small centred
- * pill): ink card with a warm glow, the sale name, a short line and the live
- * countdown. Pure CSS (no images/libs); hidden when the campaign is off.
+ * The banner at the top of the shop and category pages. It is the admin's picture:
+ * when the live campaign has a banner image the page shows it, and when it has
+ * none there is no banner at all (nothing, not an empty box).
  */
 const SaleBanner = ({ className = '' }) => {
-  const { active, can, themeKey } = useSiteCampaign();
-  const label = LABELS[themeKey];
-  if (!active || !can('sectionAccents') || !label) return null;
-  const line = THEME_COPY[themeKey]?.bandLine;
+  const { active, can } = useSiteCampaign();
+  const { campaign } = useSiteCampaignState();
+  const image = typeof campaign?.bannerImage === 'string' ? campaign.bannerImage.trim() : '';
+  if (!active || !can('sectionAccents') || !image) return null;
   return (
-    <div className={`relative overflow-hidden rounded-xl bg-ink px-4 py-3 text-paper ${className}`}
-      style={{ backgroundImage: 'radial-gradient(120% 140% at 0% 0%, rgb(var(--gl-brand) / 0.45), transparent 55%), radial-gradient(80% 120% at 100% 100%, rgb(var(--gl-star) / 0.25), transparent 60%)' }}>
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <div className="min-w-0">
-          <p className="font-anton text-[22px] uppercase leading-none tracking-wide md:text-[26px]">{label} <span className="text-star">is live</span></p>
-          {line && <p className="mt-1 text-[12.5px] text-paper/75 md:text-[13.5px]">{line}</p>}
-        </div>
-        <FestiveCountdown tone="light" />
-      </div>
+    <div className={`overflow-hidden rounded-xl ${className}`}>
+      <img src={image} alt={campaign.texts?.saleTitle || 'Sale'} className="block h-auto w-full" loading="eager" decoding="async" />
     </div>
   );
 };

@@ -36,7 +36,7 @@ import ManualOfferList from "../component/promotions/ManualOfferList";
 import GiftClaimList from "../component/promotions/GiftClaimList";
 import { CartGiftProgress } from "../component/offers/CartValueGift";
 import { useRetireGiftWrap } from "../hooks/useRetireGiftWrap";
-import ShipsWithinNote from "../component/ShipsWithinNote";
+import { getDeliveryWindow } from "../utils/deliveryEstimate";
 import CheckoutHelpLine from "../component/support/CheckoutHelpLine";
 import SealBadgeCard, { UnderlineAmount } from "../component/promotions/SealBadgeCard";
 import { useGetCheckoutPromotionsQuery, useGetAvailableCouponsQuery } from "../store/api/userApi";
@@ -371,6 +371,7 @@ const CheckoutPage = () => {
   // attempt, and someone who picked COD once must not be stuck with it for the
   // rest of the session with no way back to paying online.
   const [payChoice, setPayChoice] = useState(null);
+  const [showCodeEntry, setShowCodeEntry] = useState(false); // pay-choice screen: typed coupon code box
   const [showCodSheet, setShowCodSheet] = useState(false); // COD breakdown popup
   // When the user taps "Pay Online" while still on COD, we must first flip to
   // PREPAID and let shipping re-calc settle BEFORE charging - otherwise the
@@ -1304,7 +1305,7 @@ const CheckoutPage = () => {
         // everything. If the server declined it, the order has no address and
         // this rejection is the only signal we get - put the steps back rather
         // than leaving the customer on a screen that cannot succeed.
-        if (payChoice === "EXPRESS") { setPayChoice("FORM"); goToStep(1); }
+        if (payChoice === "EXPRESS" || opts.forceMagic) { setPayChoice("FORM"); goToStep(1); } // payChoice is the pre-tap value in this closure, so the express button's forceMagic must count too
       }
       return;
     }
@@ -1405,7 +1406,7 @@ const CheckoutPage = () => {
       // Express skipped the forms expecting Magic to collect everything. If the
       // server declined it, the order has no address and this is the only
       // signal we get - put the steps back.
-      if (payChoice === "EXPRESS") { setPayChoice("FORM"); goToStep(1); }
+      if (payChoice === "EXPRESS" || opts.forceMagic) { setPayChoice("FORM"); goToStep(1); } // payChoice is the pre-tap value in this closure, so the express button's forceMagic must count too
     }
   };
 
@@ -1656,11 +1657,11 @@ const CheckoutPage = () => {
     const busy = isOrdering || (payChoice === "EXPRESS" && !paymentError);
 
     return (
-      <div className="bg-[#f5f7f5] min-h-[80vh] pt-8 lg:pt-10">
-        <div className="max-w-xl mx-auto px-4 sm:px-6 pb-16">
+      <div className="bg-[#f5f7f5] min-h-[80vh] pt-3 lg:pt-8">
+        <div className="max-w-xl mx-auto px-4 sm:px-6 pb-8">
           <button
             onClick={() => navigate(-1)}
-            className="flex items-center gap-1.5 text-xs text-gray-400 font-medium hover:text-ink transition-colors mb-7"
+            className="flex items-center gap-1.5 text-xs text-gray-400 font-medium hover:text-ink transition-colors mb-2"
           >
             <i className="fa-solid fa-chevron-left text-[10px]" /> Cart
           </button>
@@ -1668,15 +1669,19 @@ const CheckoutPage = () => {
           <h1 className="text-[26px] sm:text-[32px] font-bold text-ink leading-tight tracking-tight">
             How would you like to pay?
           </h1>
-          <p className="text-sm text-gray-500 mt-2">
+          <p className="text-sm text-gray-500 mt-1">
             {unitCount} {unitCount === 1 ? "item" : "items"} ready to go.
+          </p>
+          <p className="mt-1 flex items-center gap-2 text-[13px] font-semibold text-ink">
+            <i className="fa-solid fa-truck-fast text-brand" aria-hidden="true" />
+            Expected delivery by {getDeliveryWindow().label}
           </p>
           {siteShipNotice && <p className="mt-1 text-[11px] leading-snug text-gray-400">{siteShipNotice}</p>}
           {/* unclaimed free gift: claim it right here before paying */}
-          <div className="mt-4 empty:hidden"><GiftClaimList /></div>
+          <div className="mt-3 empty:hidden"><GiftClaimList /></div>
 
           {/* ── What it costs so far ───────────────────────────────────── */}
-          <div className="mt-6 bg-white rounded-2xl border border-gray-100 p-5">
+          <div className="mt-3 bg-white rounded-2xl border border-gray-100 p-4">
             <div className="flex items-center justify-between text-sm">
               <span className="text-gray-500">Subtotal</span>
               <span className="font-semibold text-ink tabular-nums">₹{Math.round(pricingDetails.subtotal + ruleDiscountSavings).toLocaleString("en-IN")}</span>
@@ -1723,6 +1728,30 @@ const CheckoutPage = () => {
             onRemove={isGuest ? handleGuestCouponRemoved : handleCouponRemoved}
           />
 
+          {/* typed code: for a code the shopper was given (not listed above). Hidden once a coupon is applied. */}
+          {!appliedCoupon && (
+            <div className="mt-4">
+              {!showCodeEntry ? (
+                <button type="button" onClick={() => setShowCodeEntry(true)} className="text-[13px] font-semibold text-ink underline underline-offset-4 hover:text-brand">
+                  Have a coupon code?
+                </button>
+              ) : (
+                <CouponInput
+                  key="pay-choice-code"
+                  appliedCoupon={appliedCoupon}
+                  discount={pricingDetails.discount}
+                  isGuest={isGuest}
+                  cartTotal={cartTotalAmount}
+                  guestEmail={guestEmail.trim()}
+                  guestMobile={guestMobile.trim()}
+                  items={cartItems.map((i) => ({ productId: i.mongoId || i.id.split(":")[0] }))}
+                  onCouponApplied={isGuest ? handleGuestCouponApplied : handleCouponApplied}
+                  onCouponRemoved={isGuest ? handleGuestCouponRemoved : handleCouponRemoved}
+                />
+              )}
+            </div>
+          )}
+
           {/* ── Something went wrong on the last attempt ───────────────── */}
           {paymentError && (
             <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-red-100 bg-red-50 px-4 py-3">
@@ -1740,7 +1769,7 @@ const CheckoutPage = () => {
               that is the only thing each row says. The COD fee is not quoted
               here: it is shown on the COD path itself (Review step card and the
               COD sheet), next to a "pay online and save" way back. */}
-          <div className="mt-6 space-y-3">
+          <div className="mt-4 space-y-3">
             <button
               onClick={handleExpressPay}
               disabled={busy}
@@ -1785,7 +1814,7 @@ const CheckoutPage = () => {
             </button>
           )}
 
-          <p className="flex items-center justify-center gap-1.5 text-[11px] text-gray-400 mt-8">
+          <p className="flex items-center justify-center gap-1.5 text-[11px] text-gray-400 mt-5">
             <i className="fa-solid fa-lock text-[9px]" /> Secured by Razorpay
           </p>
         </div>
@@ -1888,7 +1917,7 @@ const CheckoutPage = () => {
           one of them - and a coupon is noise until there is a total to apply it
           to. Also takes itself away when the campaign window closes. */}
       {isOfferLive() && currentStep === reviewStep && (
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-6">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-3">
           <SiteOfferBanner
             cartTotal={cartTotalAmount}
             appliedCoupon={appliedCoupon}
@@ -1956,14 +1985,14 @@ const CheckoutPage = () => {
         </div>
       )}
       {/* dispatch promise - every step, so it's seen before paying */}
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-4"><ShipsWithinNote /></div>
+      <p className="max-w-5xl mx-auto px-4 sm:px-6 pt-3 flex items-center gap-2 text-[13px] text-ink"><i className="fa-solid fa-truck-fast text-brand" aria-hidden="true" /><span>Expected delivery by <b>{getDeliveryWindow().label}</b></span></p>
       {/* Cart-value free gift still locked ("add ₹X more") - every step, it's the nudge that grows the order */}
       <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-4 empty:hidden"><CartGiftProgress promotions={checkoutPromotions} /></div>
       {/* Claimed free gifts that will be in the parcel (claiming itself happens in the cart) */}
       {/* free gifts: claim right here too (not only in the cart) */}
       <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-4 empty:hidden"><GiftClaimList /></div>
       {/* ── Main ───────────────────────────────────────────────────────── */}
-      <div className={`max-w-5xl mx-auto px-4 sm:px-6 pt-8 lg:pb-14 lg:grid lg:grid-cols-[1fr_360px] lg:gap-10 lg:items-start ${(isGuest && currentStep === 1) ? "pb-8" : "pb-32 lg:pb-14"}`}>
+      <div className={`max-w-5xl mx-auto px-4 sm:px-6 pt-4 lg:pt-8 lg:pb-14 lg:grid lg:grid-cols-[1fr_360px] lg:gap-10 lg:items-start ${showCodFeeNudge ? "pb-48" : "pb-36"} lg:pb-14`}>
         {/* ── Left: form ───────────────────────────────────────────────── */}
         <div className="min-w-0">
           {/* ══════════ STEP - CONTACT ════════════════════════════════ */}
@@ -2433,11 +2462,11 @@ const CheckoutPage = () => {
 
           {/* ══════════ STEP - REVIEW & PAY ═══════════════════════════ */}
           {currentStep === reviewStep && (
-            <div className="space-y-5 step-fade">
+            <div className="space-y-3 lg:space-y-5 step-fade">
 
               <div>
-                <h1 className="text-2xl sm:text-3xl font-inter text-gray-900 leading-tight">Review Your Order</h1>
-                <p className="text-sm text-gray-400 mt-1.5">Almost there - confirm everything looks right</p>
+                <h1 className="text-xl sm:text-3xl font-inter text-gray-900 leading-tight">Review Your Order</h1>
+                <p className="hidden sm:block text-sm text-gray-400 mt-1.5">Almost there - confirm everything looks right</p>
               </div>
 
               {/* Shipping error banner */}
@@ -2471,7 +2500,7 @@ const CheckoutPage = () => {
 
               {/* Mobile order summary accordion */}
               <div className="lg:hidden bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-                <div className="flex items-center justify-between px-5 py-4">
+                <div className="flex items-center justify-between px-4 py-3">
                   <div className="flex items-center gap-3">
                     <span className="w-6 h-6 rounded-full bg-ink text-white text-[11px] font-bold flex items-center justify-center shrink-0">
                       1
@@ -2599,7 +2628,7 @@ const CheckoutPage = () => {
                   </div>
                 </div>
                 {/* Contact row */}
-                <div className="flex items-start gap-3.5 px-5 py-4">
+                <div className="flex items-start gap-3 px-4 py-2.5">
                   <div className="w-8 h-8 rounded-xl bg-brand/10 flex items-center justify-center shrink-0 mt-0.5">
                     <i className="fa-solid fa-user text-brand text-xs" />
                   </div>
@@ -2622,10 +2651,10 @@ const CheckoutPage = () => {
                 </div>
 
                 {/* Divider */}
-                <div className="border-t border-gray-100 mx-5" />
+                <div className="border-t border-gray-100 mx-4" />
 
                 {/* Address row */}
-                <div className="flex items-start gap-3.5 px-5 py-4">
+                <div className="flex items-start gap-3 px-4 py-2.5">
                   <div className="w-8 h-8 rounded-xl bg-brand/10 flex items-center justify-center shrink-0 mt-0.5">
                     <i className="fa-solid fa-location-dot text-brand text-xs" />
                   </div>

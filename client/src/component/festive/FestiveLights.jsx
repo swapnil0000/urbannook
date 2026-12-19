@@ -176,7 +176,7 @@ const luma = (hex) => {
  * stops under prefers-reduced-motion (see index.css).
  */
 const FestiveLights = () => {
-  const { can, page } = useSiteCampaign();
+  const { can, page, themeKey } = useSiteCampaign();
   // The home page's hero is dark (golden lights read well); every other page
   // is light, where gold washes out — so those get the dark-toned variants.
   // …unless the admin's hero banner is showing and its artwork is light (yellow/gold Diwali creative):
@@ -190,7 +190,10 @@ const FestiveLights = () => {
   const lights = can('lights');
   const diyas = can('diyas');
   const torans = can('torans');
-  const accent = can('headerAccent');
+  // headerAccent is a switch both themes share, so this Diwali-only layer has
+  // to check the theme as well — otherwise it would draw the hairline under a
+  // Christmas campaign too, on top of the Christmas layer's own.
+  const accent = themeKey === 'diwali' && can('headerAccent');
 
   if (!lights && !diyas && !torans && !accent) return null;
 

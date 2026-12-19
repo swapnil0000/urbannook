@@ -6,7 +6,8 @@ import { useEffect, useId, useRef, useState } from 'react';
  * next to the Filter button; a button + listbox has no zoom issue and keeps
  * one consistent size. Keyboard: Enter/Space opens, ↑/↓ move, Esc closes.
  */
-const SortMenu = ({ value, options, onChange, label = 'Sort by' }) => {
+const SortMenu = ({ value, options, onChange, label = 'Sort by', tone = 'light' }) => {
+  const dark = tone === 'dark'; // for dark pages (the Offers page)
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(0);
   const ref = useRef(null);
@@ -41,21 +42,21 @@ const SortMenu = ({ value, options, onChange, label = 'Sort by' }) => {
         aria-controls={listId}
         aria-label={`${label}: ${current.label}`}
         onClick={() => setOpen((o) => !o)}
-        className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap border border-hair bg-white px-3 text-[13px] font-semibold text-ink hover:border-ink sm:text-sm"
+        className={`inline-flex h-10 items-center gap-1.5 whitespace-nowrap border px-3 text-[13px] font-semibold sm:text-sm ${dark ? 'border-white/25 bg-[#1f1b18] text-paper hover:border-paper' : 'border-hair bg-white text-ink hover:border-ink'}`}
       >
-        <span className="hidden text-muted font-normal sm:inline">{label}:</span>
+        <span className={`hidden font-normal sm:inline ${dark ? 'text-paper/60' : 'text-muted'}`}>{label}:</span>
         <span className="max-w-[118px] truncate sm:max-w-none">{current.label}</span>
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true" className={`transition-transform ${open ? 'rotate-180' : ''}`}><path d="M6 9l6 6 6-6" /></svg>
       </button>
       {open && (
-        <ul id={listId} role="listbox" aria-label={label} className="un-scroll absolute right-0 top-full z-40 mt-1 max-h-64 w-56 overflow-y-auto border border-hair bg-white py-1 shadow-xl list-none m-0 p-0">
+        <ul id={listId} role="listbox" aria-label={label} className={`un-scroll absolute right-0 top-full z-40 mt-1 max-h-64 w-56 overflow-y-auto border py-1 shadow-xl list-none m-0 p-0 ${dark ? 'border-white/20 bg-[#1f1b18]' : 'border-hair bg-white'}`}>
           {options.map((o, i) => (
             <li key={o.key} role="option" aria-selected={o.key === value}>
               <button
                 type="button"
                 onClick={() => pick(o.key)}
                 onMouseEnter={() => setHi(i)}
-                className={`flex w-full items-center justify-between px-4 py-2.5 text-left text-[14px] ${i === hi ? 'bg-surface' : ''} ${o.key === value ? 'font-bold text-ink' : 'text-ink/80'}`}
+                className={`flex w-full items-center justify-between px-4 py-2.5 text-left text-[14px] ${i === hi ? (dark ? 'bg-white/10' : 'bg-surface') : ''} ${o.key === value ? (dark ? 'font-bold text-paper' : 'font-bold text-ink') : (dark ? 'text-paper/80' : 'text-ink/80')}`}
               >
                 {o.label}
                 {o.key === value && <span className="text-brand" aria-hidden="true">✓</span>}
