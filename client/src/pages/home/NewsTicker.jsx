@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useShippingDelayNotice, useSiteShippingNotice } from '../../hooks/useShippingDelayNotice';
-import { useSiteCampaign, THEME_COPY } from '../../hooks/useSiteCampaign';
+import { useSiteCampaign } from '../../hooks/useSiteCampaign';
 import { useGetProductsQuery } from '../../store/api/productsApi';
 import { maxDiscountPercent } from '../../utils/festiveDeals';
 import { useGetHomeComboOffersQuery, useGetCouponOffersQuery } from '../../store/api/userApi';
@@ -37,8 +37,10 @@ const SaleTimer = ({ label }) => {
       role="timer"
       aria-label={`${label} ${t.d} days ${t.h} hours ${t.m} minutes`}
     >
-      <span className="gl-lbl hidden text-[9px] tracking-[0.16em] text-paper/70 md:inline">{label}</span>
-      <span className="hidden h-3.5 w-px bg-paper/20 md:inline-block" aria-hidden="true" />
+      {/* the label needs real room: at 768 the bar's pill, badge and CTA
+          already fill the row, so it waits for lg */}
+      <span className="gl-lbl hidden text-[9px] tracking-[0.16em] text-paper/70 lg:inline">{label}</span>
+      <span className="hidden h-3.5 w-px bg-paper/20 lg:inline-block" aria-hidden="true" />
       <span className="inline-flex items-baseline gap-1">
         {t.d > 0 && <>{unit(t.d, 'd')}{sep}</>}
         {unit(t.h, 'h')}{sep}{unit(t.m, 'm')}
@@ -80,7 +82,10 @@ const SaleBar = ({ messages, countdownLabel, showCountdown, upTo = 0 }) => {
         <span className="h-1.5 w-1.5 rounded-full bg-star motion-safe:animate-pulse" aria-hidden="true" />
         <span className="gl-lbl text-[9px] tracking-[0.18em] text-paper">Sale</span>
       </span>
-      <div className="min-w-0 flex-1 sm:flex-none" aria-live="polite">
+      {/* A long admin message used to widen this centred row past the
+          viewport (a page-wide sideways scroll on tablets); it now truncates
+          instead. Short messages are unaffected. */}
+      <div className="min-w-0 flex-1 sm:flex-none sm:max-w-[42vw]" aria-live="polite">
         <MessageLink
           key={m.key}
           to={m.to}
@@ -118,7 +123,7 @@ const NewsTicker = () => {
   const [isPaused, setIsPaused] = useState(false);
   const shippingDelayMessage = useShippingDelayNotice();
   const siteShipNotice = useSiteShippingNotice();
-  const { active: festive, messages: festiveMessages, can, page, stripText, countdownLabel, themeKey } = useSiteCampaign();
+  const { active: festive, messages: festiveMessages, can, page, stripText, countdownLabel, copy } = useSiteCampaign();
   const showCountdown = can('countdown');
   const showStrip = Boolean(stripText) && page !== 'home' && can('sectionAccents');
   // Same args as the header/home, so this is a cache hit, not a new request.
@@ -132,7 +137,7 @@ const NewsTicker = () => {
   const { data: couponRes } = useGetCouponOffersQuery('guest', { skip: !needOffers });
   const barMessages = [...buildSaleBarMessages({
     adminMessages: festiveMessages,
-    saleTitle: showCountdown ? THEME_COPY[themeKey]?.saleTitle : '',
+    saleTitle: showCountdown ? copy.saleTitle || '' : '',
     combos: comboRes?.data?.combos || [],
     coupons: couponRes?.data || [],
     promises: SALE_BAR_PROMISES,
@@ -141,7 +146,7 @@ const NewsTicker = () => {
 
   if (festive && barMessages.length > (siteShipNotice ? 1 : 0)) {
     return (
-      <div className="relative block border-b border-star/30 bg-ink text-paper" role="region" aria-label="Sale announcements">
+      <div className="relative block overflow-hidden border-b border-star/30 bg-ink text-paper" role="region" aria-label="Sale announcements">
         <style>{`
           @keyframes unSaleMsg { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
           .un-salebar-msg { animation: unSaleMsg .35s ease-out both }

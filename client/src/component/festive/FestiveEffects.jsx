@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSiteCampaignState } from '../../hooks/useSiteCampaign';
 import FestiveLights from './FestiveLights';
+import ChristmasPageDecor from './christmas/ChristmasDecor';
 import FestiveSparkles from './FestiveSparkles';
 import FestiveFireworks from './FestiveFireworks';
 import FestiveClickBurst from './FestiveClickBurst';
@@ -40,7 +41,10 @@ const FestiveEffects = () => {
   const idle = useIdleReady();
   return (
     <>
+      {/* One of these draws; the other sees only switches its theme does not
+          have and renders nothing. */}
       <FestiveLights />
+      <ChristmasPageDecor />
       {idle && (
         <>
           <FestiveSparkles />

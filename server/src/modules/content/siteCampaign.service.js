@@ -12,11 +12,21 @@ import Product from "../catalog/product.model.js";
 const inWindow = (startsAt, endsAt, now) =>
   (!startsAt || startsAt <= now) && (!endsAt || endsAt > now);
 
-const ELEMENT_KEYS = ["lights", "diyas", "headerAccent", "torans", "rangoli", "sparkles", "fireworks", "countdown", "sectionAccents"];
+// Switches every theme has, then the ones that belong to one theme only. A
+// theme is only ever sent its own switches, so a Diwali campaign can never
+// turn on a Christmas decoration (or the other way round), whatever the
+// document holds.
+const SHARED_ELEMENT_KEYS = ["headerAccent", "countdown", "sectionAccents"];
+const THEME_ELEMENT_KEYS = {
+  diwali: ["lights", "diyas", "torans", "rangoli", "sparkles", "fireworks"],
+  christmas: ["snow", "baubles", "holly", "gifts"],
+};
 
 // Lean reads skip schema defaults, so anything missing on an older document
 // resolves here instead.
-const resolveElements = (c) => Object.fromEntries(ELEMENT_KEYS.map((k) => [k, c.elements?.[k] !== false]));
+const resolveElements = (c) => Object.fromEntries(
+  [...SHARED_ELEMENT_KEYS, ...(THEME_ELEMENT_KEYS[c.themeKey] || [])].map((k) => [k, c.elements?.[k] !== false]),
+);
 const resolveLocations = (c) => {
   if (c.locations) {
     return { home: c.locations.home !== false, collection: c.locations.collection !== false, product: c.locations.product !== false, other: c.locations.other === true };
@@ -137,6 +147,8 @@ async function buildPublicCampaign(campaign, now, { preview = false } = {}) {
     startsAt: campaign.startsAt,
     endsAt: campaign.endsAt,
     elements,
+    // Admin wording overrides; the client merges them over the theme's own.
+    texts: campaign.texts && typeof campaign.texts === "object" ? campaign.texts : {},
     locations: resolveLocations(campaign),
     showOnMobile: campaign.showOnMobile !== false,
     mobileEffects: campaign.mobileEffects === true,

@@ -44,6 +44,7 @@ const PasskeyPrompt = lazy(() => import('./component/PasskeyPrompt'));
 // trigger/dismissal contract.
 const PromotionUnlockSheet = lazy(() => import('./component/promotions/PromotionUnlockSheet'));
 const GiftClaimWatcher = lazy(() => import('./component/promotions/GiftClaimWatcher'));
+const ChristmasButtonFx = lazy(() => import('./component/festive/christmas/ChristmasButtonFx'));
 const WhatsAppLoginWatcher = lazy(() => import('./component/layout/auth/WhatsAppLoginWatcher'));
 const WhatsAppOneTap = lazy(() => import('./component/layout/auth/WhatsAppOneTap'));
 
@@ -239,6 +240,7 @@ function App({ store = browserStore, helmetContext }) {
                   {/* not delayed: it listens for un:open-offer-sheet / un:checkout-intent, which a quick tap can fire early */}
                   <PromotionUnlockSheet />
                   <GiftClaimWatcher />
+                  <ChristmasButtonFx />
                 </ErrorBoundary>
                 <ErrorBoundary>
                   <HelpWidget />

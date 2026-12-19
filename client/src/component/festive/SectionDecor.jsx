@@ -1,5 +1,6 @@
 import { useSiteCampaign } from '../../hooks/useSiteCampaign';
 import { Garland, Toran, HangingDiya } from './FestiveLights';
+import { ChristmasSectionDecor } from './christmas/ChristmasDecor';
 
 /** A quarter rangoli (fan of petals + dotted arcs) anchored on a corner. */
 const CornerRangoli = ({ className = '', flip = false }) => {
@@ -49,7 +50,9 @@ export const CrackerBurst = ({ className = '', delay = 0 }) => (
  * rules, and (for fireworks-class "heavy" effects) the mobile-effects switch.
  */
 const SectionDecor = () => {
-  const { can } = useSiteCampaign();
+  const { can, themeKey } = useSiteCampaign();
+  // Each theme has its own framing for this same slot.
+  if (themeKey === 'christmas') return <ChristmasSectionDecor />;
   const lights = can('lights');
   const torans = can('torans');
   const diyas = can('diyas');

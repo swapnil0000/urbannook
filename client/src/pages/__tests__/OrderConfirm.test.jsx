@@ -12,6 +12,12 @@ vi.mock("../../component/orders/OrderPage", () => ({
   PayOnlineOffer: ({ offer }) => <a href={offer.url}>Pay {offer.amount} online</a>,
 }));
 
+vi.mock("../../component/orders/GuestConfirmExtras", () => ({
+  DeliveryLine: () => <p>delivery line</p>,
+  SourceSurvey: () => <p>source survey</p>,
+  MoreProducts: () => <p>more products</p>,
+}));
+
 import OrderConfirm from "../OrderConfirm";
 
 const Where = () => {

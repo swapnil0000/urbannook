@@ -59,7 +59,7 @@ const CheckoutCouponTickets = ({ appliedCoupon, discount = 0, cartTotal = 0, isG
 
   if (appliedCoupon) {
     return (
-      <div className="mt-4 flex items-center gap-3 border border-emerald-200 bg-emerald-50 px-4 py-3" style={{ borderRadius: 12 }}>
+      <div className="mt-3 flex items-center gap-3 border border-emerald-200 bg-emerald-50 px-4 py-3" style={{ borderRadius: 12 }}>
         <i className="fa-solid fa-circle-check text-emerald-600" aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <p className="truncate font-mono text-[13px] font-bold tracking-wider text-ink">{appliedCoupon}</p>
@@ -73,7 +73,7 @@ const CheckoutCouponTickets = ({ appliedCoupon, discount = 0, cartTotal = 0, isG
   if (isLoading || coupons.length === 0) return null;
 
   return (
-    <div className="mt-5" aria-label="Offers and discounts">
+    <div className="mt-3" aria-label="Offers and discounts">
       <h2 className="mb-2.5 text-[18px] font-semibold leading-none tracking-tight text-ink/80">Offers &amp; Discounts</h2>
       <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6 gl-hscroll">
         {coupons.map((c) => {

@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useGetProductPromotionsQuery } from '../../store/api/userApi';
 import CartValueGift from './CartValueGift';
 import { cartValueTarget } from '../../utils/offerBadge';
+import { useChristmasOffers } from '../festive/christmas/useChristmasOffers';
+import '../festive/christmas/christmasPdp.css';
 
 // Offers this product takes part in, shown on the product page before anything
 // is in the cart. Data: GET /promotions/display/product/:id (already sanitized
@@ -39,6 +41,7 @@ const offerInstead = (p, cartPromotions) => {
 
 const ProductOffers = ({ productId, className = '', compact = false, onApply, disabled = false, cartTotal = 0, appliedIds = [], cartPromotions = [] }) => {
   const { data } = useGetProductPromotionsQuery(productId, { skip: !productId });
+  const christmas = useChristmasOffers(); // Christmas: the offers list in the crimson and cream of the cart's offers box
   const all = (data?.data?.promotions || [])
     .filter((p) => p.fullyFunctional !== false)
     .sort((a, b) => (a.displayRank ?? 99) - (b.displayRank ?? 99));
@@ -57,7 +60,7 @@ const ProductOffers = ({ productId, className = '', compact = false, onApply, di
     <div className={`space-y-3 ${className}`}>
     {gifts.map((g) => <CartValueGift key={g.id} promo={g} target={cartValueTarget(g)} cartTotal={cartTotal} />)}
     {offers.length > 0 && (
-    <section className="rounded-xl border border-star/50 bg-star/10 p-3" aria-label="Offers on this product">
+    <section className={`rounded-xl border border-star/50 bg-star/10 p-3 ${christmas ? 'xm-pdp-offers' : ''}`} aria-label="Offers on this product">
       <p className="gl-lbl mb-2 flex items-center gap-1.5 text-[11px] text-ink">
         <span className="text-brand" aria-hidden="true">✦</span> {offers.length === 1 ? 'Offer on this product' : `${offers.length} offers on this product`}
       </p>

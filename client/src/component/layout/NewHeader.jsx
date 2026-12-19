@@ -12,6 +12,9 @@ import { categoryPath, CATEGORY_LABEL, sortByCategoryPriority } from '../../util
 import { buildNavMenu } from '../../utils/navMenu';
 import NavDropdown from './NavDropdown';
 import MobileNavAccordion from './MobileNavAccordion';
+import { useSiteCampaign } from '../../hooks/useSiteCampaign';
+import { afterPageLoad } from '../festive/christmas/afterLoad';
+import { SANTA_FACE } from '../festive/christmas/santaFace';
 
 /* Labels the team already uses. Anything new falls back to the admin's own
    category name - better a plain "Decor" than an invented "Decors". */
@@ -22,12 +25,36 @@ const SignupForm = lazy(() => import('./auth/SignupForm'));
 const LoginForm = lazy(() => import('./auth/LoginForm'));
 const CartDrawer = lazy(() => import('./CartDrawer'));
 const SearchOverlay = lazy(() => import('./SearchOverlay'));
+// (fetched after the page has loaded; the bar's place is held meanwhile so the page does not jump)
+const SantaSearchBar = lazy(() => afterPageLoad().then(() => import('../festive/christmas/campaign/ChristmasCampaign')).then((m) => ({ default: m.SantaSearchBar })));
+
+// Same size and look as the Christmas search bar, but ships with the header (the Santa picture is 3 KB), so the strip is
+// never empty while the Christmas artwork (~400 KB) loads after the page. The real bar replaces it with no jump.
+const SantaSearchFallback = ({ onSearch, onSanta }) => (
+  <div className="border-b border-white/10 bg-ink pb-[10px] pt-1">
+    <div className="mx-auto max-w-[520px]">
+      <div className="mx-[13px] flex h-[46.2px] items-center rounded-[12px] border border-[#d9cfbd] bg-paper pl-[11.7px] pr-[4.5px] shadow-[0_1px_6px_rgba(0,0,0,0.25)]">
+        <button type="button" onClick={onSearch} aria-label="Search products" aria-haspopup="dialog" className="flex h-full min-w-0 flex-1 items-center text-left outline-none">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#7a6f64" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="size-[22px] shrink-0" aria-hidden="true"><path d="m21 21-4.34-4.34" /><circle cx="11" cy="11" r="8" /></svg>
+          <span className="ml-[8.8px] min-w-0 flex-1 truncate text-[16.4px] text-[#7a6f64]">Search ″Katana″</span>
+        </button>
+        <span className="h-[20px] w-px bg-[#d9cfbd]" />
+        <button type="button" onClick={onSanta} className="ml-[10.5px] flex h-[37.6px] w-[102.5px] items-center rounded-[11px] border border-[#d9a9a3] bg-[#f7e8d3] pl-[1.5px] text-left">
+          <img src={SANTA_FACE} alt="" className="h-[33.3px] w-[32.8px] rounded-[8px]" />
+          <span className="ml-[4px] text-[12px] font-semibold leading-[13.8px] text-[#b3303f]">Santa<br />Offers</span>
+        </button>
+      </div>
+    </div>
+  </div>
+);
 
 /* Dark sticky header with the animated URBANNOOK wordmark.
    Cart open/close lives in Redux (uiSlice.showCartModal) so the PDP / bottom-nav
    can open this same drawer instance via useUI().openCart(). */
 const NewHeader = () => {
   const location = useLocation();
+  const { can, themeKey } = useSiteCampaign();
+  const santaSearch = location.pathname === '/' && themeKey === 'christmas' && can('headerAccent');
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
@@ -203,7 +230,8 @@ const NewHeader = () => {
 
           {/* right actions */}
           <div className="flex items-center gap-3 md:gap-4">
-            <button onClick={() => { setIsMenuOpen(false); setShowSearch(true); }} className="w-9 h-9 grid place-items-center hover:text-brand transition-colors" aria-label="Search products" aria-haspopup="dialog">{Icon.search}</button>
+            {/* The Christmas search bar under the header does this job on the home page while the campaign is on; when it ends, this icon is back. */}
+            {!(santaSearch && !isMenuOpen) && <button onClick={() => { setIsMenuOpen(false); setShowSearch(true); }} className="w-9 h-9 grid place-items-center hover:text-brand transition-colors" aria-label="Search products" aria-haspopup="dialog">{Icon.search}</button>}
             {user ? (
               <div className="relative hidden sm:block" ref={ddRef}>
                 <button onClick={() => setShowUserDropdown((s) => !s)} className="flex items-center gap-2 pl-1 pr-2.5 py-1.5 rounded-full border border-white/20 hover:border-white/50 transition-colors">
@@ -239,6 +267,12 @@ const NewHeader = () => {
             </button>
           </div>
         </div>
+
+        {santaSearch && !isMenuOpen && (
+          <Suspense fallback={<SantaSearchFallback onSearch={() => setShowSearch(true)} onSanta={() => navigate('/offers')} />}>
+            <SantaSearchBar onSearch={() => setShowSearch(true)} onSanta={() => navigate('/offers')} />
+          </Suspense>
+        )}
 
         {/* mobile dropdown */}
         {isMenuOpen && (

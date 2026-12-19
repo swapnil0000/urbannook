@@ -1,4 +1,5 @@
 import { useSiteCampaign } from '../../hooks/useSiteCampaign';
+import { HollyDivider } from './christmas/ChristmasDecor';
 
 /** A rangoli-style mandala: petal ring, inner ring, dot border. */
 const Mandala = ({ size = 56 }) => {
@@ -30,7 +31,9 @@ const Mandala = ({ size = 56 }) => {
  * (off on phones unless the admin allows mobile effects).
  */
 const RangoliDivider = ({ className = '' }) => {
-  const { can } = useSiteCampaign();
+  const { can, themeKey } = useSiteCampaign();
+  // The home page's seam decoration: this one slot, one motif per theme.
+  if (themeKey === 'christmas') return <HollyDivider className={className} />;
   if (!can('rangoli', { heavy: true })) return null;
   return (
     <div className={`relative h-0 z-20 pointer-events-none select-none ${className}`} aria-hidden="true">

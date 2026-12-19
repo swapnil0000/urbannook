@@ -394,6 +394,12 @@
 .pdp-page.pdp-premium-layout .pdp-purchase-actions .pdp-purchase-secondary {
   background: transparent;
 }
+/* the rule above (more specific than the button's hover:bg-ink) kept the fill clear on hover while the text
+   still turned light: the label vanished. The hover fill is given back here. */
+.pdp-page.pdp-premium-layout .pdp-purchase-actions .pdp-purchase-secondary:hover:not(:disabled) {
+  background: rgb(var(--gl-ink));
+  color: rgb(var(--gl-paper));
+}
 
 @media (min-width: 768px) {
   .pdp-page.pdp-premium-layout .pdp-floating-platform {
