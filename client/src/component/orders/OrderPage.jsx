@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { SourceSurvey } from "./GuestConfirmExtras";
 import { useGetOrderViewQuery, useGetOrderRecommendationsQuery, useGetInvoiceLinkMutation } from "../../store/api/userApi";
 import { useUI } from "../../hooks/useRedux";
 import { resolveVariantTitle } from "../../utils/variantTitle";
@@ -108,7 +109,7 @@ const Hero = ({ view, mode }) => {
           <div className="min-w-0">
             <h1 className="uo-h1">{lead}<span className="uo-red">{accent}</span></h1>
             <p className="mt-1.5 text-[12px] sm:text-[14px] text-muted leading-relaxed">
-              {thanks && <>Thank you for shopping with Urban Nook. Your order has been placed successfully.<br /></>}
+              {thanks && <span className="hidden sm:inline">Thank you for shopping with Urban Nook. Your order has been placed successfully.<br /></span>}
               {stage.message}
             </p>
           </div>
@@ -135,7 +136,7 @@ const Hero = ({ view, mode }) => {
       </div>
 
       {reassure && (
-        <div className="md:hidden mt-3 flex items-center gap-3">
+        <div className="hidden">
           <div className="uo-cube" style={{ width: 48, height: 48, fontSize: 14 }} aria-hidden="true">U<b>N</b></div>
           <div><p className="font-bold text-[13px]">Your order is in good hands!</p><p className="uo-sub">We&apos;ll notify you at every step.</p></div>
         </div>
@@ -373,7 +374,7 @@ const Item = ({ item }) => {
         {item.isFreeGift && <span className="uo-chip uo-chip-red mb-1">FREE GIFT</span>}
         <h3 className="font-semibold text-[14px] sm:text-[15px] leading-snug break-words">{title}</h3>
         {item.variant && !title.includes(item.variant) && <p className="uo-sub break-words">Variant: {item.variant}</p>}
-        {item.variantSku && <p className="uo-sub">SKU: {item.variantSku}</p>}
+        {item.variantSku && <p className="uo-sub hidden sm:block">SKU: {item.variantSku}</p>}
         <p className="sm:hidden mt-1 font-bold text-[14px]">{item.isFreeGift ? "FREE" : formatINR(item.lineTotal)}</p>
       </div>
       <div className="uo-qty"><span className="uo-chip uo-chip-plain">Qty: {item.quantity}</span></div>
@@ -540,6 +541,9 @@ const Recommendations = ({ orderId }) => {
 export const OrderPageBody = ({ view, mode = "details" }) => (
   <div className="flex flex-col gap-3 lg:gap-4">
     <Hero view={view} mode={mode} />
+    {mode === "confirmation" && (
+      <div className="uo-card empty:hidden" style={{ padding: "12px 16px" }}><SourceSurvey orderId={view.orderId} /></div>
+    )}
     <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,31%)] lg:gap-4 lg:items-start">
       <div className="contents lg:flex lg:flex-col lg:gap-4 lg:min-w-0">
         <div className="order-1 lg:order-none"><Tracking view={view} /></div>

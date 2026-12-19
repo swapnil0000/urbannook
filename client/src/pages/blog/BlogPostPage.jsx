@@ -3,9 +3,9 @@ import { Link, useParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { useGetBlogPostQuery } from '../../store/api/productsApi';
 import SEOHead from '../../component/SEOHead';
-import UnProductCard from '../../component/UnProductCard';
+import ShopProductCard from '../../component/ShopProductCard';
 import NotFound from '../NotFound';
-import { isVariantOutOfStock } from '../../utils/variantStock';
+import { toPicks } from './blogPicks';
 import { trackSelectItem } from '../../utils/analytics';
 import BlogTracker from './BlogTracker';
 
@@ -61,34 +61,6 @@ const VideoFacade = ({ id, title }) => {
 
 const inr = (n) => '₹' + Number(n || 0).toLocaleString('en-IN');
 
-// The variants this post is about, as shoppable picks: the post's linked SKUs
-// first (a "Zoro's Enma" story shows the Enma katana, not the product's first
-// variant), else each linked product's first in-stock variant. Hidden
-// variants (isActive:false) never show.
-const toPicks = (products = [], skus = []) => {
-  const wanted = new Set(skus.map((s) => String(s).toUpperCase()));
-  const picks = [];
-  for (const p of products) {
-    const active = (p.variantDetails || []).filter((v) => v && v.isActive !== false);
-    const linked = active.filter((v) => wanted.has(String(v.sku || '').toUpperCase()));
-    const chosen = linked.length ? linked : [active.find((v) => !isVariantOutOfStock(v)) || active[0]].filter(Boolean);
-    for (const v of chosen) {
-      picks.push({
-        key: `${p.productId}-${v.sku}`,
-        productId: p.productId,
-        sku: v.sku,
-        name: v.variantName || p.productName,
-        productName: p.productName,
-        image: v.variantImage?.[0] || p.productImg || '/assets/logo.webp',
-        price: Number(v.variantPrice) || 0,
-        mrp: Number(v.variantMrp) || 0,
-        oos: isVariantOutOfStock(v),
-        href: v.sku ? `/product/${p.productId}/${encodeURIComponent(v.sku)}` : `/product/${p.productId}`,
-      });
-    }
-  }
-  return picks.slice(0, 6);
-};
 
 // One shoppable pick: compact row (sidebar, mobile strip) linking to the
 // variant's own page. A real <a href>, so crawlers follow it from the
@@ -144,6 +116,8 @@ const BlogPostPage = () => {
   const description = post.metaDescription || post.excerpt || '';
   const products = post.products || [];
   const picks = toPicks(products, post.skus);
+  // The "Shop the pieces" grid: the same exact variants, more of them.
+  const shopPicks = toPicks(products, post.skus, 16);
   const listId = `blog_${post.slug}`;
   const listName = `Blog: ${post.title}`;
   const firstPick = picks.find((p) => !p.oos) || picks[0];
@@ -315,19 +289,30 @@ const BlogPostPage = () => {
       )}
 
       {/* ── Shop ── */}
-      {products.length > 0 && (
+      {shopPicks.length > 0 && (
         <section className="max-w-[1100px] mx-auto px-5 py-16" data-anim="shop" data-blog-zone="shop">
           <p className="jp-kicker text-center">武器庫 · The armoury</p>
           <h2 className="jp-h2 text-center mb-10">Shop the pieces in this story</h2>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
-            {products.map((p, i) => (
-              <UnProductCard key={p.productId} p={p} href={`/product/${p.productId}`} index={i} listId={listId} listName={listName} placement="shop" />
+            {shopPicks.map((pick, i) => (
+              <ShopProductCard
+                key={pick.key}
+                href={pick.href}
+                onClick={() => trackSelectItem({ itemId: pick.productId, sku: pick.sku, itemName: pick.productName, itemVariant: pick.name, price: pick.price, listId, listName, index: i, placement: 'shop' })}
+                title={pick.name}
+                image={pick.image}
+                secondaryImage={pick.secondaryImage}
+                price={pick.price}
+                mrp={pick.mrp}
+                showStock={pick.oos}
+                outOfStock={pick.oos}
+              />
             ))}
           </div>
         </section>
       )}
 
-      <BlogTracker slug={post.slug} listId={listId} listName={listName} picks={picks} products={products} />
+      <BlogTracker slug={post.slug} listId={listId} listName={listName} picks={picks} shopPicks={shopPicks} />
 
       {zoom && (
         <div role="dialog" aria-modal="true" aria-label="Customer photo" className="fixed inset-0 z-50 bg-black/85 grid place-items-center p-4" onClick={() => setZoom(null)}>

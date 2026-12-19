@@ -6,6 +6,7 @@ import { getApiUrl } from "../config/appUrls";
 import { setShowLoginModal, setLoginCallback, setLoginPrefillEmail } from "../store/slices/uiSlice";
 import GoogleLoginButton from "../component/layout/auth/GoogleLoginButton";
 import { OrderDetailsView, PayOnlineOffer } from "../component/orders/OrderPage";
+import { DeliveryLine, SourceSurvey, MoreProducts } from "../component/orders/GuestConfirmExtras";
 
 // What the server's order status means for this page.
 const PAID_STATUSES = ["PAID", "CONFIRMED", "SHIPPED", "DELIVERED"];
@@ -97,93 +98,75 @@ const OrderConfirm = () => {
     return <OrderDetailsView orderId={orderId} mode="confirmation" />;
   }
 
-  // Guest user flow
-  return (
-    <div className="min-h-screen flex items-center justify-center px-4 bg-surface">
-      <div className="bg-white shadow-xl rounded-2xl overflow-hidden w-full max-w-md text-center">
-        <div className="bg-ink px-8 pt-10 pb-8 flex flex-col items-center">
-          <div className="w-16 h-16 rounded-full bg-white/15 flex items-center justify-center mb-4">
-            <i className="fa-solid fa-circle-check text-3xl text-white"></i>
-          </div>
-          <h2 className="text-2xl font-semibold text-white mb-1">Order Confirmed!</h2>
-          <p className="text-brand text-sm">Thank you for shopping with Urban Nook.</p>
-        </div>
+  // Guest user flow. Phone: one column, most valuable first (money offer, track the order, more products, one-tap survey).
+  // Desktop: a slim confirmation bar on top, then two columns, so the page uses its width instead of one long strip.
+  const openLogin = () => {
+    if (guestEmail) dispatch(setLoginPrefillEmail(guestEmail));
+    dispatch(setLoginCallback("navigate:/orders"));
+    dispatch(setShowLoginModal(true));
+  };
 
-        <div className="px-8 py-6 space-y-4">
-          {payOnlineOffer && <PayOnlineOffer offer={payOnlineOffer} />}
-          {isNewGuestAccount ? (
-            <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-left flex gap-3">
-              <i className="fa-solid fa-envelope text-amber-500 mt-0.5 shrink-0"></i>
-              <div>
-                <p className="text-sm font-semibold text-amber-900">Check your inbox</p>
-                <p className="text-xs text-amber-700 mt-0.5 leading-relaxed">
-                  We&apos;ve sent your order receipt and a temporary password to{" "}
-                  {guestEmail ? (
-                    <span className="font-semibold text-amber-900">{guestEmail}</span>
-                  ) : "your email"}
-                  . Check spam if you don&apos;t see it.
-                </p>
+  return (
+    <div className="min-h-screen bg-surface px-4 py-5 lg:py-10">
+      <div className="mx-auto w-full max-w-md lg:max-w-5xl space-y-4">
+        {/* confirmation bar: small on purpose, the useful things are below it */}
+        <div className="bg-ink rounded-2xl px-5 py-4 flex items-center gap-4 text-left">
+          <div className="w-11 h-11 shrink-0 rounded-full bg-white/15 flex items-center justify-center">
+            <i className="fa-solid fa-circle-check text-xl text-white" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <h1 className="text-lg font-semibold text-white leading-tight">Order Confirmed!</h1>
+            <p className="text-brand text-[13px] leading-snug">Thank you for shopping with Urban Nook.</p>
+          </div>
+          <div className="hidden sm:block text-right text-white/90 text-[13px] leading-snug"><DeliveryLine tone="dark" /></div>
+        </div>
+        <div className="sm:hidden bg-white rounded-xl px-4 py-2.5"><DeliveryLine /></div>
+
+        <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+          {/* left: what to do about THIS order */}
+          <div className="bg-white rounded-2xl shadow-sm p-5 space-y-4">
+            {payOnlineOffer && <PayOnlineOffer offer={payOnlineOffer} />}
+            {isNewGuestAccount ? (
+              <div className="bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-left flex gap-3">
+                <i className="fa-solid fa-envelope text-amber-500 mt-0.5 shrink-0" />
+                <div>
+                  <p className="text-sm font-semibold text-amber-900">Check your inbox</p>
+                  <p className="text-xs text-amber-700 mt-0.5 leading-relaxed">
+                    Your receipt and a temporary password are on the way to{" "}
+                    {guestEmail ? <span className="font-semibold text-amber-900">{guestEmail}</span> : "your email"}. Check spam if you don&apos;t see it.
+                  </p>
+                </div>
               </div>
-            </div>
-          ) : (
-            <div className="bg-surface rounded-xl p-4 text-center">
-              <p className="text-sm text-gray-700 font-medium">Sign in to track your order</p>
-              {guestEmail && (
-                <p className="text-xs text-gray-500 mt-1">{guestEmail}</p>
+            ) : (
+              <p className="text-sm text-gray-700 text-left">
+                <span className="font-semibold">Track your order</span>
+                {guestEmail && <span className="text-gray-500"> · {guestEmail}</span>}
+              </p>
+            )}
+
+            <div className="space-y-2.5">
+              <GoogleLoginButton useOneTap={false} size="large" text="continue_with" shape="rectangular" />
+              <button onClick={openLogin} className="w-full py-3 bg-ink text-white rounded-xl font-bold uppercase tracking-widest text-xs hover:bg-ink/90 transition-all">
+                <i className="fa-solid fa-arrow-right-to-bracket mr-2 opacity-70" />
+                {isNewGuestAccount ? "Login with Password" : "Login to Track Order"}
+              </button>
+              {isNewGuestAccount && (
+                <p className="text-[11px] text-gray-400 text-center">
+                  Didn&apos;t receive the email?{" "}
+                  <button onClick={openLogin} className="text-ink font-semibold underline underline-offset-2">Use Forgot Password</button>
+                </p>
               )}
             </div>
-          )}
-
-          {/* Google login */}
-          <div className="flex flex-col items-center gap-1">
-            <GoogleLoginButton
-              useOneTap={false}
-              size="large"
-              text="continue_with"
-              shape="rectangular"
-            />
           </div>
 
-          <div className="flex items-center gap-3">
-            <div className="flex-1 h-px bg-gray-200" />
-            <span className="text-[11px] text-gray-400 uppercase tracking-widest">or</span>
-            <div className="flex-1 h-px bg-gray-200" />
+          {/* right: more to buy, then one tap of feedback */}
+          <div className="bg-white rounded-2xl shadow-sm p-5 space-y-5">
+            <MoreProducts orderId={orderId} />
+            <SourceSurvey orderId={orderId} />
+            <button onClick={() => navigate("/products")} className="w-full py-3 border border-gray-200 text-gray-500 rounded-xl font-bold uppercase tracking-widest text-xs hover:bg-gray-50 transition-all">
+              Continue Shopping
+            </button>
           </div>
-
-          <button
-            onClick={() => {
-              if (guestEmail) dispatch(setLoginPrefillEmail(guestEmail));
-              dispatch(setLoginCallback("navigate:/orders"));
-              dispatch(setShowLoginModal(true));
-            }}
-            className="w-full py-3 bg-ink text-white rounded-xl font-bold uppercase tracking-widest text-xs hover:bg-ink/90 transition-all"
-          >
-            <i className="fa-solid fa-arrow-right-to-bracket mr-2 opacity-70" />
-            {isNewGuestAccount ? "Login with Password" : "Login to Track Order"}
-          </button>
-
-          {isNewGuestAccount && (
-            <p className="text-[11px] text-gray-400 text-center">
-              Didn&apos;t receive the email?{" "}
-              <button
-                onClick={() => {
-                  if (guestEmail) dispatch(setLoginPrefillEmail(guestEmail));
-                  dispatch(setLoginCallback("navigate:/orders"));
-                  dispatch(setShowLoginModal(true));
-                }}
-                className="text-ink font-semibold underline underline-offset-2"
-              >
-                Use Forgot Password
-              </button>
-            </p>
-          )}
-
-          <button
-            onClick={() => navigate("/products")}
-            className="w-full py-3 border border-gray-200 text-gray-500 rounded-xl font-bold uppercase tracking-widest text-xs hover:bg-gray-50 transition-all"
-          >
-            Continue Shopping
-          </button>
         </div>
       </div>
     </div>

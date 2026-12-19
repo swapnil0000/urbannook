@@ -1,0 +1,35 @@
+// Expected delivery window shown on the product page and the "How would you
+// like to pay?" checkout screen. Not pincode-specific (the courier quote is not
+// used for the promise): ships within 2 days (see ShipsWithinNote) plus transit.
+export const DELIVERY_MIN_DAYS = 4;
+export const DELIVERY_MAX_DAYS = 6;
+
+const DAY_MS = 86400000;
+const fmt = (d) => d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+
+export function getDeliveryWindow(now = new Date()) {
+  const base = now instanceof Date ? now.getTime() : Number(now);
+  const from = new Date(base + DELIVERY_MIN_DAYS * DAY_MS);
+  const to = new Date(base + DELIVERY_MAX_DAYS * DAY_MS);
+  return { from, to, label: `${fmt(from)} - ${fmt(to)}` };
+}
+
+// Dispatch takes up to 2 days (ShipsWithinNote); DELIVERY_MIN/MAX_DAYS above are that plus 2-4 days of transit.
+export const DISPATCH_DAYS = 2;
+
+/**
+ * Delivery window for ONE pincode, from the courier's own estimate (`estimatedDays` of the shipping rate, e.g.
+ * "3-5 days" or "4 days"). Only an estimate in DAYS is used: anything else ("24-48 hours", missing, nonsense) falls back
+ * to the general window, so the page never promises something the courier did not say.
+ * Returns { from, to, label, fromCourier }.
+ */
+export function getDeliveryWindowForTransit(estimatedDays, now = new Date()) {
+  const m = /(\d{1,2})\s*(?:-|to|–)?\s*(\d{1,2})?\s*(?:business\s*)?days?/i.exec(String(estimatedDays || ''));
+  const lo = m ? Number(m[1]) : NaN;
+  const hi = m ? Number(m[2] || m[1]) : NaN;
+  if (!Number.isFinite(lo) || lo < 1 || hi < lo || hi > 15) return { ...getDeliveryWindow(now), fromCourier: false };
+  const base = now instanceof Date ? now.getTime() : Number(now);
+  const from = new Date(base + (DISPATCH_DAYS + lo) * DAY_MS);
+  const to = new Date(base + (DISPATCH_DAYS + hi) * DAY_MS);
+  return { from, to, label: `${fmt(from)} - ${fmt(to)}`, fromCourier: true };
+}

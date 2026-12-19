@@ -8,6 +8,12 @@
 .xm-pdp-offers li { background: #fffaf3 !important; border: 1px solid rgba(179, 48, 63, 0.18); border-radius: 12px !important; }
 .xm-pdp-offers li img { border-radius: 10px !important; }
 .xm-pdp-offers li .text-ink { color: #5b1c24 !important; }
+/* The product page's own rule (.pdp-premium-layout ... li { padding: 4px 0 }) is more specific and stripped the card's side padding:
+   picture, badge and Apply touched the edges. The padding is given back here, with the same weight. */
+.pdp-page.pdp-premium-layout section.xm-pdp-offers li { padding: 10px 12px !important; gap: 12px; }
+.pdp-page.pdp-premium-layout section.xm-pdp-offers li img { height: 52px; width: 52px; }
+.pdp-page.pdp-premium-layout section.xm-pdp-offers li button:not([aria-expanded]) { min-width: 72px; padding-left: 14px; padding-right: 14px; }
+.pdp-page.pdp-premium-layout section.xm-pdp-offers > button[aria-expanded] { margin-top: 8px; }
 .xm-pdp-offers li button { background: #c53545 !important; color: #fde0c4 !important; border-radius: 10px !important; }
 .xm-pdp-offers li button:hover { background: #d54051 !important; }
 .xm-pdp-offers > button { border-color: rgba(179, 48, 63, 0.4) !important; background: #fffaf3 !important; color: #5b1c24 !important; border-radius: 10px !important; }
@@ -25,8 +31,9 @@
 .xm-coupon-badge { background: linear-gradient(135deg, #ffe08a, #f3c33b 55%, #d99f1c); border-color: #fff3c4 !important; box-shadow: 0 4px 12px rgba(120, 80, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.6); }
 
 /* Product page: the "Christmas Sale" tag is a small pill at the right end of the price row */
-.xm-sale-pill { padding: 4px 11px !important; gap: 6px !important; }
-.xm-sale-pill span:last-child { font-size: 12px !important; }
+.xm-sale-pill { padding: 2px 8px !important; gap: 5px !important; box-shadow: none !important; background: transparent !important; border-color: rgba(179, 48, 63, 0.28) !important; }
+.xm-sale-pill span:first-child { animation: none !important; width: 5px !important; height: 5px !important; }
+.xm-sale-pill span:last-child { font-size: 10.5px !important; font-weight: 700 !important; letter-spacing: 0.06em !important; text-transform: uppercase; }
 /* the price row is a plain block on the product page; with the pill in it, it becomes price on the left, pill on the right */
 .pdp-page .pdp-purchase-pricing:has(> .xm-sale-pill) { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 /* Cart: the checkout button and the coupon tag on its shoulder share one rounded shape (the site's CSS squares rounded-* classes, so the radius is set here) */

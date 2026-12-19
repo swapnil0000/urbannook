@@ -10,8 +10,8 @@ export const afterPageLoad = () => {
   if (!ready) {
     ready = new Promise((resolve) => {
       // After `load` the page's main picture is often still on its way (it is placed once the data arrives), so
-      // also wait until the browser has painted its largest element and nothing bigger has come for 1.5 s.
-      // Never longer than 8 s after load, and without the browser's paint reports it is 1.5 s.
+      // also wait until the browser has painted its largest element and nothing bigger has come for 0.5 s.
+      // Never longer than 4 s after load, and without the browser's paint reports it is 0.5 s.
       const settle = () => {
         let finished = false;
         let quiet;
@@ -21,17 +21,17 @@ export const afterPageLoad = () => {
           finished = true;
           clearTimeout(quiet);
           observer?.disconnect();
-          const go = () => setTimeout(resolve, 600);
-          if ('requestIdleCallback' in window) window.requestIdleCallback(go, { timeout: 3000 }); else go();
+          const go = () => setTimeout(resolve, 150);
+          if ('requestIdleCallback' in window) window.requestIdleCallback(go, { timeout: 1000 }); else go();
         };
-        const arm = () => { clearTimeout(quiet); quiet = setTimeout(finish, 1500); };
+        const arm = () => { clearTimeout(quiet); quiet = setTimeout(finish, 500); };
         if (typeof PerformanceObserver !== 'undefined' && PerformanceObserver.supportedEntryTypes?.includes('largest-contentful-paint')) {
           try {
             observer = new PerformanceObserver(arm);
             observer.observe({ type: 'largest-contentful-paint', buffered: true });
           } catch { arm(); }
         } else arm();
-        setTimeout(finish, 8000);
+        setTimeout(finish, 4000);
       };
       if (document.readyState === 'complete') settle(); else window.addEventListener('load', settle, { once: true });
     });

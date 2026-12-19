@@ -7,6 +7,7 @@ import confetti from 'canvas-confetti';
 import SEOHead from '../../component/SEOHead';
 import { useSeoContent, faqPageJsonLd } from '../../utils/seoContent';
 import { pdpDisplayFor } from '../../utils/pdpDisplay';
+import { getDeliveryWindowForTransit } from '../../utils/deliveryEstimate';
 import { orderedSelection, reviewPhotos } from '../../utils/mediaCuration';
 import WishlistButton from '../../component/WishlistButton';
 import UnProductCard from '../../component/UnProductCard';
@@ -21,6 +22,7 @@ import CommunityShots from '../../component/CommunityShots';
 import { motion, AnimatePresence } from 'motion/react';
 import { ScrollColorBand, MotionRoot } from '../../component/motion';
 import { useGetPhotoReviewsQuery } from '../../store/api/statsApi';
+import { getDeliveryWindow } from '../../utils/deliveryEstimate';
 import { variantSku, trackViewItem, trackAddToCart, trackRemoveFromCart, trackAddToWishlist, trackShare, trackDeliveryCheck } from '../../utils/analytics';
 import { productsApi, useGetProductByIdQuery, useGetProductsQuery, useGetBlogPostsQuery } from '../../store/api/productsApi';
 import { useAddToCartMutation, useUpdateCartMutation, useCalculateShippingMutation, useGetFreeShippingOfferQuery, useGetHomeComboOffersQuery, useGetProductPromotionsQuery } from '../../store/api/userApi';
@@ -221,8 +223,8 @@ const ProductDetailPage = () => {
   const { active: festiveOn } = useSiteCampaignState();
   const pageRef = useRef(null); // night-mode scope for the "In the wild" band
   const [buyBoxVisible, setBuyBoxVisible] = useState(true); // controls the sticky mobile CTA
-  const [pinInput, setPinInput] = useState('');            // pincode delivery check
-  const [pinStatus, setPinStatus] = useState(null);        // { ok, msg, charge, eta }
+  const [pinInput, setPinInput] = useState(() => { try { return localStorage.getItem('un_pin') || ''; } catch { return ''; } }); // pincode delivery check (remembers the last one)
+  const [pinStatus, setPinStatus] = useState(null);        // { ok, msg, charge, eta, fromCourier }
   const [showShare, setShowShare] = useState(false);       // desktop share row fallback
   const [showNotifyModal, setShowNotifyModal] = useState(false); // out-of-stock notify-me
 
@@ -621,10 +623,10 @@ const ProductDetailPage = () => {
         paymentType: 'PREPAID',
       }).unwrap();
       const charge = Math.ceil(parseFloat(res?.data?.total_charges));
-      // Dispatched within 24-48 hours; the promise date shown here is that
-      // dispatch window plus a day for courier transit.
-      const eta = new Date(Date.now() + 3 * 86400000).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-      setPinStatus({ ok: true, msg: `Delivery available to ${pin}`, charge: Number.isFinite(charge) ? charge : null, eta });
+      // The courier's own estimate for this pincode (days) + our 2 dispatch days; without a usable one, the general window.
+      const win = getDeliveryWindowForTransit(res?.data?.estimatedDays);
+      setPinStatus({ ok: true, msg: `Delivery available to ${pin}`, charge: Number.isFinite(charge) ? charge : null, eta: win.label, fromCourier: win.fromCourier });
+      try { localStorage.setItem('un_pin', pin); } catch { /* storage blocked: only the prefill is lost */ }
       trackDeliveryCheck({ pincode: pin, serviceable: true, shippingAmount: charge });
     } catch (err) {
       const reason = err?.data?.message || err?.message || '';
@@ -1119,6 +1121,13 @@ const ProductDetailPage = () => {
                 <span className="text-muted"><i className="fa-solid fa-truck-fast mr-1" aria-hidden="true" />Ships in 24-48 hrs</span>
               </div> */}
 
+              {!isOutOfStock && (
+                <p className="mt-4 flex items-center gap-2 text-[13px] text-ink">
+                  <i className="fa-solid fa-truck-fast text-brand" aria-hidden="true" />
+                  <span>Expected delivery by <b>{getDeliveryWindow().label}</b></span>
+                </p>
+              )}
+
               {purchaseOffers}
 
               {/* CTA */}
@@ -1186,41 +1195,57 @@ const ProductDetailPage = () => {
                 </button>
               )}
 
-              {/* pincode delivery check */}
-              {/* <div className="mt-4 pt-4 border-t border-hair">
-                <p className="gl-lbl text-ink mb-2">Check delivery</p>
-                <div className="flex gap-2">
-                  <input
-                    type="tel"
-                    inputMode="numeric"
-                    maxLength={6}
-                    value={pinInput}
-                    onChange={(e) => { setPinInput(e.target.value.replace(/\D/g, '').slice(0, 6)); if (pinStatus) setPinStatus(null); }}
-                    onKeyDown={(e) => e.key === 'Enter' && !isCheckingPin && pinInput.length === 6 && handlePinCheck()}
-                    placeholder="Enter 6-digit pincode"
-                    className="flex-1 min-w-0 h-11 px-3.5 rounded-xl border border-hair bg-white text-sm text-ink outline-none focus:border-brand tabular-nums"
-                  />
-                  <button
-                    onClick={handlePinCheck}
-                    disabled={isCheckingPin || pinInput.length !== 6}
-                    className="gl-press h-11 px-5 rounded-xl border border-ink text-ink font-bold text-sm hover:bg-ink hover:text-paper transition-colors disabled:opacity-40 shrink-0"
-                  >
-                    {isCheckingPin ? 'Checking…' : 'Check'}
-                  </button>
-                </div>
-                {pinStatus && (
-                  pinStatus.ok ? (
-                    <div className="mt-2 text-sm font-semibold text-save">
-                      ✓ {pinStatus.msg}
-                      <span className="block text-xs font-medium text-muted mt-0.5">
-                        Expected delivery by {pinStatus.eta}{pinStatus.charge != null && <> · Shipping {inr(pinStatus.charge)}</>}
-                      </span>
+              {/* pincode delivery check: the shopper sees the delivery window for THEIR pincode before buying */}
+              {!isOutOfStock && (
+                <div className="mt-4 border border-hair bg-white">
+                  <p className="px-3.5 pt-3 text-[11px] font-extrabold uppercase tracking-[0.16em] text-ink">Check delivery</p>
+                  <div className="flex items-center gap-2 px-3.5 py-2.5">
+                    <i className="fa-solid fa-location-dot text-ink/70" aria-hidden="true" />
+                    <input
+                      type="tel"
+                      inputMode="numeric"
+                      maxLength={6}
+                      value={pinInput}
+                      onChange={(e) => { setPinInput(e.target.value.replace(/\D/g, '').slice(0, 6)); if (pinStatus) setPinStatus(null); }}
+                      onKeyDown={(e) => e.key === 'Enter' && !isCheckingPin && pinInput.length === 6 && handlePinCheck()}
+                      placeholder="Enter Pincode"
+                      aria-label="Delivery pincode"
+                      className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none tabular-nums placeholder:text-faint"
+                    />
+                    <button
+                      type="button"
+                      onClick={handlePinCheck}
+                      disabled={isCheckingPin || pinInput.length !== 6}
+                      className="shrink-0 text-xs font-extrabold uppercase tracking-wider text-ink disabled:text-faint"
+                    >
+                      {isCheckingPin ? 'Checking…' : 'Check'}
+                    </button>
+                  </div>
+                  {pinStatus && (
+                    <div className={`border-t border-hair px-3.5 py-2.5 text-sm ${pinStatus.ok ? 'bg-save/5' : 'bg-brand/5'}`} role="status">
+                      {pinStatus.ok ? (
+                        <>
+                          <p className="font-semibold text-ink"><i className="fa-solid fa-truck-fast mr-1.5 text-save" aria-hidden="true" />Delivery by <b>{pinStatus.eta}</b></p>
+                          <p className="mt-0.5 text-xs text-muted">
+                            to {pinInput}{pinStatus.charge != null && <> · Shipping {inr(pinStatus.charge)}</>}
+                          </p>
+                        </>
+                      ) : (
+                        <p className="font-semibold text-brand">{pinStatus.msg}</p>
+                      )}
                     </div>
-                  ) : (
-                    <p className="mt-2 text-sm font-semibold text-brand">✕ {pinStatus.msg}</p>
-                  )
-                )}
-              </div> */}
+                  )}
+                  {(() => {
+                    const fs = freeShippingRes?.data;
+                    const t = Number(fs?.thresholdAmount) || 0;
+                    return fs?.isActive && t > 0 ? (
+                      <p className="border-t border-hair bg-paper/60 px-3.5 py-2 text-center text-[13px] text-ink">
+                        <i className="fa-solid fa-truck mr-1.5 text-ink/70" aria-hidden="true" /><b className="text-save">FREE SHIPPING</b> on {inr(t)} and above
+                      </p>
+                    ) : null;
+                  })()}
+                </div>
+              )}
 
               {/* trust strip inside the card */}
               {sections.trust && <><p className="pdp-trust-heading mt-5 text-sm font-bold text-ink">Shop with peace of mind</p>

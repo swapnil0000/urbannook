@@ -11,9 +11,9 @@ const DEPTHS = [25, 50, 75, 100];
 //   by CSS (sidebar on mobile, strip on desktop) never fire. The mobile sticky bar
 //   is always on screen, so it has no "seen" event; its clicks carry placement "sticky".
 // Clicks are select_item with the same list id and a placement (BlogPostPage).
-export default function BlogTracker({ slug, listId, listName, picks, products }) {
-  const lists = useRef({ picks, products });
-  useEffect(() => { lists.current = { picks, products }; });
+export default function BlogTracker({ slug, listId, listName, picks, shopPicks }) {
+  const lists = useRef({ picks, shopPicks });
+  useEffect(() => { lists.current = { picks, shopPicks }; });
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
@@ -33,9 +33,9 @@ export default function BlogTracker({ slug, listId, listName, picks, products })
     const onScroll = () => { if (!frame) frame = window.requestAnimationFrame(check); };
     window.addEventListener('scroll', onScroll, { passive: true });
 
-    const itemsFor = (zone) => (zone === 'shop'
-      ? (lists.current.products || []).map((p) => ({ itemId: p.productId, itemName: p.productName }))
-      : (lists.current.picks || []).map((p) => ({ itemId: p.productId, sku: p.sku, itemName: p.productName, itemVariant: p.name, price: p.price })));
+    // Both lists are exact variants (blogPicks.js); the shop grid just shows more of them.
+    const itemsFor = (zone) => ((zone === 'shop' ? lists.current.shopPicks : lists.current.picks) || [])
+      .map((p) => ({ itemId: p.productId, sku: p.sku, itemName: p.productName, itemVariant: p.name, price: p.price }));
     let io = null;
     if ('IntersectionObserver' in window) {
       // Counts once the block reaches the upper three quarters of the screen.
