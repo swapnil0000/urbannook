@@ -106,7 +106,7 @@ const OfferCard = ({ offer, onOpen, light = false }) => (
  * after the customer's mobile number is verified (enforced by the server).
  */
 /** A coupon with eligible products only applies to those; none listed = every product. */
-export const couponFitsProduct = (offer, productId) => {
+const couponFitsProduct = (offer, productId) => {
   const ids = offer.eligibleProductIds || [];
   return !ids.length || (productId != null && ids.includes(String(productId)));
 };
