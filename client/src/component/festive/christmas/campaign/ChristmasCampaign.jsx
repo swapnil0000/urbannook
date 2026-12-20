@@ -24,7 +24,7 @@ export function ChristmasBox({ cards = [], onSanta }) {
       <style>{CSS}</style>
       <section
         aria-label="Christmas is calling"
-        className="overflow-hidden rounded-b-[15.5px] rounded-t-[12.7px] bg-[#f1d8ba]"
+        className="overflow-hidden rounded-b-[15.5px] rounded-t-[12.7px] bg-[#efeae0]"
       >
         <HeroScene />
         {cards.length > 0 && <CategoryGrid cards={cards} onSanta={onSanta} />}
@@ -175,7 +175,7 @@ export function HeroScene() {
       <path d={`${HILL_FRONT}V674H19V626l81 11q24 6 40 11l20-10 118-20z`} fill="url(#xmas-snow)" />
       <path d="M19 625.5l81 11q24 6 40 11M141 647l19-10" fill="none" stroke="#d9cdb8" strokeOpacity=".8" strokeWidth="2" filter="url(#xmas-soft)" />
       <path d="M500 627q60 6 103 25 30 13 46 20" fill="none" stroke="#cfcbc6" strokeOpacity=".7" strokeWidth="2" />
-      <rect x="20" y="673" width="698" height="13" fill="#f1d8ba" />
+      <rect x="20" y="673" width="698" height="13" fill="#efeae0" />
 
       <Traced art={FIGURES.treesL} />
       <Traced art={FIGURES.treesR} />
@@ -323,51 +323,45 @@ function Traced({ art }) {
 
 /* -------------------------------------------------- campaign: categories */
 
-// A Santa tile (his picture only) that fills an empty place of the grid when there are too few offers to fill it
-const FILLERS = [{ key: "xm-gifts", title: ["Santa", "Gifts"], image: SANTA_FACE }];
+/** The last tile of the grid: all the live offers on the Offers page (replaces a decorative filler tile). */
+function AllOffersTile({ count, onClick }) {
+  return (
+    <button type="button" onClick={onClick} className="flex min-w-0 flex-col items-center text-center" aria-label={`See all ${count} offers`}>
+      <span className="mb-[6px] flex h-[45px] w-full items-end justify-center overflow-hidden text-[12px] font-[650] leading-[15px] tracking-[-0.01em] text-[#4a0b14]">See all offers</span>
+      <span className="relative grid aspect-square w-full place-items-center rounded-[16px] bg-[#8f1b27] text-[#fde0c4]">
+        <span className="flex flex-col items-center gap-1">
+          <svg viewBox="0 0 24 24" className="h-9 w-9" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+          <span className="text-[11px] font-bold leading-none">{count} live</span>
+        </span>
+      </span>
+    </button>
+  );
+}
 
 function CategoryGrid({ cards, onSanta }) {
   // two rows that swipe sideways on a phone, one centred row on a computer
-  const ref = useRef(null);
-  const [fillers, setFillers] = useState(0);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof ResizeObserver === "undefined") return undefined;
-    const measure = () => {
-      const wide = window.matchMedia("(min-width: 768px)").matches;
-      const cell = wide ? 124 : Math.min(124, (el.clientWidth - 24 - 26) / 3);
-      const columns = Math.max(1, Math.floor((el.clientWidth - (wide ? 34 : 24) + 13) / (cell + 13) + 0.001));
-      const rows = wide ? 1 : 2;
-      const lastRowGap = cards.length % rows ? rows - (cards.length % rows) : 0; // an odd count leaves a hole in the second row
-      setFillers(Math.max(0, Math.min(FILLERS.length, Math.max(columns * rows - cards.length, lastRowGap))));
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [cards.length]);
   return (
-    <div ref={ref} className="no-scrollbar grid auto-cols-[min(calc((100%_-_26px)/3),124px)] grid-flow-col grid-rows-2 gap-x-[13px] gap-y-[14px] overflow-x-auto px-3 pb-[16px] md:px-[17px] pt-[2px] overscroll-x-contain md:auto-cols-[124px] md:grid-rows-1 md:[justify-content:safe_center]">
+    <div className="no-scrollbar grid auto-cols-[min(calc((100%_-_26px)/3),124px)] grid-flow-col grid-rows-2 gap-x-[13px] gap-y-[14px] overflow-x-auto px-3 pb-[16px] md:px-[17px] pt-[2px] overscroll-x-contain md:auto-cols-[124px] md:grid-rows-1 md:[justify-content:safe_center]">
       {cards.map((category) => (
         <CategoryCard key={category.key || category.title.join(" ")} {...category} />
       ))}
-      {FILLERS.slice(0, fillers).map((tile) => (
-        <CategoryCard key={tile.key} title={tile.title} image={tile.image} onClick={onSanta} />
-      ))}
+      <AllOffersTile count={cards.length} onClick={onSanta} />
     </div>
   );
 }
 
 /** The name sits above the red card, centred; the card holds only the picture. */
-function CategoryCard({ title, image, onClick }) {
+function CategoryCard({ title, image, tag, onClick }) {
   return (
     <button type="button" onClick={onClick} className="flex min-w-0 flex-col items-center text-center">
-      <span className="mb-[6px] flex h-[30px] w-full flex-col items-center justify-center overflow-hidden text-[12px] font-[650] leading-[14px] tracking-[-0.01em] text-[#4a0b14]">
-        <span className="block w-full truncate">{title[0]}</span>
-        <span className="block w-full truncate">{title[1]}</span>
+      {/* the whole name, wrapped (it used to be cut to "get a Display Stan..."); a fixed height keeps every card in line */}
+      <span className="mb-[6px] flex h-[45px] w-full items-end justify-center overflow-hidden text-[12px] font-[650] leading-[15px] tracking-[-0.01em] text-[#4a0b14]">
+        <span className="line-clamp-3 block w-full">{title.filter(Boolean).join(" ")}</span>
       </span>
       <span className="card relative block aspect-square w-full overflow-hidden rounded-[16px]">
         {image && <Photo src={image} />}
+        {/* what you get, in a few characters on the photo's corner: FREE / SAVE ₹120 / ₹150 OFF */}
+        {tag && <span className="absolute left-[6px] top-[6px] max-w-[calc(100%-12px)] truncate bg-[#8f1b27] px-[6px] py-[3px] text-[10px] font-extrabold uppercase leading-none tracking-wide text-[#fde0c4]">{tag}</span>}
       </span>
     </button>
   );
@@ -375,7 +369,7 @@ function CategoryCard({ title, image, onClick }) {
 
 /** Decorative: the card title already names the category. `src` is a URL. */
 function Photo({ src }) {
-  return <img src={src} alt="" draggable={false} className="absolute inset-[5px] h-[calc(100%-10px)] w-[calc(100%-10px)] rounded-[11px] bg-white object-cover" />;
+  return <img src={src} alt="" draggable={false} className="absolute inset-0 h-full w-full rounded-[16px] bg-white object-cover" />;
 }
 
 /* ---------------------------------------------------------------- styles */
@@ -386,13 +380,8 @@ const CSS = `
 .xmas .sponsor-label { font-family: "Quicksand", "Figtree", sans-serif; font-weight: 650; padding-top: 0.3px; }
 .xmas .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
 .xmas .no-scrollbar::-webkit-scrollbar { display: none; }
-.xmas .card { background:
-    radial-gradient(52% 64% at 51% 84%, rgba(170, 20, 50, 0.55), rgba(170, 20, 50, 0.3) 45%, rgba(170, 20, 50, 0) 100%),
-    linear-gradient(180deg, #760016 0%, #760016 22%, #7d031a 42%, #84051c 62%, #88071e 100%); }
-.xmas .card::before {
-  content: ""; position: absolute; inset: 0; border-radius: inherit;
-  box-shadow: inset 0 0 1.6px 0.5px rgba(246, 206, 190, 0.55), inset 0 2.2px 2.4px -0.4px rgba(246, 206, 190, 0.6);
-}
+/* picture tiles: flat, no red frame - a white tile with a soft shadow (the frame made every photo look boxed in) */
+.xmas .card { background: #fff; box-shadow: 0 1px 2px rgba(91, 28, 36, 0.08), 0 8px 16px -10px rgba(91, 28, 36, 0.35); }
 .xmas input[type="search"]::-webkit-search-cancel-button { display: none; }
 /* index.css squares every rounded-* class site-wide; this design keeps its own corners */
 .xmas.xmas [class~="rounded-t-[12.7px]"] { border-radius: 12.7px 12.7px 15.5px 15.5px !important; }

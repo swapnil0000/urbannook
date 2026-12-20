@@ -27,28 +27,30 @@ describe("CheckoutHelpLine", () => {
   beforeEach(() => { tracked.length = 0; vi.useFakeTimers({ toFake: ["Date"] }); });
   afterEach(() => vi.useRealTimers());
 
-  it("in support hours: call and WhatsApp, with the order in the message", () => {
+  // The support number is not reachable right now (SUPPORT_CALL_ENABLED = false): WhatsApp only, at any hour.
+  it("in support hours: WhatsApp only (no call while the number is off), with the order in the message", () => {
     vi.setSystemTime(IST("2026-11-16T11:00:00"));
     render(<CheckoutHelpLine reason="payment_failed" orderId="order_ABC" value={1798} />);
-    expect(screen.getByRole("link", { name: /Call \+91 91240 81005/ }).getAttribute("href")).toBe("tel:+919124081005");
+    expect(screen.queryByRole("link", { name: /Call/ })).toBeNull();
+    expect(document.body.textContent).not.toContain("91240 81005");
     const wa = screen.getByRole("link", { name: /WhatsApp us/ }).getAttribute("href");
     expect(decodeURIComponent(wa)).toContain("order_ABC");
     expect(decodeURIComponent(wa)).toContain("₹1,798");
-    expect(tracked[0]).toMatchObject({ name: "checkout_help_shown", params: { reason: "payment_failed", call_open: true, placement: "error_box" } });
+    expect(tracked[0]).toMatchObject({ name: "checkout_help_shown", params: { reason: "payment_failed", call_open: false, placement: "error_box" } });
   });
 
-  it("outside support hours: WhatsApp only, so no call rings unanswered", () => {
+  it("outside support hours: still WhatsApp only", () => {
     vi.setSystemTime(IST("2026-11-16T22:30:00"));
     render(<CheckoutHelpLine reason="payment_cancelled" />);
     expect(screen.queryByRole("link", { name: /Call/ })).toBeNull();
     expect(screen.getByRole("link", { name: /WhatsApp us/ })).toBeTruthy();
-    expect(screen.getByText(/WhatsApp us now and we'll reply/)).toBeTruthy();
+    expect(screen.getByText(/WhatsApp us and we'll reply/)).toBeTruthy();
   });
 
   it("tracks which button was used and where", () => {
     vi.setSystemTime(IST("2026-11-16T11:00:00"));
     render(<CheckoutHelpLine reason="payment_cancelled" placement="cancel_feedback" orderId="order_X" />);
-    fireEvent.click(screen.getByRole("link", { name: /Call/ }));
-    expect(tracked.at(-1)).toMatchObject({ name: "checkout_help_click", params: { channel: "call", placement: "cancel_feedback", order_id: "order_X" } });
+    fireEvent.click(screen.getByRole("link", { name: /WhatsApp us/ }));
+    expect(tracked.at(-1)).toMatchObject({ name: "checkout_help_click", params: { channel: "whatsapp", placement: "cancel_feedback", order_id: "order_X" } });
   });
 });

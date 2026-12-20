@@ -29,26 +29,26 @@ const VariantTile = ({ card, selected, onPick }) => {
       title={name}
       className={`un-bs-glass relative flex min-w-0 items-center gap-2.5 p-2 text-left transition-all duration-200 ${selected ? 'un-bs-on' : ''} ${card.outOfStock ? 'cursor-not-allowed opacity-45' : 'hover:-translate-y-px'}`}
     >
-      <span className="relative h-[54px] w-[54px] shrink-0 overflow-hidden bg-white/10 ring-1 ring-white/15">
+      <span className="relative h-[54px] w-[54px] shrink-0 overflow-hidden bg-[#f6efe6]">
         {card.image && <img src={card.image} alt="" loading="lazy" className={`h-full w-full object-cover ${card.outOfStock ? 'grayscale' : ''}`} />}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="line-clamp-2 block text-[11.5px] font-medium leading-[1.25] text-paper">{name}</span>
+        <span className="line-clamp-2 block text-[11.5px] font-medium leading-[1.25] text-ink">{name}</span>
         <span className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
-          <span className="text-[13.5px] font-bold tabular-nums text-star">{inr(card.offerPrice ?? card.price)}</span>
+          <span className="text-[13.5px] font-bold tabular-nums text-sale">{inr(card.offerPrice ?? card.price)}</span>
           {card.offerPrice != null
             ? <>
-                <span className="text-[10.5px] tabular-nums text-paper/45 line-through">{inr(card.price)}</span>
+                <span className="text-[10.5px] tabular-nums text-muted line-through">{inr(card.price)}</span>
                 <span className="un-bs-save text-[10.5px] font-bold">{Math.round(((card.price - card.offerPrice) / card.price) * 100)}% off</span>
               </>
             : <>
-                {off > 0 && <span className="text-[10.5px] tabular-nums text-paper/45 line-through">{inr(card.mrp)}</span>}
+                {off > 0 && <span className="text-[10.5px] tabular-nums text-muted line-through">{inr(card.mrp)}</span>}
                 {off > 0 && <span className="un-bs-save text-[10.5px] font-bold">{off}% off</span>}
               </>}
         </span>
       </span>
-      {card.outOfStock && <span className="absolute right-1 top-1 bg-white/15 px-1 py-px text-[9px] font-bold uppercase tracking-wide text-paper">Sold out</span>}
-      {selected && <span className="absolute right-1 top-1 grid h-4 w-4 place-items-center bg-star text-ink"><Check /></span>}
+      {card.outOfStock && <span className="absolute right-1 top-1 bg-ink/70 px-1 py-px text-[9px] font-bold uppercase tracking-wide text-white">Sold out</span>}
+      {selected && <span className="absolute right-1 top-1 grid h-4 w-4 place-items-center bg-brand text-white"><Check /></span>}
     </button>
   );
 };
@@ -267,7 +267,7 @@ const ComboBuilderSheetInner = ({ combo, onClose, mode = 'builder', cartItems = 
         className={`absolute inset-0 cursor-default backdrop-blur-md transition-opacity duration-300 ${visible ? 'opacity-100' : 'opacity-0'}`}
         style={{ background: 'radial-gradient(90% 60% at 50% 100%, rgb(var(--gl-brand-hi) / 0.35), transparent 70%), rgb(var(--gl-ink) / 0.72)' }}
       />
-      <div className={`un-bs relative flex max-h-[92dvh] w-full flex-col overflow-hidden text-paper transition-transform duration-300 ease-out sm:max-w-[600px] ${visible ? 'translate-y-0' : 'translate-y-full sm:translate-y-8'}`}>
+      <div className={`un-bs relative flex max-h-[92dvh] w-full flex-col overflow-hidden text-ink transition-transform duration-300 ease-out sm:max-w-[600px] ${visible ? 'translate-y-0' : 'translate-y-full sm:translate-y-8'}`}>
         {/* warm light across the top edge */}
         <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-star to-transparent" aria-hidden="true" />
         {/* minimal festive edge: a thin string of lights + two small hanging diyas */}
@@ -280,14 +280,14 @@ const ComboBuilderSheetInner = ({ combo, onClose, mode = 'builder', cartItems = 
         )}
 
         {/* A. compact header */}
-        <header className={`shrink-0 border-b border-white/10 px-4 pb-3 sm:px-5 ${festive && can('lights') ? 'pt-7' : 'pt-4'}`}>
+        <header className={`shrink-0 bg-[#8f1b27] px-4 pb-3 text-[#fde0c4] sm:px-5 ${festive && can('lights') ? 'pt-7' : 'pt-4'}`}>
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="un-bs-glass inline-flex items-center gap-1.5 px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.16em] text-star"><span aria-hidden="true">✦</span> {reminder ? 'Offer reminder' : festive ? 'Festive offer' : 'Combo offer'}</p>
-              <h3 className={`mt-1.5 font-archivo font-bold leading-tight tracking-tight text-paper ${reminder ? 'text-[18px]' : 'text-[19px]'}`}>{reminder ? 'Add these products to unlock your offer' : combo.title}</h3>
-              {(reminder || current?.description) && <p className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-paper/65">{reminder ? `${combo.title}${current?.description ? ` - ${current.description}` : ''}` : current?.description}</p>}
+              <p className="inline-flex items-center gap-1.5 bg-white/15 px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.16em] text-[#fde0c4]"><span aria-hidden="true">✦</span> {reminder ? 'Offer reminder' : festive ? 'Festive offer' : 'Combo offer'}</p>
+              <h3 className={`mt-1.5 font-archivo font-bold leading-tight tracking-tight text-[#fde0c4] ${reminder ? 'text-[18px]' : 'text-[19px]'}`}>{reminder ? 'Add these products to unlock your offer' : combo.title}</h3>
+              {(reminder || current?.description) && <p className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-[#fde0c4]/75">{reminder ? `${combo.title}${current?.description ? ` - ${current.description}` : ''}` : current?.description}</p>}
             </div>
-            <button type="button" onClick={closeAction} aria-label="Close" className="un-bs-glass grid h-9 w-9 shrink-0 place-items-center text-xl leading-none text-paper/80 transition-colors hover:text-star">×</button>
+            <button type="button" onClick={closeAction} aria-label="Close" className="grid h-9 w-9 shrink-0 place-items-center border border-[#fde0c4]/50 text-xl leading-none text-[#fde0c4] transition-colors hover:bg-white/10">×</button>
           </div>
 
           {combos.length > 1 && (
@@ -299,7 +299,7 @@ const ComboBuilderSheetInner = ({ combo, onClose, mode = 'builder', cartItems = 
                   role="tab"
                   aria-selected={i === comboIdx}
                   onClick={() => switchCombo(i)}
-                  className={`shrink-0 px-3 py-1.5 text-[12px] font-semibold transition-all ${i === comboIdx ? 'bg-gradient-to-r from-star to-[#f0a52a] text-ink shadow-[0_6px_18px_-8px_rgb(var(--gl-star))]' : 'un-bs-glass text-paper/80 hover:text-paper'}`}
+                  className={`shrink-0 px-3 py-1.5 text-[12px] font-semibold transition-all ${i === comboIdx ? 'bg-[#fde0c4] text-[#8f1b27]' : 'bg-white/15 text-[#fde0c4] hover:bg-white/25'}`}
                 >
                   {c.label}
                 </button>
@@ -309,7 +309,7 @@ const ComboBuilderSheetInner = ({ combo, onClose, mode = 'builder', cartItems = 
         </header>
 
         {!current ? (
-          <p className="px-5 py-10 text-center text-sm text-paper/60">This offer is not available right now.</p>
+          <p className="px-5 py-10 text-center text-sm text-ink/60">This offer is not available right now.</p>
         ) : (
           <>
             <div className="un-scroll min-h-0 flex-1 overflow-y-auto px-4 py-3.5 sm:px-5">
@@ -317,7 +317,7 @@ const ComboBuilderSheetInner = ({ combo, onClose, mode = 'builder', cartItems = 
               <div className="un-bs-glass p-2.5">
                 <div className="flex items-end gap-2">
                   <div className="min-w-0 flex-1">
-                    <p className="gl-lbl mb-1.5 text-[9px] text-paper/55" style={{ letterSpacing: '0.18em' }}>Adding to cart</p>
+                    <p className="gl-lbl mb-1.5 text-[9px] text-muted" style={{ letterSpacing: '0.18em' }}>Adding to cart</p>
                     <div className="flex gap-1.5">
                       {slots.map((slot, i) => {
                         const c = picked[i];
@@ -329,44 +329,44 @@ const ComboBuilderSheetInner = ({ combo, onClose, mode = 'builder', cartItems = 
                             onClick={() => !locked[i] && setActiveSlot(i)}
                             aria-pressed={on}
                             aria-label={c ? `Item ${i + 1}: ${c.variantName || c.productName}` : `Choose item ${i + 1}`}
-                            className={`relative aspect-square w-full max-w-[64px] overflow-hidden transition-all duration-200 ${c ? 'bg-white/10' : 'border border-dashed border-white/25 bg-white/[0.04]'} ${on ? 'ring-2 ring-star shadow-[0_0_16px_-4px_rgb(var(--gl-star))]' : 'ring-1 ring-white/15'}`}
+                            className={`relative aspect-square w-full max-w-[64px] overflow-hidden transition-all duration-200 ${c ? 'bg-[#f6efe6]' : 'border border-dashed border-ink/25 bg-[#f6efe6]'} ${on ? 'ring-2 ring-brand' : 'ring-1 ring-black/10'}`}
                           >
                             {c?.image
                               ? <img src={c.image} alt="" className="h-full w-full object-cover" />
-                              : <span className="grid h-full w-full place-items-center text-[22px] font-light text-paper/40" aria-hidden="true">+</span>}
-                            {locked[i] && <span className="absolute inset-x-0 bottom-0 bg-ink/85 py-px text-center text-[8px] font-bold uppercase tracking-wide text-star">In cart</span>}
+                              : <span className="grid h-full w-full place-items-center text-[22px] font-light text-ink/35" aria-hidden="true">+</span>}
+                            {locked[i] && <span className="absolute inset-x-0 bottom-0 bg-brand py-px text-center text-[8px] font-bold uppercase tracking-wide text-white">In cart</span>}
                           </button>
                         );
                       })}
                     </div>
                   </div>
 
-                  {showRewardTile && <span className="pb-[18px] text-lg leading-none text-star" aria-hidden="true">→</span>}
+                  {showRewardTile && <span className="pb-[18px] text-lg leading-none text-brand" aria-hidden="true">→</span>}
 
                   {showRewardTile && (
                     <div className="shrink-0">
-                      <p className="gl-lbl mb-1.5 text-[9px] text-paper/55" style={{ letterSpacing: '0.18em' }}>You&apos;ll unlock</p>
+                      <p className="gl-lbl mb-1.5 text-[9px] text-muted" style={{ letterSpacing: '0.18em' }}>You&apos;ll unlock</p>
                       <div
-                        className={`relative h-[64px] w-[64px] overflow-hidden transition-all duration-300 ${unlocked ? 'ring-2 ring-star shadow-[0_0_22px_-3px_rgb(var(--gl-star))]' : 'ring-1 ring-white/15'}`}
+                        className={`relative h-[64px] w-[64px] overflow-hidden transition-all duration-300 ${unlocked ? 'ring-2 ring-save' : 'ring-1 ring-black/10'}`}
                         title={reward.name}
                       >
                         {reward.image ? (
                           <img src={reward.image} alt="" className={`h-full w-full object-cover transition-all duration-300 ${unlocked ? '' : 'opacity-50 grayscale'}`} />
                         ) : (
-                          <span className={`grid h-full w-full place-items-center bg-white/10 text-[26px] transition-opacity duration-300 ${unlocked ? 'text-star' : 'text-paper/45'}`} aria-hidden="true">
+                          <span className={`grid h-full w-full place-items-center bg-[#f6efe6] text-[26px] transition-opacity duration-300 ${unlocked ? 'text-save' : 'text-ink/35'}`} aria-hidden="true">
                             {reward.kind === 'shipping' ? <i className="fa-solid fa-truck-fast" /> : <i className="fa-solid fa-gift" />}
                           </span>
                         )}
                         {reward.badge && (
-                          <span className={`absolute inset-x-0 bottom-0 py-[3px] text-center text-[10px] font-extrabold uppercase tracking-wide ${unlocked ? 'bg-gradient-to-r from-star to-[#f0a52a] text-ink' : 'bg-ink/80 text-paper/80'}`}>{reward.badge}</span>
+                          <span className={`absolute inset-x-0 bottom-0 py-[3px] text-center text-[10px] font-extrabold uppercase tracking-wide ${unlocked ? 'bg-save text-white' : 'bg-ink/70 text-white'}`}>{reward.badge}</span>
                         )}
-                        {!unlocked && <span className="absolute right-0.5 top-0.5 grid h-4 w-4 place-items-center bg-ink/80 text-[8px] text-paper/80"><i className="fa-solid fa-lock" aria-hidden="true" /></span>}
+                        {!unlocked && <span className="absolute right-0.5 top-0.5 grid h-4 w-4 place-items-center bg-ink/70 text-[8px] text-white"><i className="fa-solid fa-lock" aria-hidden="true" /></span>}
                       </div>
                     </div>
                   )}
                 </div>
                 {showRewardTile && (
-                  <p className="mt-2 text-center text-[10.5px] text-paper/55" aria-live="polite">
+                  <p className="mt-2 text-center text-[10.5px] text-muted" aria-live="polite">
                     {unlocked ? 'Unlocked - added with your combo' : complete ? 'Checking this combination…' : 'Complete your picks to unlock'}
                   </p>
                 )}
@@ -374,11 +374,11 @@ const ComboBuilderSheetInner = ({ combo, onClose, mode = 'builder', cartItems = 
 
               {/* C. eligible variants of the slot being edited */}
               <div className="mb-2 mt-4 flex items-center justify-between gap-2">
-                <p className="gl-lbl text-[10px] text-star/90" style={{ letterSpacing: '0.2em' }}>Choose item {activeSlot + 1}</p>
+                <p className="gl-lbl text-[10px] text-brand" style={{ letterSpacing: '0.2em' }}>Choose item {activeSlot + 1}</p>
                 {slotDef && slotDef.options.length > 1 && (
                   <div className="flex gap-1" role="group" aria-label="Product">
                     {slotDef.options.map((o) => (
-                      <button key={o.productId} type="button" onClick={() => setFilter((f) => ({ ...f, [activeSlot]: o.productId }))} aria-pressed={o.productId === activeProduct} className={`px-2 py-0.5 text-[11px] font-semibold transition-colors ${o.productId === activeProduct ? 'bg-star text-ink' : 'un-bs-glass text-paper/75'}`}>{o.label}</button>
+                      <button key={o.productId} type="button" onClick={() => setFilter((f) => ({ ...f, [activeSlot]: o.productId }))} aria-pressed={o.productId === activeProduct} className={`px-2 py-0.5 text-[11px] font-semibold transition-colors ${o.productId === activeProduct ? 'bg-brand text-white' : 'un-bs-glass text-ink/75'}`}>{o.label}</button>
                     ))}
                   </div>
                 )}
@@ -388,34 +388,34 @@ const ComboBuilderSheetInner = ({ combo, onClose, mode = 'builder', cartItems = 
                   <VariantTile key={keyOf(card)} card={card} selected={picked[activeSlot] && keyOf(picked[activeSlot]) === keyOf(card)} onPick={pick} />
                 ))}
               </div>
-              {error && <p className="mt-3 border border-brand/40 bg-brand/15 px-3 py-2 text-xs font-semibold text-paper" role="alert">{error}</p>}
+              {error && <p className="mt-3 border border-brand/30 bg-brand/10 px-3 py-2 text-xs font-semibold text-brand" role="alert">{error}</p>}
             </div>
 
             {/* D. sticky combo price summary + action */}
-            <footer className="shrink-0 border-t border-white/10 bg-ink/55 px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 backdrop-blur-md sm:px-5">
+            <footer className="shrink-0 border-t border-black/5 bg-white px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 sm:px-5">
               {complete ? (
                 <dl className="mb-2.5 space-y-0.5 text-[12.5px]" aria-live="polite">
-                  <div className="flex justify-between text-paper/60"><dt>Items (MRP)</dt><dd className={`tabular-nums ${markdown > 0 ? 'line-through' : ''}`}>{inr(mrpTotal)}</dd></div>
-                  {markdown > 0 && <div className="flex justify-between text-paper/60"><dt>Product discount</dt><dd className="un-bs-save tabular-nums font-semibold">− {inr(markdown)}</dd></div>}
-                  {comboSavings > 0 && <div className="flex justify-between text-paper/60"><dt>Combo discount</dt><dd className="un-bs-save tabular-nums font-semibold">− {inr(comboSavings)}</dd></div>}
+                  <div className="flex justify-between text-ink/60"><dt>Items (MRP)</dt><dd className={`tabular-nums ${markdown > 0 ? 'line-through' : ''}`}>{inr(mrpTotal)}</dd></div>
+                  {markdown > 0 && <div className="flex justify-between text-ink/60"><dt>Product discount</dt><dd className="un-bs-save tabular-nums font-semibold">− {inr(markdown)}</dd></div>}
+                  {comboSavings > 0 && <div className="flex justify-between text-ink/60"><dt>Combo discount</dt><dd className="un-bs-save tabular-nums font-semibold">− {inr(comboSavings)}</dd></div>}
                   {reward && reward.kind === 'free' && (
-                    <div className="flex justify-between text-paper/60">
+                    <div className="flex justify-between text-ink/60">
                       <dt className="truncate pr-2">{reward.name}</dt>
-                      <dd className="shrink-0 font-bold text-star">{unlocked ? <>FREE {typeof reward.worth === 'number' ? <span className="font-normal text-paper/45 line-through">{inr(reward.worth)}</span> : reward.worth ? <span className="font-normal text-paper/70">({reward.worth})</span> : null}</> : '-'}</dd>
+                      <dd className="shrink-0 font-bold text-save">{unlocked ? <>FREE {typeof reward.worth === 'number' ? <span className="font-normal text-ink/40 line-through">{inr(reward.worth)}</span> : reward.worth ? <span className="font-normal text-ink/65">({reward.worth})</span> : null}</> : '-'}</dd>
                     </div>
                   )}
-                  {reward && reward.kind === 'shipping' && unlocked && <div className="flex justify-between text-paper/60"><dt>Shipping</dt><dd className="font-bold text-star">FREE</dd></div>}
-                  <div className="flex items-baseline justify-between border-t border-white/10 pt-2 text-paper">
+                  {reward && reward.kind === 'shipping' && unlocked && <div className="flex justify-between text-ink/60"><dt>Shipping</dt><dd className="font-bold text-save">FREE</dd></div>}
+                  <div className="flex items-baseline justify-between border-t border-black/10 pt-2 text-ink">
                     <dt className="font-semibold">You pay</dt>
                     <dd className="flex items-baseline gap-2.5">
-                      {unlocked && totalSaved > 0 && <span className="bg-gradient-to-r from-star to-[#f0a52a] px-2 py-0.5 text-[10.5px] font-bold text-ink">You save {inr(totalSaved)}</span>}
-                      <span className="font-archivo text-[22px] font-bold tabular-nums text-star">{isFetching && !pricing ? '…' : inr(finalPrice)}</span>
+                      {unlocked && totalSaved > 0 && <span className="bg-save px-2 py-0.5 text-[10.5px] font-bold text-white">You save {inr(totalSaved)}</span>}
+                      <span className="font-archivo text-[22px] font-bold tabular-nums text-sale">{isFetching && !pricing ? '…' : inr(finalPrice)}</span>
                     </dd>
                   </div>
-                  {!unlocked && !isFetching && <p className="pt-1 text-[11.5px] text-paper/80">This selection does not unlock the offer. Try another combination.</p>}
+                  {!unlocked && !isFetching && <p className="pt-1 text-[11.5px] font-semibold text-brand">This selection does not unlock the offer. Try another combination.</p>}
                 </dl>
               ) : (
-                <p className="mb-2.5 text-center text-[12px] text-paper/65">
+                <p className="mb-2.5 text-center text-[12px] text-ink/60">
                   Pick {slots.length - selection.length} more {slots.length - selection.length === 1 ? 'item' : 'items'} to unlock{reward?.name ? ` ${reward.kind === 'free' ? `your free ${reward.name}` : reward.name}` : ' this offer'}.
                 </p>
               )}
@@ -423,12 +423,12 @@ const ComboBuilderSheetInner = ({ combo, onClose, mode = 'builder', cartItems = 
                 type="button"
                 onClick={addCombo}
                 disabled={!unlocked || busy}
-                className="flex h-12 w-full items-center justify-center bg-gradient-to-r from-star via-[#f7b733] to-[#f0a52a] text-[15px] font-bold tracking-tight text-ink shadow-[0_10px_28px_-10px_rgb(var(--gl-star)/0.8)] transition-all hover:brightness-105 disabled:bg-none disabled:bg-white/10 disabled:text-paper/40 disabled:shadow-none"
+                className="flex h-12 w-full items-center justify-center bg-brand text-[15px] font-bold tracking-tight text-white transition-colors hover:bg-brandHi disabled:bg-black/10 disabled:text-ink/40"
               >
                 {busy ? 'Adding…' : reminder ? 'Add & Unlock Offer' : 'Add Selected Combo to Cart'}
               </button>
               {reminder && (
-                <button type="button" onClick={dismiss} className="mt-2 block w-full py-1 text-center text-[12.5px] text-paper/70 underline underline-offset-2 hover:text-paper">No thanks - continue without offer</button>
+                <button type="button" onClick={dismiss} className="mt-2 block w-full py-1 text-center text-[12.5px] text-ink/60 underline underline-offset-2 hover:text-ink">No thanks - continue without offer</button>
               )}
             </footer>
           </>

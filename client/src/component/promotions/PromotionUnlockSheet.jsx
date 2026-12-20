@@ -11,6 +11,10 @@ import { Garland } from "../festive/FestiveLights";
 import GiftClaimList from "./GiftClaimList";
 import { nounOf } from "../../utils/offerName";
 import { useGetProductsQuery } from "../../store/api/productsApi";
+import { useGetCouponOffersQuery } from "../../store/api/userApi";
+import { useAuth } from "../../hooks/useRedux";
+import CouponOffersSection from "../offers/CouponOffersSection";
+import { couponFitsProducts, cartLineProductId } from "../../utils/couponFit";
 
 /**
  * Smart combo/upsell bottom sheet: after a successful cart add,
@@ -74,7 +78,7 @@ const offerBadge = (product) => {
 // `fill`: the card takes its grid cell (3 options shown side by side, no swiping)
 const RecommendationCard = ({ product, onAdd, isAdding, isBusy, isSingle, fill = false, xm = false }) => (xm ? (
   // Christmas: the picture in a small red card (as in the cart's offer box), name and price under it
-  <article className={`h-full min-w-0 shrink-0 ${isSingle ? "flex w-full gap-3" : fill ? "w-full" : "w-[104px]"}`}>
+  <article className={`h-full min-w-0 shrink-0 ${isSingle ? "flex w-full gap-3" : fill ? "w-full" : "w-[104px] md:w-[136px]"}`}>
     <div className={`xmo-rec-frame ${isSingle ? "xmo-rec-single" : ""}`}>
       {offerBadge(product) && <span className="xmo-rec-badge">{offerBadge(product)}</span>}
       {product.image ? <img src={product.image} alt={product.productName} loading="lazy" /> : null}
@@ -89,7 +93,7 @@ const RecommendationCard = ({ product, onAdd, isAdding, isBusy, isSingle, fill =
       </button>
     </div>
     <div className="xmo-rec-text min-w-0 flex-1">
-      <h4 className="truncate" title={product.variantName || product.productName}>{product.variantName || product.productName}</h4>
+      <h4 className="truncate md:line-clamp-2 md:whitespace-normal" title={product.variantName || product.productName}>{product.variantName || product.productName}</h4>
       <p>
         {product.offerPrice != null ? <><b>{inr(product.offerPrice)}</b> <s>{inr(product.price)}</s></> : <b>{product.price != null ? inr(product.price) : "-"}</b>}
       </p>
@@ -133,6 +137,26 @@ const RecommendationCard = ({ product, onAdd, isAdding, isBusy, isSingle, fill =
   </article>
 ));
 
+/** Shown while the offers load, so the sheet opens complete (same shape as the real cards) instead of header-first. */
+const SheetSkeleton = ({ xm }) => (
+  <div aria-hidden="true" className="space-y-3 pt-1">
+    {[0, 1].map((i) => (
+      <div key={i} className={xm ? "xmo-panel" : "rounded-xl border border-hair bg-white p-3 shadow-sm"}>
+        <div className="mb-3 h-4 w-32 animate-pulse rounded bg-black/10 motion-reduce:animate-none" />
+        <div className="grid grid-cols-3 gap-2.5">
+          {[0, 1, 2].map((j) => (
+            <div key={j}>
+              <div className="aspect-square animate-pulse rounded-xl bg-black/10 motion-reduce:animate-none" />
+              <div className="mt-2 h-3 w-4/5 animate-pulse rounded bg-black/10 motion-reduce:animate-none" />
+              <div className="mt-1.5 h-3 w-2/5 animate-pulse rounded bg-black/10 motion-reduce:animate-none" />
+            </div>
+          ))}
+        </div>
+      </div>
+    ))}
+  </div>
+);
+
 const PromotionUnlockSheet = () => {
   // Festive framing only while a campaign is live and the admin left section
   // accents on; otherwise this sheet renders exactly as before.
@@ -153,6 +177,9 @@ const PromotionUnlockSheet = () => {
   const [activePromoId, setActivePromoId] = useState(null);
   // Home offer cards open this same sheet for specific promotions (before anything is in the cart).
   const [externalIds, setExternalIds] = useState(null);
+  // "Offers" | "Coupons": the product page's chips open this same sheet on either tab.
+  const [tab, setTab] = useState("offers");
+  const [viewedProductId, setViewedProductId] = useState(null);
   // "Checkout" tapped (utils/checkoutIntent.js): look at the cart once, show
   // what's left to unlock, then continue to checkout.
   const [checkoutIntent, setCheckoutIntent] = useState(false);
@@ -160,8 +187,11 @@ const PromotionUnlockSheet = () => {
   // read in close(): the Escape handler keeps the close() of an older render
   const checkoutModeRef = useRef(false);
   checkoutModeRef.current = checkoutMode;
-  const { promotions, pricing, isFetching, gifts, ready } = useCartPromotions("cart", null, pendingAdd, Boolean(pendingAdd || activePromoId || checkoutIntent), externalIds);
+  const { promotions, pricing, isFetching, gifts, ready, isError: offersFailed } = useCartPromotions("cart", null, pendingAdd, Boolean(pendingAdd || activePromoId || checkoutIntent), externalIds);
   const [addToCartAPI] = useAddToCartMutation();
+  const { user: authUser, isAuthenticated: signedIn } = useAuth();
+  const { data: couponRes } = useGetCouponOffersQuery(signedIn ? authUser?.userId || "user" : "guest");
+  const couponList = couponRes?.data;
 
   const [visible, setVisible] = useState(false);
   const [addingProductId, setAddingProductId] = useState(null);
@@ -187,6 +217,8 @@ const PromotionUnlockSheet = () => {
       const ids = (e.detail?.promotionIds || []).map(String).filter(Boolean).slice(0, 4);
       if (!ids.length) return;
       autoAddRef.current = Boolean(e.detail?.autoAdd);
+      setTab(e.detail?.tab === "coupons" ? "coupons" : "offers");
+      setViewedProductId(e.detail?.productId ? String(e.detail.productId) : null);
       clearTimeout(closeTimerRef.current);
       setExternalIds(ids);
       setActivePromoId(ids[0]);
@@ -328,6 +360,9 @@ const PromotionUnlockSheet = () => {
       if (next) { setActivePromoId(next.id); return; }
       return; // nothing left: stay open, the shopper continues with the checkout button
     }
+    // Opened on purpose (product-page chips / View all): never close it under the shopper. After an add the
+    // offer can drop out of the list; the sheet then says "Offer applied" / "Nothing to add" with buttons.
+    if (externalIds) return;
     close(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, activePromoId, isFetching, livePromo]);
@@ -413,7 +448,8 @@ const PromotionUnlockSheet = () => {
     }
     // a free gift stays open until the shopper claims it (or closes the sheet); other offers confirm and close
     // never auto-close while the shopper is going through offers at checkout
-    const timer = livePromo.displayType === "free_gift" || checkoutMode ? null : setTimeout(() => close(false), 5000);
+    // (an offers list the shopper opened on purpose also stays: it has Keep shopping / Checkout buttons)
+    const timer = livePromo.displayType === "free_gift" || checkoutMode || externalIds ? null : setTimeout(() => close(false), 5000);
     return () => { cancelled = true; if (timer) clearTimeout(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, livePromo?.applied, livePromo?.rewardTargetPending]);
@@ -433,7 +469,7 @@ const PromotionUnlockSheet = () => {
     setCheckoutMode(false);
     autoAddRef.current = false;
     clearTimeout(closeTimerRef.current);
-    closeTimerRef.current = setTimeout(() => { setActivePromoId(null); setExternalIds(null); }, 300);
+    closeTimerRef.current = setTimeout(() => { setActivePromoId(null); setExternalIds(null); setTab("offers"); setViewedProductId(null); }, 300);
     if (continueToCheckout) navigate("/checkout");
   };
 
@@ -512,6 +548,12 @@ const PromotionUnlockSheet = () => {
   // the free gift has its own claim card; never list it again as an offer row
   // never show a row with nothing to add (an offer that is already complete)
   const rows = rowsAll.filter((p) => p.displayType !== "free_gift" && p.recommendedProducts?.length > 0);
+  // Coupons that work for what the shopper has (or is looking at); shown as a second tab.
+  const couponProductIds = [...new Set([...(cartItems || []).map(cartLineProductId), viewedProductId].filter(Boolean))];
+  const couponCount = (couponList || []).filter((o) => couponFitsProducts(o, couponProductIds)).length;
+  const onCouponsTab = tab === "coupons" && couponCount > 0;
+  // offers still on their way: show placeholders, not an empty sheet that fills in a moment later
+  const loadingOffers = (isFetching || !ready) && !offersFailed && rows.length === 0 && !justUnlocked && !onCouponsTab;
 
   return (
     // Phones: bottom sheet. Desktop (md+): centred dialog - a sheet pinned to
@@ -528,7 +570,7 @@ const PromotionUnlockSheet = () => {
         aria-modal="true"
         aria-labelledby="promotion-sheet-title"
         aria-describedby="promotion-sheet-description"
-        className={`relative flex max-h-[88dvh] min-w-0 w-[100dvw] flex-col overflow-hidden border shadow-2xl sm:w-full sm:max-w-[540px] md:max-w-[480px] md:max-h-[80vh] transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none ${
+        className={`relative flex max-h-[88dvh] min-w-0 w-[100dvw] flex-col overflow-hidden border shadow-2xl sm:w-full sm:max-w-[600px] md:max-w-[780px] lg:max-w-[860px] md:max-h-[86vh] transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none ${
           xm ? "border-[#92071a]/45 bg-paper" : festive && !justUnlocked ? "border-star/60 bg-ink" : festive ? "border-star/60 bg-paper" : "border-hair bg-paper"
         } ${visible ? "translate-y-0 md:opacity-100" : "translate-y-full md:translate-y-4 md:opacity-0"}`}
       >
@@ -597,13 +639,13 @@ const PromotionUnlockSheet = () => {
               <button type="button" onClick={() => close(false)} className="h-11 border border-ink text-sm font-semibold text-ink transition-colors hover:bg-ink hover:text-paper">
                 Keep shopping
               </button>
-              <button type="button" onClick={() => { close(false); setTimeout(() => setCheckoutIntent(true), 300); }} className="h-11 bg-brand text-sm font-bold text-paper transition-colors hover:bg-brandHi">
+              <button type="button" onClick={() => { close(false); navigate("/checkout"); }} className="h-11 bg-brand text-sm font-bold text-paper transition-colors hover:bg-brandHi">
                 Checkout →
               </button>
             </div>
           </div>
         ) : (
-          <div className="un-scroll min-h-0 overflow-y-auto bg-paper px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-4 sm:px-7">
+          <div className={`un-scroll min-h-0 overflow-y-auto px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-4 sm:px-7 ${xm ? "xmo-sheet-body" : "bg-paper"}`}>
             <div
               className={`sticky -top-4 z-30 -mx-5 -mt-4 mb-3 px-5 sm:-mx-7 sm:px-7 ${xm ? "flex min-h-[54px] items-center py-3" : "pb-4 pt-1"} ${festive ? "" : "bg-paper border-b border-hair"}`}
               style={xm ? { background: "#92071a" } : festive ? { background: "radial-gradient(70% 120% at 50% -10%, rgb(var(--gl-brand) / 0.28), transparent 70%), rgb(var(--gl-ink))" } : undefined}
@@ -631,6 +673,56 @@ const PromotionUnlockSheet = () => {
               </div>
             )} */}
 
+            {couponCount > 0 && (
+              <div role="tablist" aria-label="Offers or coupons" className="mb-3 mt-1 flex gap-1 bg-ink/[0.06] p-1">
+                {[["offers", rows.length ? `Offers · ${rows.length}` : "Offers"], ["coupons", `Coupons · ${couponCount}`]].map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    aria-selected={(key === "coupons") === onCouponsTab}
+                    onClick={() => setTab(key)}
+                    className={`h-10 flex-1 text-[13px] font-bold transition-colors ${(key === "coupons") === onCouponsTab ? "bg-brand text-paper" : "text-ink/70 hover:text-ink"}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+            {onCouponsTab ? (
+              <div className="mt-2"><CouponOffersSection variant="sheet" productIds={couponProductIds} /></div>
+            ) : (<>
+            {loadingOffers && <SheetSkeleton xm={xm} />}
+            {/* Nothing left to add (the offer is already applied, or complete): say so, never an empty sheet */}
+            {!loadingOffers && !justUnlocked && rows.length === 0 && (() => {
+              const done = rowsAll.filter((p) => p.applied && p.displayType !== "free_gift");
+              return (
+                <div className={xm ? "xmo-panel mt-1" : "rounded-xl border border-hair bg-white p-4 shadow-sm"} role="status" aria-live="polite">
+                  <p className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.12em] text-save">
+                    <span className="grid h-5 w-5 place-items-center bg-save text-paper" aria-hidden="true"><i className="fa-solid fa-check text-[10px]" /></span>
+                    {done.length ? "Offer applied" : "Nothing to add right now"}
+                  </p>
+                  {done.map((p) => {
+                    const saved = pricing?.savingsByPromotion?.[p.id] || 0;
+                    return (
+                      <div key={p.id} className="mt-2.5">
+                        <p className="text-[15px] font-bold leading-snug text-ink">{p.rewardLabel || p.title}</p>
+                        {p.rewardLabel && p.title && p.title !== p.rewardLabel && <p className="text-[12.5px] text-muted">{p.title}</p>}
+                        {saved > 0 && <p className="mt-0.5 text-[12.5px] font-bold text-save">You saved {inr(saved)}</p>}
+                      </div>
+                    );
+                  })}
+                  {!done.length && <p className="mt-2 text-[13px] text-muted">You already have everything this offer needs.</p>}
+                  <button type="button" onClick={() => { close(false); navigate("/offers"); }} className="mt-3 flex min-h-11 w-full items-center justify-center gap-1.5 border-t border-dashed border-black/15 pt-1 text-[13.5px] font-bold text-brand">
+                    Check other offers <i className="fa-solid fa-chevron-right text-[10px]" aria-hidden="true" />
+                  </button>
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <button type="button" onClick={() => close(false)} className="h-11 border border-ink text-sm font-semibold text-ink transition-colors hover:bg-ink hover:text-paper">Keep shopping</button>
+                    <button type="button" onClick={() => { close(false); navigate("/checkout"); }} className="h-11 bg-brand text-sm font-bold text-paper transition-colors hover:bg-brandHi">Checkout →</button>
+                  </div>
+                </div>
+              );
+            })()}
             {reward && rows.length < 2 && !promo?.rewardTargetPending && (
               <div className="mt-4 flex items-center gap-3 border border-hair bg-surface/60 p-2.5">
                 <div className="h-14 w-14 shrink-0 overflow-hidden bg-paper">
@@ -678,7 +770,21 @@ const PromotionUnlockSheet = () => {
                 <div key={row.id} data-offer-row className={`overflow-hidden ${xm ? "xmo-panel" : "rounded-xl border border-hair bg-white p-3 shadow-sm"} ${rowIndex === 0 || xm ? "mt-3" : "mt-4"}`}>
                   <div className={`${xm ? "mb-2.5 min-h-[28px] items-center" : "mb-3 items-end"} flex justify-between gap-3`}>
                     <div className="min-w-0">
-                      {xm ? (row.title ? <p className="xmo-panel-title">{row.title}</p> : null) : (<>
+                      {xm ? (<>
+                        {row.title ? <p className="xmo-panel-title">{row.title}</p> : null}
+                        {/* what this offer gives and what to do, so "Buy 2 Katana" never stands alone */}
+                        {(() => {
+                          const gives = (row.rewardLabel || "").trim();
+                          const todo = row.applied ? "Applied to your cart" : row.rewardTargetPending ? "Choose your reward item below" : row.progressText || "";
+                          if (!gives && !todo) return null;
+                          return (
+                            <>
+                              {gives && <p className="mt-1 flex items-center gap-1.5 text-[13px] font-extrabold leading-snug text-[#14663a]"><i className="fa-solid fa-gift text-[11px]" aria-hidden="true" />{gives}</p>}
+                              {todo && <p className="mt-0.5 text-[12px] leading-snug text-[#5b1c24]/75">{todo}</p>}
+                            </>
+                          );
+                        })()}
+                      </>) : (<>
                       <p className="truncate text-[10px] font-extrabold uppercase tracking-[0.13em] text-brand">
                         {row.title || "Complete your offer"}
                       </p>
@@ -760,6 +866,7 @@ const PromotionUnlockSheet = () => {
                 </div>
               );
             })}
+            </>)}
             {addError && <p className="mt-3 border border-brand/20 bg-brand/5 px-3 py-2 text-xs font-semibold text-brand" role="alert">{addError}</p>}
             {!xm && <p className={`mt-4 text-center text-[11px] leading-relaxed text-muted`}>Offer applies after eligible items are in your cart. Final total is confirmed at checkout.</p>}
           </div>

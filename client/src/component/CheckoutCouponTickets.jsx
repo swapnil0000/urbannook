@@ -2,25 +2,29 @@ import { useState } from 'react';
 import { useGetAvailableCouponsQuery } from '../store/api/userApi';
 import { useUI } from '../hooks/useRedux';
 import { calcLocalDiscount } from '../utils/couponDiscount';
+import CouponInput from './CouponInput';
 
 const inr = (n) => `₹${Math.round(Number(n) || 0).toLocaleString('en-IN')}`;
 
+// Coupons listed before "Show all": keeps the card short, every coupon is one tap away.
+const COLLAPSED = 2;
+
 // Ticket notches are cut out of the card with a mask, so they show the real page background.
-const NOTCH = 'radial-gradient(circle 7px at 0 50%, #0000 97%, #000) left / 51% 100% no-repeat, radial-gradient(circle 8px at 100% 50%, #0000 97%, #000) right / 51% 100% no-repeat';
+const NOTCH = 'radial-gradient(circle 7px at 100% 50%, #0000 97%, #000) right / 51% 100% no-repeat, linear-gradient(#000, #000) left / 51% 100% no-repeat';
 const ticketMask = { WebkitMask: NOTCH, mask: NOTCH };
 
 /**
- * Coupons for the "How would you like to pay?" screen. Prepaid goes straight to Razorpay Magic, so this is
- * the only place to pick a coupon before paying. Nothing here applies by itself: a coupon is applied only
- * when the shopper taps Apply, and only coupons that work on this cart are listed.
+ * The "Coupons" card on the "How would you like to pay?" screen. Prepaid goes straight to Razorpay Magic, so this
+ * is the only place to pick a coupon before paying: a code box, then the coupons that exist for this cart as
+ * tickets. Nothing applies by itself, only when the shopper taps Apply. A coupon the cart does not qualify for
+ * yet stays visible but locked, with how much more to add.
  */
-const CheckoutCouponTickets = ({ appliedCoupon, discount = 0, cartTotal = 0, isGuest, userId, items, onApplied, onRemove }) => {
+const CheckoutCouponTickets = ({ appliedCoupon, discount = 0, cartTotal = 0, isGuest, userId, items, guestEmail, guestMobile, onApplied, onRemove }) => {
   const { data, isLoading } = useGetAvailableCouponsQuery({ userId, items });
   const { showNotification } = useUI();
   const [applying, setApplying] = useState(null);
+  const [all, setAll] = useState(false);
 
-  // Same list the "Apply Coupon" sheet shows (every admin coupon available to this cart). One that the cart does not
-  // qualify for yet stays visible but locked, with how much more to add — exactly like the sheet's CouponList.
   const coupons = (data?.data || [])
     .map((c) => {
       const shortfall = Math.max(0, (c.minCartValue || 0) - cartTotal);
@@ -57,61 +61,91 @@ const CheckoutCouponTickets = ({ appliedCoupon, discount = 0, cartTotal = 0, isG
     }
   };
 
+  const card = 'mt-4 rounded-2xl border border-gray-200 bg-white p-4';
+
   if (appliedCoupon) {
     return (
-      <div className="mt-3 flex items-center gap-3 border border-emerald-200 bg-emerald-50 px-4 py-3" style={{ borderRadius: 12 }}>
-        <i className="fa-solid fa-circle-check text-emerald-600" aria-hidden="true" />
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-mono text-[13px] font-bold tracking-wider text-ink">{appliedCoupon}</p>
-          <p className="text-[12px] font-semibold text-emerald-700">{discount > 0 ? `You save ${inr(discount)}` : 'Coupon applied'}</p>
+      <section className={card} aria-label="Coupons">
+        <h2 className="text-[17px] font-bold leading-none text-ink">Coupons</h2>
+        <div className="mt-3 flex items-center gap-3 rounded-xl bg-gray-50 px-3.5 py-3">
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border-2 border-emerald-500 text-emerald-600">
+            <i className="fa-solid fa-check text-[12px]" aria-hidden="true" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[15px] font-bold text-ink">{discount > 0 ? `${inr(discount)} saved with ${appliedCoupon}` : `${appliedCoupon} applied`}</p>
+            <p className="text-[12px] text-gray-500">Coupon applied</p>
+          </div>
+          <button type="button" onClick={onRemove} className="min-h-10 px-1 text-[12px] font-extrabold uppercase tracking-wider text-rose-500">Remove</button>
         </div>
-        <button type="button" onClick={onRemove} className="text-[12px] font-bold text-rose-500 underline underline-offset-2">Remove</button>
-      </div>
+      </section>
     );
   }
 
-  if (isLoading || coupons.length === 0) return null;
+  const shown = all ? coupons : coupons.slice(0, COLLAPSED);
 
   return (
-    <div className="mt-3" aria-label="Offers and discounts">
-      <h2 className="mb-2.5 text-[18px] font-semibold leading-none tracking-tight text-ink/80">Offers &amp; Discounts</h2>
-      <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6 gl-hscroll">
-        {coupons.map((c) => {
-          const title = c.discountType === 'PERCENTAGE'
-            ? `${c.discountValue}% off${c.maxDiscountCap ? ` up to ${inr(c.maxDiscountCap)}` : ''}`
-            : `Flat ${inr(c.discountValue)} off`;
-          const desc = !c.eligible
-            ? (c.minCartValue > 0 ? `On orders above ${inr(c.minCartValue)}` : 'Not applicable to this order')
-            : c.minCartValue > 0 ? `On orders above ${inr(c.minCartValue)} · Save ${inr(c.savings)} now` : `Save ${inr(c.savings)} on this order`;
-          return (
-            <button
-              key={c.id || c.code}
-              type="button"
-              onClick={() => apply(c)}
-              disabled={!!applying}
-              style={{ ...ticketMask, background: 'linear-gradient(100deg,#fdf0b4 0%,#fbe68b 55%,#fceda0 100%)' }}
-              className={`relative flex w-[82%] max-w-[330px] shrink-0 snap-start items-center gap-3 overflow-hidden px-5 py-3.5 text-left text-ink sm:w-[300px] ${c.eligible ? 'disabled:opacity-70' : 'opacity-60 grayscale'}`}
-              aria-label={`${title}. Coupon code ${c.code}.${c.eligible ? ' Tap to apply' : " This order doesn't satisfy this coupon"}`}
-            >
-              {/* faint % watermark, like the reference */}
-              <span className="pointer-events-none absolute -right-3 -top-4 select-none text-[84px] font-black leading-none text-white/35" aria-hidden="true">%</span>
-              <svg viewBox="0 0 48 48" className="h-11 w-11 shrink-0" aria-hidden="true">
-                <path d="M24 2l4.6 3.4 5.7-.6 2.2 5.3 5.3 2.2-.6 5.7L45 24l-3.4 4.6.6 5.7-5.3 2.2-2.2 5.3-5.7-.6L24 46l-4.6-3.4-5.7.6-2.2-5.3-5.3-2.2.6-5.7L3 24l3.4-4.6-.6-5.7 5.3-2.2 2.2-5.3 5.7.6L24 2z" fill="#f6d047" />
-                <g stroke="#fff" strokeWidth="2.6" strokeLinecap="round" fill="none"><path d="M17 31L31 17" /></g>
-                <circle cx="18" cy="18" r="2.6" fill="#fff" /><circle cx="30" cy="30" r="2.6" fill="#fff" />
-              </svg>
-              <span className="relative min-w-0 flex-1">
-                <span className="block truncate text-[15.5px] font-bold leading-tight">{title}</span>
-                <span className="mt-0.5 block truncate text-[12px] leading-tight text-ink/60">{desc}</span>
-                <span className="mt-0.5 flex items-center gap-1.5 text-[12px] font-semibold leading-tight">
-                  {applying === c.code ? <><i className="fa-solid fa-spinner fa-spin" aria-hidden="true" /> Applying…</> : c.eligible ? <>Use Coupon Code: {c.code}</> : <>Code: {c.code} · Add {inr(c.shortfall)} more</>}
-                </span>
-              </span>
+    <section className={card} aria-label="Coupons">
+      <h2 className="text-[17px] font-bold leading-none text-ink">Coupons</h2>
+      <CouponInput
+        key="pay-choice-code"
+        appliedCoupon={appliedCoupon}
+        discount={discount}
+        isGuest={isGuest}
+        cartTotal={cartTotal}
+        guestEmail={guestEmail}
+        guestMobile={guestMobile}
+        items={items}
+        onCouponApplied={onApplied}
+        onCouponRemoved={onRemove}
+      />
+
+      {!isLoading && coupons.length > 0 && (
+        <div className="mt-4">
+          <p className="mb-2 text-[13px] font-semibold text-gray-500">Available Coupons</p>
+          <div className="space-y-2.5">
+            {shown.map((c) => {
+              const stub = c.discountType === 'PERCENTAGE' ? `${c.discountValue}% OFF` : `${inr(c.discountValue)} OFF`;
+              const desc = c.discountType === 'PERCENTAGE'
+                ? `${c.discountValue}% off${c.maxDiscountCap ? ` up to ${inr(c.maxDiscountCap)}` : ''}${c.minCartValue > 0 ? ` on orders above ${inr(c.minCartValue)}` : ''}`
+                : `Flat ${inr(c.discountValue)} off${c.minCartValue > 0 ? ` on orders above ${inr(c.minCartValue)}` : ''}`;
+              return (
+                <button
+                  key={c.id || c.code}
+                  type="button"
+                  onClick={() => apply(c)}
+                  disabled={!!applying}
+                  style={ticketMask}
+                  className={`flex w-full items-stretch overflow-hidden border border-brand/30 bg-white text-left ${c.eligible ? 'disabled:opacity-70' : 'opacity-60 grayscale'}`}
+                  aria-label={`${stub}. Coupon code ${c.code}. ${desc}.${c.eligible ? ' Tap to apply' : ` Add ${inr(c.shortfall)} more to use it`}`}
+                >
+                  <span className="flex w-9 shrink-0 items-center justify-center bg-brand text-white">
+                    <span className="whitespace-nowrap text-[11px] font-extrabold tracking-wider" style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>{stub}</span>
+                  </span>
+                  <span className="min-w-0 flex-1 px-3.5 py-2.5">
+                    <span className="flex items-start justify-between gap-2">
+                      <span className="truncate font-mono text-[17px] font-bold leading-tight tracking-wide text-ink">{c.code}</span>
+                      <span className="shrink-0 text-[13px] font-extrabold uppercase tracking-wider text-rose-500">
+                        {applying === c.code ? <i className="fa-solid fa-spinner fa-spin" aria-label="Applying" /> : 'Apply'}
+                      </span>
+                    </span>
+                    <span className="my-1.5 block border-t-2 border-dotted border-gray-300" aria-hidden="true" />
+                    <span className="block text-[13px] leading-snug text-ink">{desc}</span>
+                    {!c.eligible && c.shortfall > 0 && <span className="mt-0.5 block text-[12px] font-semibold text-rose-500">Add {inr(c.shortfall)} more to use this</span>}
+                    {c.eligible && c.savings > 0 && <span className="mt-0.5 block text-[12px] font-semibold text-emerald-600">You save {inr(c.savings)} on this order</span>}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          {coupons.length > COLLAPSED && (
+            <button type="button" onClick={() => setAll((v) => !v)} aria-expanded={all} className="mt-2 flex min-h-11 w-full items-center justify-center gap-1.5 text-[13px] font-bold text-brand">
+              {all ? 'Show fewer' : `Show all ${coupons.length} coupons`}
+              <i className={`fa-solid fa-chevron-down text-[10px] transition-transform ${all ? 'rotate-180' : ''}`} aria-hidden="true" />
             </button>
-          );
-        })}
-      </div>
-    </div>
+          )}
+        </div>
+      )}
+    </section>
   );
 };
 

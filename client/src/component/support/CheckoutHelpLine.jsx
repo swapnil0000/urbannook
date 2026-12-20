@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { track } from "../../utils/analytics";
 import {
+  SUPPORT_CALL_ENABLED,
   SUPPORT_HOURS,
   SUPPORT_PHONE_DISPLAY,
   SUPPORT_TEL_URL,
@@ -22,7 +23,7 @@ import {
  * @param {string}  [placement] where it is shown, for tracking (error_box | cancel_feedback)
  */
 export default function CheckoutHelpLine({ reason, orderId, value, compact = false, placement = "error_box", className = "" }) {
-  const callOpen = isSupportCallOpen();
+  const callOpen = SUPPORT_CALL_ENABLED && isSupportCallOpen();
   const amount = Number(value) > 0 ? ` of ₹${Math.round(Number(value)).toLocaleString("en-IN")}` : "";
   const message = `Hi Urban Nook, I couldn't complete my payment${amount}.${orderId ? ` Order ref: ${orderId}.` : ""} Can you help?`;
   const meta = { reason, placement, order_id: orderId || undefined, value: Number(value) || undefined };
@@ -68,7 +69,7 @@ export default function CheckoutHelpLine({ reason, orderId, value, compact = fal
       </p>
       {buttons}
       <p className="mt-1.5 text-[11px] text-gray-400">
-        {callOpen ? `Calls ${SUPPORT_HOURS}` : `Calls ${SUPPORT_HOURS} - WhatsApp us now and we'll reply.`}
+        {!SUPPORT_CALL_ENABLED ? "WhatsApp us and we'll reply." : callOpen ? `Calls ${SUPPORT_HOURS}` : `Calls ${SUPPORT_HOURS} - WhatsApp us now and we'll reply.`}
       </p>
     </div>
   );

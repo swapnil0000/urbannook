@@ -39,11 +39,12 @@ import { useRetireGiftWrap } from "../hooks/useRetireGiftWrap";
 import { getDeliveryWindow } from "../utils/deliveryEstimate";
 import CheckoutHelpLine from "../component/support/CheckoutHelpLine";
 import SealBadgeCard, { UnderlineAmount } from "../component/promotions/SealBadgeCard";
-import { useGetCheckoutPromotionsQuery, useGetAvailableCouponsQuery } from "../store/api/userApi";
+import { useGetCheckoutPromotionsQuery, useGetAvailableCouponsQuery, useLookupCouponMutation } from "../store/api/userApi";
 import { buildPromotionCartItems } from "../utils/promotionCartItems";
 import useOfferTerms from "../hooks/useOfferTerms";
 import { useShippingDelayNotice, useSiteShippingNotice } from "../hooks/useShippingDelayNotice";
 import { calcLocalDiscount } from "../utils/couponDiscount";
+import { useGuestCouponSync } from "../hooks/useGuestCouponSync";
 import { trackBeginCheckout, trackPurchase, trackAddShippingInfo, trackAddPaymentInfo, trackPaymentFailed, trackPaymentModalDismissed, trackCheckoutStep, trackOrderCreated, trackSelectPaymentMethod, trackDeliveryCheck, trackApplyCoupon, trackRemoveCoupon, getFbCookies, getGaIds, getAnonymousId, getOrderAttribution, cacheAddressForCapi, setMetaAdvancedMatching } from "../utils/analytics";
 
 const CouponList = lazy(() => import("../component/CouponList"));
@@ -371,7 +372,6 @@ const CheckoutPage = () => {
   // attempt, and someone who picked COD once must not be stuck with it for the
   // rest of the session with no way back to paying online.
   const [payChoice, setPayChoice] = useState(null);
-  const [showCodeEntry, setShowCodeEntry] = useState(false); // pay-choice screen: typed coupon code box
   const [showCodSheet, setShowCodSheet] = useState(false); // COD breakdown popup
   // When the user taps "Pay Online" while still on COD, we must first flip to
   // PREPAID and let shipping re-calc settle BEFORE charging - otherwise the
@@ -1117,6 +1117,25 @@ const CheckoutPage = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isGuest, appliedCoupon, cartTotalAmount, offerTerms]);
 
+  // A guest's coupon is priced here, once, when it is applied - the code survives a reload or a trip back to the cart,
+  // its amount does not. Re-check it whenever the cart changes (see useGuestCouponSync): real worth, or removed with a reason.
+  const [lookupGuestCoupon] = useLookupCouponMutation();
+  useGuestCouponSync({
+    enabled: Boolean(isGuest && appliedCoupon && appliedCoupon !== offerTerms.couponCode && cartItemsLength),
+    code: appliedCoupon,
+    cartTotal: cartTotalAmount,
+    items: couponItems,
+    email: guestEmail,
+    mobile: guestMobile,
+    lookup: lookupGuestCoupon,
+    onValid: (discount) => setPricingDetails((prev) => (prev.discount === discount ? prev : { ...prev, discount })),
+    onInvalid: (reason) => {
+      setAppliedCoupon(null);
+      setPricingDetails((prev) => ({ ...prev, discount: 0 }));
+      showNotification(`${appliedCoupon} removed - it ${reason}`, "error");
+    },
+  });
+
   const handleCouponRemoved = async () => {
     try {
       const r = await applyCouponMutation({ couponCode: null, email: userEmail, paymentMethod: quoteMethod, appliedOffers }).unwrap();
@@ -1677,8 +1696,9 @@ const CheckoutPage = () => {
             Expected delivery by {getDeliveryWindow().label}
           </p>
           {siteShipNotice && <p className="mt-1 text-[11px] leading-snug text-gray-400">{siteShipNotice}</p>}
-          {/* unclaimed free gift: claim it right here before paying */}
-          <div className="mt-3 empty:hidden"><GiftClaimList /></div>
+          {/* unclaimed free gift: claim it right here before paying. An already-claimed one is not listed here
+              (it is in the parcel and the order summary), only a gift that still needs the shopper. */}
+          <div className="mt-3 empty:hidden"><GiftClaimList hideClaimed /></div>
 
           {/* ── What it costs so far ───────────────────────────────────── */}
           <div className="mt-3 bg-white rounded-2xl border border-gray-100 p-4">
@@ -1716,7 +1736,7 @@ const CheckoutPage = () => {
           {/* the first checkout screen - the cart-value gift nudge belongs here too */}
           <div className="mt-4 empty:hidden"><CartGiftProgress promotions={checkoutPromotions} /></div>
 
-          {/* Prepaid opens Razorpay Magic straight away, so coupons are picked here. Applied only on tap. */}
+          {/* Prepaid opens Razorpay Magic straight away, so coupons are picked here (code box + tickets). Applied only on tap. */}
           <CheckoutCouponTickets
             appliedCoupon={appliedCoupon}
             discount={pricingDetails.discount}
@@ -1724,33 +1744,11 @@ const CheckoutPage = () => {
             isGuest={isGuest}
             userId={userProfile?.userId}
             items={couponItems}
+            guestEmail={guestEmail.trim()}
+            guestMobile={guestMobile.trim()}
             onApplied={isGuest ? handleGuestCouponApplied : handleCouponApplied}
             onRemove={isGuest ? handleGuestCouponRemoved : handleCouponRemoved}
           />
-
-          {/* typed code: for a code the shopper was given (not listed above). Hidden once a coupon is applied. */}
-          {!appliedCoupon && (
-            <div className="mt-4">
-              {!showCodeEntry ? (
-                <button type="button" onClick={() => setShowCodeEntry(true)} className="text-[13px] font-semibold text-ink underline underline-offset-4 hover:text-brand">
-                  Have a coupon code?
-                </button>
-              ) : (
-                <CouponInput
-                  key="pay-choice-code"
-                  appliedCoupon={appliedCoupon}
-                  discount={pricingDetails.discount}
-                  isGuest={isGuest}
-                  cartTotal={cartTotalAmount}
-                  guestEmail={guestEmail.trim()}
-                  guestMobile={guestMobile.trim()}
-                  items={cartItems.map((i) => ({ productId: i.mongoId || i.id.split(":")[0] }))}
-                  onCouponApplied={isGuest ? handleGuestCouponApplied : handleCouponApplied}
-                  onCouponRemoved={isGuest ? handleGuestCouponRemoved : handleCouponRemoved}
-                />
-              )}
-            </div>
-          )}
 
           {/* ── Something went wrong on the last attempt ───────────────── */}
           {paymentError && (
@@ -1988,9 +1986,9 @@ const CheckoutPage = () => {
       <p className="max-w-5xl mx-auto px-4 sm:px-6 pt-3 flex items-center gap-2 text-[13px] text-ink"><i className="fa-solid fa-truck-fast text-brand" aria-hidden="true" /><span>Expected delivery by <b>{getDeliveryWindow().label}</b></span></p>
       {/* Cart-value free gift still locked ("add ₹X more") - every step, it's the nudge that grows the order */}
       <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-4 empty:hidden"><CartGiftProgress promotions={checkoutPromotions} /></div>
-      {/* Claimed free gifts that will be in the parcel (claiming itself happens in the cart) */}
-      {/* free gifts: claim right here too (not only in the cart) */}
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-4 empty:hidden"><GiftClaimList /></div>
+      {/* free gifts: a gift that still needs the shopper (pick one / claim) shows here; an already-claimed one is
+          not listed again (it is in the parcel and the order summary) */}
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-4 empty:hidden"><GiftClaimList hideClaimed /></div>
       {/* ── Main ───────────────────────────────────────────────────────── */}
       <div className={`max-w-5xl mx-auto px-4 sm:px-6 pt-4 lg:pt-8 lg:pb-14 lg:grid lg:grid-cols-[1fr_360px] lg:gap-10 lg:items-start ${showCodFeeNudge ? "pb-48" : "pb-36"} lg:pb-14`}>
         {/* ── Left: form ───────────────────────────────────────────────── */}
@@ -1998,8 +1996,18 @@ const CheckoutPage = () => {
           {/* ══════════ STEP - CONTACT ════════════════════════════════ */}
           {currentStep === contactStep && (
             <div className="space-y-4 step-fade checkout-sheet">
-              {/* mobile sheet grab handle */}
-              <div className="lg:hidden flex justify-center pt-2 pb-1"><span className="h-1.5 w-11 rounded-full bg-gray-200" /></div>
+              {/* mobile sheet grab handle + a way out: close goes back, same as the "< Cart" link above */}
+              <div className="lg:hidden relative flex justify-center pt-2 pb-1">
+                <span className="h-1.5 w-11 rounded-full bg-gray-200" />
+                <button
+                  type="button"
+                  onClick={() => navigate(-1)}
+                  aria-label="Close and go back"
+                  className="absolute -right-2 -top-1 grid h-11 w-11 place-items-center rounded-full text-gray-500 hover:text-ink"
+                >
+                  <i className="fa-solid fa-xmark text-base" aria-hidden="true" />
+                </button>
+              </div>
               {isGuest && (
                 <button
                   type="button"
