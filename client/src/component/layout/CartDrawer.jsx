@@ -20,6 +20,7 @@ import { groupCartByOffer } from '../../utils/cartOfferGroups';
 import { offerName } from '../../utils/offerName';
 import { useGetProductsQuery } from '../../store/api/productsApi';
 import { requestCheckout } from '../../utils/checkoutIntent';
+import { cartLineProductId } from '../../utils/couponFit';
 import GiftClaimList from '../promotions/GiftClaimList';
 import { CartFall, ChristmasOfferBox, ChristmasOfferStack } from '../festive/christmas/ChristmasOffers';
 import { useChristmasOffers } from '../festive/christmas/useChristmasOffers';
@@ -49,9 +50,11 @@ const CartDrawer = ({ isOpen, onClose }) => {
   const { data: homeCombosRes } = useGetHomeComboOffersQuery();
   const { data: cartProdRes } = useGetProductsQuery({ page: 1, limit: 24 });
   const cartNames = new Map((cartProdRes?.data?.listofPublishedProducts || cartProdRes?.data?.products || []).map((x) => [String(x.productId), x.productName]));
-  const hasLiveCoupons = (couponOffersRes?.data || []).length > 0;
 
   const { items: cartItems, totalAmount, giftWrap: giftWrapSelected } = useSelector((state) => state.cart);
+  // A product-specific coupon only counts when that product is in the cart.
+  const cartProductIds = new Set((cartItems || []).map(cartLineProductId));
+  const hasLiveCoupons = (couponOffersRes?.data || []).some((o) => !o.eligibleProductIds?.length || o.eligibleProductIds.some((id) => cartProductIds.has(String(id))));
   const { isAuthenticated } = useSelector((state) => state.auth);
   const { data: giftWrapOfferRes } = useGetGiftWrapOfferQuery();
   useRetireGiftWrap(); // gift wrap is no longer offered: take an old pick off this cart

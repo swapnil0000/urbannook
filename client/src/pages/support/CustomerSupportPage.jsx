@@ -3,7 +3,7 @@ import { useSubmitContactMutation } from '../../store/api/userApi';
 import { useUI } from '../../hooks/useRedux';
 import CustomSelect from '../../component/CustomSelect';
 import { supportFaqs, subjectOptions } from '../../data/constant';
-import { getSupportWhatsAppUrl, onSupportWhatsAppClick } from '../../utils/contactHelper';
+import { getSupportWhatsAppUrl, onSupportWhatsAppClick, SUPPORT_CALL_ENABLED } from '../../utils/contactHelper';
 
 // Opens our support chat directly (app on phones, WhatsApp Web on desktop) — no wa.me landing page.
 const SUPPORT_CHAT_TEXT = 'Hi Urban Nook! I need help.';
@@ -205,7 +205,8 @@ const CustomerSupportPage = () => {
 
                         {/* Right: Contact Cards (LIGHT BOXES) */}
                         <div className="lg:col-span-4 space-y-4">
-                            {/* Call Support */}
+                            {/* Call Support: hidden while the number is not reachable (SUPPORT_CALL_ENABLED) */}
+                            {SUPPORT_CALL_ENABLED && (
                             <a href="tel:+919124081005" className="block p-6 rounded-2xl bg-surface border border-transparent hover:border-brand/50 hover:shadow-lg transition-all group cursor-pointer shadow-md">
                                 <div className="flex items-start gap-4">
                                     <div className="w-12 h-12 rounded-full bg-brand/10 flex items-center justify-center text-brand group-hover:bg-brand group-hover:text-white transition-all">
@@ -218,6 +219,7 @@ const CustomerSupportPage = () => {
                                     </div>
                                 </div>
                             </a>
+                            )}
 
                             {/* Email Us */}
                             <a href="mailto:urbanadmin@urbannook.in" className="block p-6 rounded-2xl bg-surface border border-transparent hover:border-brand/50 hover:shadow-lg transition-all group cursor-pointer shadow-md">
@@ -241,7 +243,7 @@ const CustomerSupportPage = () => {
                                     </div>
                                     <div>
                                         <h4 className="text-ink font-archivo font-bold text-lg mb-1 group-hover:text-brand transition-colors">Chat on WhatsApp</h4>
-                                        <p className="text-brand font-mono text-sm mb-2 font-bold inline-flex items-center gap-2"><i className="fa-brands fa-whatsapp" aria-hidden="true" />+91 91240 81005</p>
+                                        {SUPPORT_CALL_ENABLED && <p className="text-brand font-mono text-sm mb-2 font-bold inline-flex items-center gap-2"><i className="fa-brands fa-whatsapp" aria-hidden="true" />+91 91240 81005</p>}
                                         <p className="text-xs text-gray-500">Available 24/7</p>
                                     </div>
                                 </div>

@@ -549,3 +549,55 @@ franchise goes in `FRANCHISE_TERMS` in the same file - never a character name,
 that is what brings the one-character-returns-the-franchise bug back. A new
 character in an existing franchise is one keyword in `series.js` and needs
 nothing here.
+
+---
+
+## E. Search-result copy and sitelinks (proposal for the SEO owner, 2026-12-19)
+
+**Nothing here was changed in `index.html` or `prerender.mjs`.** These are suggestions; the SEO owner decides.
+
+### What the competitor result is
+The "Urbano Fashion" result (title, "Limited Time Offers. Under 999 Store…", and four lines such as
+"Buy 2 loose fit Jeans At ₹2299") is a **Google Ads result with sitelink assets**. Those lines are written in
+Google Ads (Assets → Sitelinks, each with a title and two description lines). They are not on their website.
+Organic results can also get sitelinks, but Google picks them by itself: they cannot be written, only encouraged
+(clear top navigation, one page per topic, descriptive titles, enough brand searches).
+
+### 1. Organic: home page title and description (today they are generic)
+Now: `UrbanNook - Modern Lifestyle Store` and a description with a keyword list ("Shop modern, pen stand, 3d printed pen stand, minimal designs…").
+
+Suggested (about 55 / 150 characters, only claims the site already makes):
+- Title: `UrbanNook | Anime Katanas, LED Lamps & Desk Decor, Made in India`
+- Description: `3D-printed anime katanas, brake caliper lamps, display stands and desk decor. Made in India, partial COD, free replacement if it arrives damaged.`
+
+Same idea for the main categories (one unique title and description each, built from the real products):
+- Katanas: `Anime Katanas: Wooden & LED, With Display Stands | UrbanNook`
+- Lamps: `Brake Caliper Lamps & 3D-Printed Desk Lamps | UrbanNook`
+- Stands and decor: `Katana Display Stands, Pen Stands & Desk Decor | UrbanNook`
+
+### 2. Google Ads sitelinks (do in the Ads account; the copy is ready)
+| Title (max 25) | Line 1 (max 35) | Line 2 (max 35) | Final URL |
+|---|---|---|---|
+| Anime Katana Collection | Wooden and LED katanas | Gift-ready, ships across India | /products/<katana id> |
+| Brake Caliper Lamps | BMW, Porsche, Ferrari, Lamborghini | Desk lamps made in India | /products/<lamp id> |
+| Katana Display Stands | Wall mount and floor stands | Show your katana properly | /products/<stand id> |
+| Christmas Gift Offers | Combos and free gifts | Live until Christmas | /offers |
+| Partial COD Available | Pay a small part now | Rest on delivery | /products |
+| Free Replacement | If it arrives damaged | 100% happiness promise | /return-policy |
+
+Check each claim against the live site before submitting (prices, "free gift" conditions, end date of the sale).
+
+### 3. Things that help organic sitelinks and rich results (for information)
+- Header and footer links to About, Contact, Track Order, Offers, each category: already present; keep their link text short and plain.
+- `Organization` JSON-LD: add `sameAs` (Instagram, YouTube) and a contact point; `BreadcrumbList` on category and product pages.
+- Google Merchant Center (account already exists): a clean product feed shows price, shipping and availability under the result; the free-shipping threshold and delivery time belong there too.
+- Brand searches ("urbannook") grow with Instagram and YouTube reach; sitelinks usually appear only after that.
+
+## 2026-12-20 - Support phone number removed from the site (storefront)
+
+The support number (+91 91240 81005) is not reachable right now, so it is no longer shown or offered to shoppers.
+
+- **Storefront:** no "Call" button on the checkout help line, no phone card on the Contact and Customer Support pages. One switch brings it all back: `SUPPORT_CALL_ENABLED` in `client/src/utils/contactHelper.js`.
+- **`client/index.html` (structured data) - SEO owner, please review:** the Organization's `"telephone"` and the `ContactPoint` `"telephone"` were removed; the ContactPoint now carries the email (`urbanadmin@urbannook.in`) instead, which schema.org accepts. Put the phone back in both places when the number is live again.
+- **Not touched:** WhatsApp links (support chat and the PDP "Chat on WhatsApp") stay; WhatsApp messaging runs through Gupshup.
+- Also check any Google Business Profile / Merchant Center phone for the same number.

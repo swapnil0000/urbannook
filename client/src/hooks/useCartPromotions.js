@@ -24,7 +24,7 @@ export function useCartPromotions(placement = "cart", couponCode = null, addedIt
   const payloadItems = buildPromotionCartItems(items);
 
   const skip = !enabled || (payloadItems.length === 0 && !previewPromotionIds?.length);
-  const { currentData, isFetching } = useGetCartPromotionsQuery(
+  const { currentData, isFetching, isError } = useGetCartPromotionsQuery(
     { items: payloadItems, subtotal: Number(totalAmount) || 0, placement, couponCode: couponCode || undefined, addedItem: addedItem || undefined, previewPromotionIds: previewPromotionIds || undefined, claimedGifts, appliedOffers },
     { skip },
   );
@@ -36,6 +36,8 @@ export function useCartPromotions(placement = "cart", couponCode = null, addedIt
     gifts: currentData?.data?.gifts || [],
     invalidGiftClaims: currentData?.data?.invalidGiftClaims || [],
     isFetching,
+    // the request failed (no answer is coming): callers must not wait on `ready`
+    isError,
     // true once the answer for the current cart is in (or there is nothing to ask)
     ready: (skip && enabled) || (Boolean(currentData) && !isFetching),
   };

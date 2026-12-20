@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useGetCouponOffersQuery } from '../../store/api/userApi';
 import { useAuth } from '../../hooks/useRedux';
 import CouponRevealModal from './CouponRevealModal';
+import { couponFitsProducts } from '../../utils/couponFit';
 
 // Ticket notches are cut out of the card itself with a mask, so they show the
 // real page background in light and dark — no colour is hard-coded.
@@ -43,7 +44,7 @@ const DiscountMark = () => (
 const StripCard = ({ offer, onOpen }) => {
   const headline = offer.discountType === 'PERCENTAGE' ? `${offer.discountValue}% OFF` : `${inrFmt(offer.discountValue)} OFF`;
   const detail = [
-    offer.minCartValue > 0 ? `On orders above ${inrFmt(offer.minCartValue)}` : 'On all orders',
+    offer.appliesTo?.length ? `On ${offer.appliesTo.join(', ')}` : offer.minCartValue > 0 ? `On orders above ${inrFmt(offer.minCartValue)}` : 'On all orders',
     offer.discountType === 'PERCENTAGE' && offer.maxDiscountCap ? `up to ${inrFmt(offer.maxDiscountCap)}` : '',
   ].filter(Boolean).join(' · ');
   return (
@@ -89,7 +90,7 @@ const OfferCard = ({ offer, onOpen, light = false }) => (
     <Seal />
     <span className="min-w-0 flex-1">
       <span className={`block font-archivo text-[18px] sm:text-[20px] leading-tight tracking-tight truncate ${light ? 'font-bold' : 'font-extrabold'}`}>{offer.headline}</span>
-      <span className={`block mt-0.5 text-[12.5px] leading-snug line-clamp-2 ${light ? 'text-muted' : 'text-paper/70'}`}>{offer.summary}</span>
+      <span className={`block mt-0.5 text-[12.5px] leading-snug line-clamp-2 ${light ? 'text-muted' : 'text-paper/70'}`}>{offer.appliesTo?.length ? `Applies on ${offer.appliesTo.join(', ')}` : offer.summary}</span>
       <span className="mt-1.5 flex items-center gap-2">
         <span className={`gl-lbl text-[10px] whitespace-nowrap underline underline-offset-2 ${light ? 'text-brand decoration-brand/40' : 'text-star decoration-star/50'}`}>T&amp;C Apply</span>
         <span className={`gl-lbl text-[10px] whitespace-nowrap hidden min-[420px]:inline lg:hidden xl:inline ${light ? 'text-muted' : 'text-paper/50'}`}>· Reveal code</span>
@@ -104,31 +105,24 @@ const OfferCard = ({ offer, onOpen, light = false }) => (
  * admin configured. Codes are NOT in this list; the modal reveals one only
  * after the customer's mobile number is verified (enforced by the server).
  */
-const CouponOffersSection = ({ variant = 'section' }) => {
+const CouponOffersSection = ({ variant = 'section', productIds }) => {
   const { user, isAuthenticated } = useAuth();
   const { data } = useGetCouponOffersQuery(isAuthenticated ? user?.userId || 'user' : 'guest');
   const [active, setActive] = useState(null);
   const [all, setAll] = useState(false);
 
-  const offers = data?.data || [];
+  // Product-specific coupons only where they work: in the offers sheet, when one of their products is in the
+  // cart or being viewed (the product page's own coupon chips are in ProductOffers).
+  const scope = variant === 'sheet' ? productIds || [] : null;
+  const offers = (data?.data || []).filter((o) => !scope || couponFitsProducts(o, scope));
   if (!offers.length) return null;
 
-  // Product page, under the buy buttons: two light tickets, the rest on demand.
-  if (variant === 'pdp') {
-    const shown = all ? offers : offers.slice(0, 2);
+  // Inside the offers bottom sheet: every applicable coupon as a light ticket.
+  if (variant === 'sheet') {
     return (
-      <div className="mt-4" aria-label="Coupons">
-        <div className="mb-2 flex items-center justify-between gap-3">
-          <p className="gl-lbl flex items-center gap-1.5 text-[11px] text-ink"><span className="text-brand" aria-hidden="true">✦</span> {offers.length === 1 ? 'Coupon available' : `${offers.length} coupons available`}</p>
-          {offers.length > 2 && (
-            <button type="button" onClick={() => setAll((v) => !v)} aria-expanded={all} className="gl-lbl text-[10px] text-brand underline-offset-4 hover:underline">
-              {all ? 'Show fewer' : 'See all'}
-            </button>
-          )}
-        </div>
-        <div className="space-y-2">
-          {shown.map((o) => <OfferCard key={o.id} offer={o} onOpen={setActive} light />)}
-        </div>
+      <div className="space-y-2.5" aria-label="Coupons">
+        {offers.map((o) => <OfferCard key={o.id} offer={o} onOpen={setActive} light />)}
+        <p className="pt-1 text-center text-[11px] leading-relaxed text-muted">One coupon per order. Tap a coupon to get its code.</p>
         {active && <CouponRevealModal offer={active} onClose={() => setActive(null)} />}
       </div>
     );

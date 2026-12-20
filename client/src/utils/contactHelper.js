@@ -6,6 +6,9 @@ export const SUPPORT_WHATSAPP = "919124081005";
 export const SUPPORT_PHONE_DISPLAY = "+91 91240 81005";
 export const SUPPORT_HOURS = "Mon-Sat, 9am - 7pm";
 export const SUPPORT_TEL_URL = `tel:+${SUPPORT_WHATSAPP}`;
+// The support number is not reachable right now, so it is not shown anywhere (no "Call" button, no number
+// on the Contact / Support pages). Set to true to bring the number and the call links back.
+export const SUPPORT_CALL_ENABLED = false;
 
 /**
  * Whether someone is there to pick up a call right now — SUPPORT_HOURS in IST

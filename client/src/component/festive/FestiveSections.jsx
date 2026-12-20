@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import ComboOfferSection from '../ComboOfferSection';
 import FestiveCountdown from './FestiveCountdown';
@@ -9,6 +9,7 @@ import { afterPageLoad } from './christmas/afterLoad';
 
 // ~400 KB of artwork: only fetched while a Christmas campaign shows it.
 // (fetched only after the page has loaded, and its place is held meanwhile so nothing jumps when it arrives)
+const ComboBuilderSheet = lazy(() => import('../ComboBuilderSheet'));
 const ChristmasBox = lazy(() => afterPageLoad().then(() => import('./christmas/campaign/ChristmasCampaign')).then((m) => ({ default: m.ChristmasBox })));
 const BoxPlaceholder = ({ tall }) => (
   <div className="mx-auto w-full max-w-[520px] px-2 py-[16px] md:max-w-[960px] md:px-[13px]" aria-hidden="true">
@@ -85,7 +86,8 @@ const GiftingSection = ({ section }) => {
  */
 const FestiveSections = ({ lead }) => {
   const { active, sections, page, themeKey, can } = useSiteCampaign();
-  const cards = useChristmasCards(); // the live offers, as the cards of the Christmas box
+  const [openCombo, setOpenCombo] = useState(null); // the offer whose chooser sheet is open (home Christmas box)
+  const cards = useChristmasCards({ onOpen: setOpenCombo }); // the live offers, as the cards of the Christmas box
   const navigate = useNavigate();
   // Christmas draws its own box in the slot of the sale header + combo offers.
   const christmasBox = active && page === 'home' && themeKey === 'christmas' && can('sectionAccents');
@@ -93,7 +95,14 @@ const FestiveSections = ({ lead }) => {
   // Combo Offers always renders under one key, so it stays mounted when the campaign answer arrives late.
   const comboAt = list.findIndex((x) => x.type === 'combos');
   // The box stands alone: no "Gift Picks" (or any other admin section) under it.
-  if (christmasBox) return <Suspense fallback={<BoxPlaceholder tall={cards.length > 0} />}><ChristmasBox cards={cards} onSanta={() => navigate('/offers')} /></Suspense>;
+  if (christmasBox) {
+    return (
+      <>
+        <Suspense fallback={<BoxPlaceholder tall={cards.length > 0} />}><ChristmasBox cards={cards} onSanta={() => navigate('/offers')} /></Suspense>
+        {openCombo && <Suspense fallback={null}><ComboBuilderSheet combo={openCombo} onClose={() => setOpenCombo(null)} /></Suspense>}
+      </>
+    );
+  }
   const offers = (props) => <ComboOfferSection key="combos" {...props} />;
   const items = list.map((s, i) => (s.type === 'combos'
     ? offers({ title: s.title, subtitle: s.subtitle, lead: i === comboAt ? lead : undefined })

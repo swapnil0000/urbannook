@@ -39,7 +39,6 @@ import FreeShippingStrip from '../../component/FreeShippingStrip';
 import OfferProgress from '../../component/festive/OfferProgress';
 import { compressImage } from '../../utils/compressImage';
 import ProductOffers from '../../component/offers/ProductOffers';
-import CouponOffersSection from '../../component/offers/CouponOffersSection';
 import { requestCheckout } from '../../utils/checkoutIntent';
 import { useCartPromotions } from '../../hooks/useCartPromotions';
 import { PdpSaleTag } from '../../component/festive/SaleTag';
@@ -976,7 +975,7 @@ const ProductDetailPage = () => {
   const purchaseOffers = <>
     {sections.offers && <SaleDealBox className="mt-4" />}
     <div id="pdp-offers" className="scroll-mt-24" />
-    {sections.offers && <ProductOffers productId={productId} className="mt-3" compact cartTotal={cartTotal} appliedIds={appliedOfferIds} cartPromotions={cartPromotions} onApply={isOutOfStock ? undefined : handleApplyOffer} disabled={isAdding} />}
+    {(sections.offers || sections.coupons) && <ProductOffers productId={productId} className="mt-3" showOffers={sections.offers} showCoupons={sections.coupons} cartTotal={cartTotal} appliedIds={appliedOfferIds} cartPromotions={cartPromotions} onApply={isOutOfStock ? undefined : handleApplyOffer} disabled={isAdding} />}
   </>;
 
   return (
@@ -1165,7 +1164,7 @@ const ProductDetailPage = () => {
               {sections.deliveryOffer && !isOutOfStock && <OfferProgress location="product" className="mt-3" fallback={<FreeShippingStrip cartTotal={cartTotal} variant="compact" className="mt-3" />} />}
 
               {/* Coupons (guest list is server-rendered; see entry-server.jsx) */}
-              {sections.coupons && <CouponOffersSection variant="pdp" />}
+              
 
               {sections.questions && <ProductQuestions productName={product.productName} variantName={selectedVariant} url={shareUrl} className="pdp-purchase-help mt-4" />}
 

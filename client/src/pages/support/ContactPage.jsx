@@ -4,6 +4,7 @@ import { useUI } from '../../hooks/useRedux';
 import useFormValidation from '../../hooks/useFormValidation';
 import SEOHead from '../../component/SEOHead';
 import { contactInfo, contactPageFaqs } from '../../data/constant';
+import { SUPPORT_CALL_ENABLED } from '../../utils/contactHelper';
 
 const AccordionItem = ({ question, answer, isOpen, onClick }) => (
   <div className="border-b border-hair">
@@ -60,8 +61,9 @@ const ContactPage = () => {
 
       {/* contact info */}
       <section className="max-w-[1280px] mx-auto px-5 pb-4">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {contactInfo.map((item) => (
+        <div className={`grid grid-cols-1 gap-4 ${SUPPORT_CALL_ENABLED ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
+          {/* the phone number card is hidden while the number is not reachable (SUPPORT_CALL_ENABLED) */}
+          {contactInfo.filter((item) => SUPPORT_CALL_ENABLED || item.id !== 1).map((item) => (
             <div key={item.id} className="border border-hair rounded-2xl p-6 hover:border-brand transition-colors">
               <div className="w-11 h-11 rounded-full bg-brand/10 text-brand grid place-items-center mb-4"><i className={item.icon}></i></div>
               <p className="gl-lbl text-[10px] text-muted mb-1">{item.title}</p>
