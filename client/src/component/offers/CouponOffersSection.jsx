@@ -44,7 +44,7 @@ const DiscountMark = () => (
 const StripCard = ({ offer, onOpen }) => {
   const headline = offer.discountType === 'PERCENTAGE' ? `${offer.discountValue}% OFF` : `${inrFmt(offer.discountValue)} OFF`;
   const detail = [
-    offer.minCartValue > 0 ? `On orders above ${inrFmt(offer.minCartValue)}` : 'On all orders',
+    offer.appliesTo?.length ? `On ${offer.appliesTo.join(', ')}` : offer.minCartValue > 0 ? `On orders above ${inrFmt(offer.minCartValue)}` : 'On all orders',
     offer.discountType === 'PERCENTAGE' && offer.maxDiscountCap ? `up to ${inrFmt(offer.maxDiscountCap)}` : '',
   ].filter(Boolean).join(' · ');
   return (
@@ -90,7 +90,7 @@ const OfferCard = ({ offer, onOpen, light = false }) => (
     <Seal />
     <span className="min-w-0 flex-1">
       <span className={`block font-archivo text-[18px] sm:text-[20px] leading-tight tracking-tight truncate ${light ? 'font-bold' : 'font-extrabold'}`}>{offer.headline}</span>
-      <span className={`block mt-0.5 text-[12.5px] leading-snug line-clamp-2 ${light ? 'text-muted' : 'text-paper/70'}`}>{offer.summary}</span>
+      <span className={`block mt-0.5 text-[12.5px] leading-snug line-clamp-2 ${light ? 'text-muted' : 'text-paper/70'}`}>{offer.appliesTo?.length ? `Applies on ${offer.appliesTo.join(', ')}` : offer.summary}</span>
       <span className="mt-1.5 flex items-center gap-2">
         <span className={`gl-lbl text-[10px] whitespace-nowrap underline underline-offset-2 ${light ? 'text-brand decoration-brand/40' : 'text-star decoration-star/50'}`}>T&amp;C Apply</span>
         <span className={`gl-lbl text-[10px] whitespace-nowrap hidden min-[420px]:inline lg:hidden xl:inline ${light ? 'text-muted' : 'text-paper/50'}`}>· Reveal code</span>
@@ -105,7 +105,13 @@ const OfferCard = ({ offer, onOpen, light = false }) => (
  * admin configured. Codes are NOT in this list; the modal reveals one only
  * after the customer's mobile number is verified (enforced by the server).
  */
-const CouponOffersSection = ({ variant = 'section' }) => {
+/** A coupon with eligible products only applies to those; none listed = every product. */
+export const couponFitsProduct = (offer, productId) => {
+  const ids = offer.eligibleProductIds || [];
+  return !ids.length || (productId != null && ids.includes(String(productId)));
+};
+
+const CouponOffersSection = ({ variant = 'section', productId }) => {
   const { user, isAuthenticated } = useAuth();
   const { data } = useGetCouponOffersQuery(isAuthenticated ? user?.userId || 'user' : 'guest');
   const [active, setActive] = useState(null);
@@ -113,7 +119,8 @@ const CouponOffersSection = ({ variant = 'section' }) => {
   const { themeKey } = useSiteCampaign();
   const copy = THEME_COPY[themeKey] || {};
 
-  const offers = data?.data || [];
+  // On a product page, only coupons that actually work on THIS product.
+  const offers = (data?.data || []).filter((o) => variant !== 'pdp' || couponFitsProduct(o, productId));
   if (!offers.length) return null;
 
   // Product page, under the buy buttons: two light tickets, the rest on demand.

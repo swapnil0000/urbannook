@@ -1135,7 +1135,7 @@ const ProductDetailPage = () => {
               {sections.deliveryOffer && !isOutOfStock && <OfferProgress location="product" className="mt-3" fallback={<FreeShippingStrip cartTotal={cartTotal} variant="compact" className="mt-3" />} />}
 
               {/* Coupons (guest list is server-rendered; see entry-server.jsx) */}
-              {sections.coupons && <CouponOffersSection variant="pdp" />}
+              {sections.coupons && <CouponOffersSection variant="pdp" productId={productId} />}
 
               {sections.questions && <ProductQuestions productName={product.productName} variantName={selectedVariant} url={shareUrl} className="pdp-purchase-help mt-4" />}
 
