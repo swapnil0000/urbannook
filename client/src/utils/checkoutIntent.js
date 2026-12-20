@@ -1,21 +1,15 @@
-// Every "Checkout" button goes through here. PromotionUnlockSheet (mounted at
-// the app root) checks the cart for an offer that is one step away or a free
-// gift not yet claimed, and shows it once with "Continue to checkout";
-// otherwise it goes straight to /checkout. The cart is the source of truth,
-// so it doesn't matter where or when the items were added.
+// Every "Checkout" button goes through here, and it goes straight to /checkout:
+// no offers sheet in between. Offers and coupons are browsed on purpose, from the
+// product page chips ("View all" / "+N more"), which open PromotionUnlockSheet.
 //
 // `beforeGo` runs just before the move (the cart drawer closes itself there).
-// A Christmas campaign can register window.__unCheckoutFx(go): it plays Santa's
-// flight and calls `go` when it lands, so the checkout opens as the sleigh
-// leaves. Nothing registered (no campaign) = it goes at once, exactly as before.
+// window.__unCheckoutFx(go), if something registers it, may delay `go` for an effect.
+// Nothing registers it now (the Santa flight made checkout wait seconds and janked
+// low-end phones), so checkout goes at once.
 export const requestCheckout = (navigate, beforeGo) => {
   const go = () => {
     if (typeof beforeGo === 'function') beforeGo();
-    if (typeof window !== 'undefined' && window.__unOfferSheetReady) {
-      window.dispatchEvent(new CustomEvent('un:checkout-intent'));
-    } else {
-      navigate('/checkout');
-    }
+    navigate('/checkout');
   };
   const fx = typeof window !== 'undefined' ? window.__unCheckoutFx : null;
   if (typeof fx === 'function') fx(go); else go();

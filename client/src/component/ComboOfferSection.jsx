@@ -51,8 +51,8 @@ const GiftIcon = () => (
   </svg>
 );
 
-const Arrow = () => (
-  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+const Arrow = ({ className = 'h-5 w-5' }) => (
+  <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
 );
 
 // Brass hanging diya: chains, glowing flame, engraved bowl. Sways from its hook.
@@ -156,38 +156,39 @@ export const OfferCard = ({ combo, festive, priceLabel, onAdded, variant = 'card
     navigate(`/products/${first?.productId}`);
   };
 
-  // Offers page: a dense dark row (small photo, name, price, button) so many offers fit one screen
+  // Offers page: a dense light row (small photo, name, price, button) so many offers fit one screen
   if (variant === 'row') {
     const photo = first?.image || (combo.mysteryGift ? combo.rewardImage : null) || combo.productImage || combo.choices?.[0]?.cards?.[0]?.image || combo.builder?.combos?.[0]?.reward?.image || combo.bannerImage || '/assets/logo.webp';
     return (
-      <article className="group relative flex h-full gap-3 border border-white/15 bg-[#1f1b18] p-2.5 text-paper sm:gap-4 sm:p-3">
-        <button type="button" onClick={viewOffer} className="relative block aspect-square w-[92px] shrink-0 self-start overflow-hidden bg-white focus-visible:outline-none sm:w-[112px]" aria-label={`View ${combo.title}`}>
+      <article className="group relative flex h-full gap-3 bg-white p-3 text-ink shadow-[0_1px_2px_rgba(91,28,36,0.06),0_8px_18px_-10px_rgba(91,28,36,0.22)] sm:gap-4">
+        <button type="button" onClick={viewOffer} className="relative block aspect-square w-[92px] shrink-0 self-start overflow-hidden bg-[#f6efe6] focus-visible:outline-none sm:w-[112px]" aria-label={`View ${combo.title}`}>
           <img src={photo} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" onError={(e) => { e.currentTarget.src = '/assets/logo.webp'; }} />
           {second && !isReward && (
-            <span className="absolute bottom-1 right-1 aspect-square w-[38%] overflow-hidden border-2 border-paper bg-white shadow">
+            <span className="absolute bottom-1 right-1 aspect-square w-[38%] overflow-hidden border-2 border-white bg-white shadow">
               <img src={second.image || '/assets/logo.webp'} alt="" loading="lazy" className="h-full w-full object-cover" onError={(e) => { e.currentTarget.src = '/assets/logo.webp'; }} />
             </span>
           )}
         </button>
         <div className="flex min-w-0 flex-1 flex-col">
-          <p className="gl-lbl flex items-center gap-1 text-[9.5px] leading-none text-star"><span aria-hidden="true">✦</span> {badge}</p>
-          <h3 className="mt-1.5 font-archivo text-[15px] font-bold leading-[1.25] tracking-tight text-paper line-clamp-2 sm:text-[16px]" title={combo.title}>{combo.title}</h3>
+          <p className="gl-lbl flex items-center gap-1 text-[9.5px] leading-none text-brand"><span aria-hidden="true">✦</span> {badge}</p>
+          <h3 className="mt-1.5 font-archivo text-[15px] font-bold leading-[1.25] tracking-tight text-ink line-clamp-2 sm:text-[16px]" title={combo.title}>{combo.title}</h3>
           <div className="mt-auto flex items-end justify-between gap-2 pt-2">
             <div className="min-w-0">
               {isReward ? (
                 <>
-                  <p className="whitespace-nowrap text-[10.5px] leading-none text-paper/60">With your order</p>
-                  <p className="mt-1 flex items-baseline gap-1.5"><span className="font-archivo text-[20px] font-bold leading-none text-star">FREE</span>{combo.rewardValue > 0 && <span className="whitespace-nowrap text-[11px] font-medium leading-none text-paper/70">worth {inr(combo.rewardValue)}</span>}</p>
+                  <p className="whitespace-nowrap text-[10.5px] leading-none text-muted">With your order</p>
+                  {/* a small FREE tag, not a headline: the title already says what you get */}
+                  <p className="mt-1.5 flex items-center gap-1.5"><span className="bg-sale px-2 py-[3px] font-archivo text-[11.5px] font-extrabold leading-none tracking-wide text-white">FREE</span>{combo.rewardValue > 0 && <span className="whitespace-nowrap text-[11px] font-medium leading-none text-muted">worth {inr(combo.rewardValue)}</span>}</p>
                 </>
               ) : (
                 <>
-                  <p className="text-[10.5px] leading-none text-paper/60">MRP <span className="line-through">{inr(combo.mrp)}</span></p>
-                  <p className="mt-1 flex items-baseline gap-1.5"><span className="font-archivo text-[20px] font-bold leading-none text-star">{inr(combo.price)}</span><span className="max-w-[90px] truncate bg-save px-1.5 py-[3px] text-[10.5px] font-semibold leading-none text-white">{tag}</span></p>
+                  <p className="text-[10.5px] leading-none text-muted">MRP <span className="line-through">{inr(combo.mrp)}</span></p>
+                  <p className="mt-1 flex items-baseline gap-1.5"><span className="font-archivo text-[17px] font-bold leading-none text-sale">{inr(combo.price)}</span><span className="max-w-[90px] truncate bg-save px-1.5 py-[3px] text-[10.5px] font-semibold leading-none text-white">{tag}</span></p>
                 </>
               )}
             </div>
-            <button type="button" onClick={onCta} className={`flex h-9 shrink-0 items-center justify-center gap-1 px-3 text-[13px] font-semibold transition-colors ${added ? 'border-2 border-paper bg-transparent text-paper' : 'bg-brand text-white hover:bg-brandHi'}`}>
-              {added ? 'Added ✓' : <>{cta} <Arrow /></>}
+            <button type="button" onClick={onCta} className={`flex h-8 shrink-0 items-center justify-center gap-1 px-2.5 text-[12px] font-semibold transition-colors ${added ? 'border-2 border-ink bg-transparent text-ink' : 'bg-brand text-white hover:bg-brandHi'}`}>
+              {added ? 'Added ✓' : <>{cta} <Arrow className="h-4 w-4" /></>}
             </button>
           </div>
         </div>

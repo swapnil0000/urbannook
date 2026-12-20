@@ -62,8 +62,10 @@ const VariantChoices = ({ options, value, onChange }) => (
  * Paid products are separate cart items and are never touched by any of this.
  *
  * @param {boolean} [readOnly] checkout summary: show claimed gifts only, no actions
+ * @param {boolean} [hideClaimed] don't list gifts that are already claimed (their "Free gift applied" line);
+ *   auto-claiming and the cards that need the shopper (pick one, out of stock) still work
  */
-const GiftClaimList = ({ className = '', readOnly = false }) => {
+const GiftClaimList = ({ className = '', readOnly = false, hideClaimed = false }) => {
   const christmas = useChristmasOffers(); // Christmas: the claim card is drawn as a "Christmas offers" box
   const { celebrate } = useChristmasEffects(); // Christmas only: confetti and a bell from the Claim button
   const { claimable, claimed, claim, unclaim, isFetching } = useGiftClaims();
@@ -94,11 +96,11 @@ const GiftClaimList = ({ className = '', readOnly = false }) => {
   // cards still to be shown: a pick-one gift, an unavailable one, one the shopper removed, or one the
   // server did not take after we claimed it. A gift being claimed right now shows nothing (no flash).
   const cards = claimable.filter((g) => !autoClaimable(g) || (attempted.has(giftKey(g)) && !isFetching));
-  if (!claimed.length && (readOnly || !cards.length)) return null;
+  if ((!claimed.length || hideClaimed) && (readOnly || !cards.length)) return null;
 
   return (
     <div className={`space-y-2 ${className}`} aria-label="Free gifts">
-      {christmas && claimed.map((g) => (
+      {christmas && !hideClaimed && claimed.map((g) => (
         <div key={g.key} className="xmo-line xmo-line-claimed">
           {g.image ? <span className="xmo-line-thumb"><img src={g.image} alt="" /></span> : <GiftIcon />}
           <span className="xmo-line-name" title={g.name}>
@@ -111,7 +113,7 @@ const GiftClaimList = ({ className = '', readOnly = false }) => {
         </div>
       ))}
 
-      {!christmas && claimed.map((g) => (
+      {!christmas && !hideClaimed && claimed.map((g) => (
         <div key={g.key} className="flex items-center gap-3 border border-star/60 bg-gradient-to-r from-star/15 to-white p-2.5">
           <GiftThumb image={g.image} />
           <div className="min-w-0 flex-1">

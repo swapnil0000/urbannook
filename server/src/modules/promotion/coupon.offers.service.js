@@ -121,7 +121,11 @@ const getCouponOffersService = async ({ userId } = {}) => {
         validUntil: c.validUntil || null,
         membersOnly: c.audience === "MEMBERS_ONLY",
         terms: buildTerms(c, eligible),
-        // deliberately NO code, notes or eligible ids here
+        // Product restriction (empty = any product). Ids and names are public
+        // catalogue data; the storefront uses them to show a product-specific
+        // coupon only on that product. Deliberately NO code or notes here.
+        eligibleProductIds: c.eligibleProductIds || [],
+        appliesTo: eligible.slice(0, 2),
       };
     });
 

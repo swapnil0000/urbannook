@@ -175,20 +175,22 @@ const CouponInput = ({ appliedCoupon, discount, onCouponApplied, onCouponRemoved
 
       {!appliedCoupon ? (
         <div className="space-y-3">
-          <div className="flex gap-2">
+          {/* one bordered box with APPLY inside it (the coupon reference), not an input plus a separate button */}
+          <div className="flex items-center rounded-xl border-2 border-gray-400 bg-white pl-4 pr-1.5 transition-all focus-within:border-brand focus-within:ring-1 focus-within:ring-brand/30">
             <input
               type="text"
               value={couponCode}
               onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
               onKeyDown={handleKeyPress}
-              placeholder="Enter coupon code..."
+              placeholder="Enter coupon code"
+              aria-label="Coupon code"
               disabled={isLoading || isLookingUp}
-              className="flex-1 bg-white border border-gray-200 rounded-xl px-4 py-3 text-gray-800 placeholder:text-gray-300 focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand/30 transition-all uppercase tracking-wider text-sm disabled:opacity-50"
+              className="min-w-0 flex-1 bg-transparent py-3 text-sm uppercase tracking-wider text-gray-800 placeholder:normal-case placeholder:tracking-normal placeholder:text-gray-300 focus:outline-none disabled:opacity-50"
             />
             <button
               onClick={handleApplyCoupon}
               disabled={isLoading || isLookingUp || !couponCode.trim()}
-              className="px-6 py-3 bg-brand text-white rounded-xl font-bold uppercase tracking-wider text-xs hover:bg-brandHi active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              className="min-h-11 px-3.5 text-[13px] font-extrabold uppercase tracking-wider text-brand transition-opacity disabled:cursor-not-allowed disabled:opacity-35"
             >
               {(isLoading || isLookingUp) ? (
                 <i className="fa-solid fa-spinner fa-spin"></i>

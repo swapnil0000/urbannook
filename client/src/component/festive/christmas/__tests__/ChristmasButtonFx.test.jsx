@@ -3,12 +3,11 @@ import { render, fireEvent } from '@testing-library/react';
 
 const celebrate = vi.fn();
 const state = { enabled: true };
-const santaThen = vi.fn((go) => go());
-vi.mock('../xmasEffects', () => ({ useChristmasEffects: () => ({ celebrate, enabled: state.enabled }), santaThen: (go) => santaThen(go) }));
+vi.mock('../xmasEffects', () => ({ useChristmasEffects: () => ({ celebrate, enabled: state.enabled }) }));
 
 import ChristmasButtonFx from '../ChristmasButtonFx';
 
-afterEach(() => { celebrate.mockReset(); santaThen.mockClear(); state.enabled = true; delete window.__unCheckoutFx; vi.useRealTimers(); });
+afterEach(() => { celebrate.mockReset(); state.enabled = true; delete window.__unCheckoutFx; vi.useRealTimers(); });
 
 const page = () => render(
   <div>
@@ -57,23 +56,9 @@ describe('ChristmasButtonFx', () => {
     expect(celebrate).not.toHaveBeenCalled();
   });
 
-  it('registers the checkout flight: Santa first, the move after, and a second tap while he flies does nothing', () => {
+  it('never delays checkout: no Santa flight is registered, with or without a live Christmas campaign', () => {
     page();
-    expect(typeof window.__unCheckoutFx).toBe('function');
-    const held = [];
-    santaThen.mockImplementation((go) => held.push(go)); // the flight is still on
-    const go = vi.fn();
-    window.__unCheckoutFx(go);
-    window.__unCheckoutFx(go);
-    expect(santaThen).toHaveBeenCalledTimes(1);
-    expect(go).not.toHaveBeenCalled();
-    held[0](); // he has landed
-    expect(go).toHaveBeenCalledTimes(1);
-    window.__unCheckoutFx(go); // a new flight is allowed afterwards
-    expect(santaThen).toHaveBeenCalledTimes(2);
-  });
-
-  it('registers nothing (so checkout goes straight away) when no Christmas campaign is live', () => {
+    expect(window.__unCheckoutFx).toBeUndefined();
     state.enabled = false;
     page();
     expect(window.__unCheckoutFx).toBeUndefined();

@@ -58,6 +58,15 @@ locations (cart drawer / mini cart / product pages) and phone visibility. Opt-in
   in the offer's condition (both come from `GET /promotions/display/home`).
 * **After adding to the cart:** the existing offer bottom sheet (`PromotionUnlockSheet`) opens by itself when the add
   puts the shopper one step from an offer, showing the offer and the eligible products to add.
+* **At a Checkout / Buy now tap** (`utils/checkoutIntent.js`): goes **straight to `/checkout`** (Dec 2026: the
+  offers sheet in *checkout mode* and the Christmas Santa flight no longer sit in between; both delayed the move,
+  the flight by 3-4 s and it janked low-end phones). Offers are browsed on purpose instead: the product page's
+  offers row ("Offers for you": chips, "View all", "+N more") opens `PromotionUnlockSheet` with **Offers** and
+  **Coupons** tabs. A sheet opened that way never closes by itself; after an add it shows "Offer applied" with
+  *Check other offers*, *Keep shopping* and *Checkout*. (The old checkout-mode code and the `un:checkout-intent`
+  listener are still in the sheet but nothing dispatches that event any more.)
+  Trade-off: an unclaimed free gift is no longer pointed out at the checkout tap; it is still claimable in the cart
+  and on the product page.
 * **Checkout reminder:** on `/checkout` (`OfferCheckoutReminder`), only if the shopper opened that offer **and added
   at least one of its products**, the offer is still live, and no combination of it is complete yet, the combo sheet
   opens in *reminder* mode: items already in the cart fill their slots (locked, never added twice) and only the

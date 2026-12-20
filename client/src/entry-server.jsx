@@ -43,7 +43,7 @@ function productPage(productId, variantSku) {
     ['getProductReviews', productId],
     // Offers block under the buy buttons (ProductOffers) — in the HTML, so it doesn't shift the page in.
     ['getProductPromotions', productId],
-    // Coupons under the buy buttons (CouponOffersSection variant="pdp"); guest list.
+    // Coupon chips in the offers row (ProductOffers, showCoupons); guest list.
     ['getCouponOffers', 'guest'],
     // Related products read the { page: 1, limit: 24 } list from globalQueries.
     // Free-shipping threshold: the Offer schema's shipping details depend on it.
