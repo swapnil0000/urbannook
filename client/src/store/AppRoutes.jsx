@@ -6,6 +6,7 @@ import {
   ContactPage,
   AllProductsPage,
   OffersPage,
+  GurgaonStallPage,
   CategoryPage,
   CustomizePage,
   ProductDetailPage,
@@ -95,6 +96,14 @@ const AppRoutes = () => {
         element={
           <Suspense fallback={<MinimalLoader />}>
             <AllProductsPage />
+          </Suspense>
+        }
+      />
+      <Route
+        path="/gurgaon"
+        element={
+          <Suspense fallback={<MinimalLoader />}>
+            <GurgaonStallPage />
           </Suspense>
         }
       />

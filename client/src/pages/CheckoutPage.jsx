@@ -36,7 +36,8 @@ import ManualOfferList from "../component/promotions/ManualOfferList";
 import GiftClaimList from "../component/promotions/GiftClaimList";
 import { CartGiftProgress } from "../component/offers/CartValueGift";
 import { useRetireGiftWrap } from "../hooks/useRetireGiftWrap";
-import { getDeliveryWindow } from "../utils/deliveryEstimate";
+import { getDeliveryWindow, isNcrPincode } from "../utils/deliveryEstimate";
+import NcrSameDay from "../component/support/NcrSameDay";
 import CheckoutHelpLine from "../component/support/CheckoutHelpLine";
 import SealBadgeCard, { UnderlineAmount } from "../component/promotions/SealBadgeCard";
 import { useGetCheckoutPromotionsQuery, useGetAvailableCouponsQuery, useLookupCouponMutation } from "../store/api/userApi";
@@ -1984,6 +1985,7 @@ const CheckoutPage = () => {
       )}
       {/* dispatch promise - every step, so it's seen before paying */}
       <p className="max-w-5xl mx-auto px-4 sm:px-6 pt-3 flex items-center gap-2 text-[13px] text-ink"><i className="fa-solid fa-truck-fast text-brand" aria-hidden="true" /><span>Expected delivery by <b>{getDeliveryWindow().label}</b></span></p>
+      {isNcrPincode(pinCode) && <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-2"><NcrSameDay pincode={pinCode} placement="checkout" /></div>}
       {/* Cart-value free gift still locked ("add ₹X more") - every step, it's the nudge that grows the order */}
       <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-4 empty:hidden"><CartGiftProgress promotions={checkoutPromotions} /></div>
       {/* free gifts: a gift that still needs the shopper (pick one / claim) shows here; an already-claimed one is
