@@ -8,6 +8,8 @@ import NotFound from '../NotFound';
 import { toPicks } from './blogPicks';
 import { trackSelectItem } from '../../utils/analytics';
 import BlogTracker from './BlogTracker';
+import { giftTheme, urgentText } from './blogTheme';
+import { getSupportWhatsAppUrl } from '../../utils/contactHelper';
 
 
 // The two Japanese fonts cover thousands of glyphs split into ~100 files per
@@ -103,7 +105,10 @@ const BlogPostPage = () => {
   if (error) {
     return (
       <div className="min-h-[70vh] grid place-items-center bg-paper font-inter text-center px-5">
-        <SEOHead title="Unable to load" noIndex />
+        {/* No noIndex here: a passing API error while Google renders the page must not
+            drop a live post from the index (zoro-swords-explained, Dec 2026). Real
+            missing posts still get NotFound, which is noindex. */}
+        <SEOHead title="Unable to load" />
         <div>
           <h1 className="text-2xl font-extrabold">Unable to load this story</h1>
           <button onClick={() => window.location.reload()} className="gl-press bg-brand text-white font-bold text-sm px-7 py-3.5 rounded-xl mt-6 hover:bg-brandHi">Retry</button>
@@ -122,6 +127,8 @@ const BlogPostPage = () => {
   const listName = `Blog: ${post.title}`;
   const firstPick = picks.find((p) => !p.oos) || picks[0];
   const reviews = post.reviews || [];
+  // Gift / Secret Santa posts: festive look, budget chips, urgent-NCR WhatsApp button.
+  const gift = giftTheme(post);
   const structuredData = [
     {
       '@context': 'https://schema.org', '@type': 'BlogPosting',
@@ -148,7 +155,7 @@ const BlogPostPage = () => {
   ];
 
   return (
-    <div className={`jp-page min-h-screen ${firstPick ? 'pb-20 lg:pb-0' : ''}`}>
+    <div className={`jp-page min-h-screen ${gift ? 'gift-page' : ''} ${firstPick ? 'pb-20 lg:pb-0' : ''}`}>
       {/* metaTitle is used as written; otherwise "<title> | UrbanNook". Admin → SEO Pages can still override. */}
       <SEOHead
         title={post.title}
@@ -168,20 +175,42 @@ const BlogPostPage = () => {
       <header className="jp-hero" data-anim="hero">
         {post.coverImage && <img src={post.coverImage} alt={post.coverAlt || post.title} fetchPriority="high" className="jp-hero-img" />}
         <div className="jp-hero-shade" />
-        <span className="jp-vertical" aria-hidden="true">刀の物語</span>
-        <span className="jp-seal" aria-hidden="true">都<br />巣</span>
+        {gift ? (
+          <div className="gift-garland" aria-hidden="true" />
+        ) : (
+          <>
+            <span className="jp-vertical" aria-hidden="true">刀の物語</span>
+            <span className="jp-seal" aria-hidden="true">都<br />巣</span>
+          </>
+        )}
         <div className="jp-hero-body relative max-w-[900px] mx-auto px-5 pt-24 pb-16 md:pb-24 w-full">
           <nav aria-label="Breadcrumb" className="text-xs tracking-[.2em] uppercase text-[#e9dcc0]/70 mb-10">
             <Link to="/" className="hover:text-white">Home</Link> <span className="mx-1">·</span> <Link to="/blog" className="hover:text-white">Journal</Link>
           </nav>
-          <p className="jp-kicker" data-anim="kicker">UrbanNook Journal · 物語</p>
+          <p className="jp-kicker" data-anim="kicker">{gift ? gift.kicker : 'UrbanNook Journal · 物語'}</p>
           <h1 className="jp-title" data-anim="title">{post.title}</h1>
           <p className="text-sm text-[#e9dcc0]/80 mt-6 tracking-wide">
             {post.author || 'UrbanNook'}{post.publishedAt ? ` · ${date(post.publishedAt)}` : ''}{post.readingMinutes ? ` · ${post.readingMinutes} min read` : ''}
           </p>
+          {gift && (
+            <div className="gift-cta" data-anim="gift-cta">
+              {shopPicks.length > 0 && <a href="#shop" className="gift-btn gift-btn-main">Shop the gifts</a>}
+              {gift.urgent && (
+                <a href={getSupportWhatsAppUrl(urgentText(post.title))} target="_blank" rel="noopener noreferrer" className="gift-btn gift-btn-wa">
+                  Urgent in Delhi NCR? WhatsApp us
+                </a>
+              )}
+            </div>
+          )}
         </div>
       </header>
       <div className="jp-waves" aria-hidden="true" />
+      {gift?.chips.length > 0 && (
+        <nav className="gift-chips" aria-label="Gifts by budget">
+          <span>Shop by budget:</span>
+          {gift.chips.map((c) => <Link key={c.to} to={c.to}>{c.label}</Link>)}
+        </nav>
+      )}
 
       {/* ── Story + "in this story" sidebar (desktop) ── */}
       <div className={`max-w-[1160px] mx-auto px-5 pt-12 pb-10 ${picks.length ? 'lg:grid lg:grid-cols-[minmax(0,720px)_300px] lg:gap-14 lg:justify-center' : ''}`}>
@@ -191,7 +220,7 @@ const BlogPostPage = () => {
           {/* Mobile / tablet: the pieces right under the intro, swipeable. */}
           {picks.length > 0 && (
             <div className="lg:hidden mt-8 -mx-5 px-5 overflow-x-auto gl-hscroll" data-anim="picks-strip" data-blog-zone="strip">
-              <p className="jp-kicker mb-3">In this story · この物語の品</p>
+              <p className="jp-kicker mb-3">{gift ? 'Gifts in this guide' : 'In this story · この物語の品'}</p>
               <div className="flex gap-3 w-max pb-2">
                 {picks.map((pick, i) => (
                   <div key={pick.key} className="w-[260px]"><PickCard pick={pick} index={i} listId={listId} listName={listName} placement="strip" compact /></div>
@@ -210,7 +239,7 @@ const BlogPostPage = () => {
             <aside className="jp-endcard" data-anim="endcard" data-blog-zone="endcard">
               <img src={firstPick.image} alt={firstPick.name} loading="lazy" />
               <div>
-                <p className="jp-kicker">Bring it home · 持ち帰る</p>
+                <p className="jp-kicker">{gift ? 'Gift it' : 'Bring it home · 持ち帰る'}</p>
                 <p className="jp-h2 !text-2xl !mt-1">{firstPick.name}</p>
                 <p className="mt-2"><span className="font-bold text-lg">{inr(firstPick.price)}</span>{firstPick.mrp > firstPick.price && <span className="ml-2 line-through opacity-60">{inr(firstPick.mrp)}</span>}</p>
                 <p className="text-sm opacity-75 mt-1">Gift wrap · Partial COD · Delivered across India</p>
@@ -234,8 +263,8 @@ const BlogPostPage = () => {
         {picks.length > 0 && (
           <aside className="hidden lg:block" aria-label="Products in this story" data-blog-zone="sidebar">
             <div className="sticky top-24">
-              <p className="jp-kicker mb-1">In this story</p>
-              <p className="jp-h2 !text-xl !mt-0 mb-4">Shop the pieces</p>
+              <p className="jp-kicker mb-1">{gift ? 'Gifts in this guide' : 'In this story'}</p>
+              <p className="jp-h2 !text-xl !mt-0 mb-4">{gift ? 'Shop the gifts' : 'Shop the pieces'}</p>
               <div className="flex flex-col gap-3">
                 {picks.map((pick, i) => <PickCard key={pick.key} pick={pick} index={i} listId={listId} listName={listName} placement="sidebar" />)}
               </div>
@@ -290,9 +319,9 @@ const BlogPostPage = () => {
 
       {/* ── Shop ── */}
       {shopPicks.length > 0 && (
-        <section className="max-w-[1100px] mx-auto px-5 py-16" data-anim="shop" data-blog-zone="shop">
-          <p className="jp-kicker text-center">武器庫 · The armoury</p>
-          <h2 className="jp-h2 text-center mb-10">Shop the pieces in this story</h2>
+        <section id="shop" className="max-w-[1100px] mx-auto px-5 py-16 scroll-mt-24" data-anim="shop" data-blog-zone="shop">
+          <p className="jp-kicker text-center">{gift ? 'Gift shop' : '武器庫 · The armoury'}</p>
+          <h2 className="jp-h2 text-center mb-10">{gift ? 'Shop the gifts in this guide' : 'Shop the pieces in this story'}</h2>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
             {shopPicks.map((pick, i) => (
               <ShopProductCard
@@ -322,6 +351,25 @@ const BlogPostPage = () => {
       )}
 
       <style>{`
+        /* Gift / Secret Santa posts (blogTheme.js): festive colours instead of sumi ink + seal. */
+        .gift-page { --shu:#c0262d; --kin:#1f6b45; }
+        .gift-page .jp-hero { background: linear-gradient(135deg, #12402b 0%, #7d1d22 100%); }
+        .gift-page .jp-hero-img { filter: brightness(.72) saturate(1.1); }
+        .gift-page .jp-hero-shade { background: linear-gradient(180deg, rgba(18,64,43,.25) 0%, rgba(125,29,34,.35) 45%, rgba(20,22,18,.92) 100%); }
+        .gift-page .jp-kicker { color: #1f6b45; }
+        .gift-page .jp-hero .jp-kicker { color: #f3c969; }
+        .gift-garland { position: absolute; top: 0; left: 0; right: 0; height: 10px; z-index: 1;
+          background: repeating-linear-gradient(90deg, #c0262d 0 22px, #f3c969 22px 30px, #1f6b45 30px 52px, #f3c969 52px 60px); }
+        .gift-cta { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.75rem; }
+        .gift-btn { display: inline-flex; align-items: center; padding: .8rem 1.4rem; border-radius: 999px; font-family: Inter, system-ui, sans-serif; font-weight: 700; font-size: .95rem; text-decoration: none; }
+        .gift-btn-main { background: #c0262d; color: #fff; }
+        .gift-btn-main:hover { background: #a81f26; }
+        .gift-btn-wa { background: #fff; color: #12402b; box-shadow: inset 0 0 0 2px #25d366; }
+        .gift-btn-wa:hover { background: #effbf3; }
+        .gift-chips { max-width: 1160px; margin: 1.25rem auto 0; padding: 0 1.25rem; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; font-family: Inter, system-ui, sans-serif; font-size: .9rem; }
+        .gift-chips span { font-weight: 600; opacity: .75; margin-right: .25rem; }
+        .gift-chips a { padding: .4rem .9rem; border-radius: 999px; background: #fff; border: 1px solid rgba(31,107,69,.35); color: #12402b; font-weight: 600; text-decoration: none; }
+        .gift-chips a:hover { background: #12402b; color: #fff; }
         .jp-page { --washi:#f3ead8; --washi-2:#ebdfc6; --sumi:#1c1a17; --shu:#b7282e; --kin:#a8843a;
           background-color: var(--washi); color: var(--sumi); font-family: 'Noto Serif JP', Georgia, serif;
           background-image: radial-gradient(rgba(120,90,40,.06) 1px, transparent 1px); background-size: 3px 3px; }

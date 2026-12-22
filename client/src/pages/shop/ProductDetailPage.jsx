@@ -47,6 +47,7 @@ import SaleDealBox from '../../component/festive/SaleDealBox';
 import { shortVariantNames } from '../../utils/variantShortName';
 import { variantOptionGroups, pickVariant, optionVariantTitle } from '../../utils/variantOptions';
 
+import NcrSameDay from '../../component/support/NcrSameDay';
 import ProductQuestions from '../../component/support/ProductQuestions';
 
 const MotionDiv = motion.div;
@@ -1121,11 +1122,13 @@ const ProductDetailPage = () => {
               </div> */}
 
               {!isOutOfStock && (
-                <p className="mt-4 flex items-center gap-2 text-[13px] text-ink">
+                <p className="mt-4 flex items-center gap-2 text-[13.5px] text-ink">
                   <i className="fa-solid fa-truck-fast text-brand" aria-hidden="true" />
-                  <span>Expected delivery by <b>{getDeliveryWindow().label}</b></span>
+                  <span>Delivery by <b>{getDeliveryWindow().label}</b> <span className="text-muted">· fast dispatch</span></span>
                 </p>
               )}
+
+              {!isOutOfStock && <NcrSameDay productName={product.productName} pincode={/^\d{6}$/.test(pinInput) ? pinInput : undefined} className="mt-2" />}
 
               {purchaseOffers}
 
