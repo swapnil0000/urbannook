@@ -33,3 +33,20 @@ export function getDeliveryWindowForTransit(estimatedDays, now = new Date()) {
   const to = new Date(base + (DISPATCH_DAYS + hi) * DAY_MS);
   return { from, to, label: `${fmt(from)} - ${fmt(to)}`, fromCourier: true };
 }
+
+// ── Delhi NCR ──
+// NCR = Delhi, Gurgaon, Noida / Greater Noida, Ghaziabad, Faridabad. Same-day delivery there is arranged by contacting us
+// (component/support/NcrSameDay.jsx), never promised automatically.
+const NCR_PIN_RANGES = [
+  [110001, 110099], // Delhi
+  [121001, 121107], // Faridabad
+  [122001, 122102], // Gurgaon
+  [201001, 201017], // Ghaziabad
+  [201301, 201318], // Noida, Greater Noida
+];
+
+export function isNcrPincode(pin) {
+  const t = String(pin || '').trim();
+  const n = Number(t);
+  return /^\d{6}$/.test(t) && NCR_PIN_RANGES.some(([a, b]) => n >= a && n <= b);
+}

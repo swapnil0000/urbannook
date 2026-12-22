@@ -19,6 +19,7 @@ export const Return = lazyWithPreload(() => import("./legal/Return.jsx"));
 export const ContactPage = lazyWithPreload(() => import("./support/ContactPage.jsx"));
 export const CustomizePage = lazyWithPreload(() => import("./support/CustomizePage.jsx"));
 export const AllProductsPage = lazyWithPreload(() => import("./shop/AllProductsPage.jsx"));
+export const GurgaonStallPage = lazyWithPreload(() => import("./events/GurgaonStallPage.jsx"));
 export const OffersPage = lazyWithPreload(() => import("./shop/OffersPage.jsx"));
 export const CategoryPage = lazyWithPreload(() => import("./shop/CategoryPage.jsx"));
 export const ProductDetailPage = lazyWithPreload(() => import("./shop/ProductDetailPage.jsx"));
@@ -41,6 +42,7 @@ const ROUTE_PAGES = [
   [/^\/blog\/[^/]+\/?$/, BlogPostPage],
   [/^\/about-us\/?$/, AboutPage],
   [/^\/contact-us\/?$/, ContactPage],
+  [/^\/gurgaon\/?$/, GurgaonStallPage],
   [/^\/customize\/?$/, CustomizePage],
   [/^\/faqs\/?$/, Faq],
   [/^\/customer-support\/?$/, CustomerSupportPage],

@@ -29,30 +29,20 @@ export const isSupportCallOpen = (now = new Date()) => {
 export const getSupportWhatsAppUrl = (text = "Hi Urban Nook!") =>
     `https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent(text)}`;
 
-const isPhoneOrTablet = () =>
-    typeof navigator !== "undefined" &&
-    (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
-        (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent))); // iPadOS reports as Mac
-
 /**
- * Opens the support chat straight away, skipping WhatsApp's "Open app /
- * Continue to WhatsApp Web" page that wa.me shows in desktop browsers:
- * - phones: the WhatsApp app via whatsapp://; if nothing took over the screen
- *   after 1.5s (app not installed), falls back to the wa.me link.
- * - desktop: the chat in WhatsApp Web, message already typed.
- * Call from a click handler; keep getSupportWhatsAppUrl as the link's href so
- * it still works without JavaScript.
+ * Opens the support chat straight in the WhatsApp app, the same on phone and computer, with `text` already typed.
+ * (Desktop used to open web.whatsapp.com, which asks the shopper to scan a QR code to log in.)
+ * `whatsapp://` is handled by the installed app; if nothing took over the screen after 1.5s (no app installed) it
+ * falls back to the wa.me link. Call from a click handler; keep getSupportWhatsAppUrl as the link's href so it still
+ * works without JavaScript.
  */
 export const openSupportWhatsApp = (text = "Hi Urban Nook!") => {
     const msg = encodeURIComponent(text);
-    if (!isPhoneOrTablet()) {
-        window.open(`https://web.whatsapp.com/send?phone=${SUPPORT_WHATSAPP}&text=${msg}`, "_blank", "noopener,noreferrer");
-        return;
-    }
     const fallback = setTimeout(() => {
-        if (document.visibilityState === "visible") window.location.href = getSupportWhatsAppUrl(text);
+        if (document.visibilityState === "visible") window.open(getSupportWhatsAppUrl(text), "_blank", "noopener,noreferrer");
     }, 1500);
     document.addEventListener("visibilitychange", () => clearTimeout(fallback), { once: true });
+    window.addEventListener("blur", () => clearTimeout(fallback), { once: true });
     window.location.href = `whatsapp://send?phone=${SUPPORT_WHATSAPP}&text=${msg}`;
 };
 
