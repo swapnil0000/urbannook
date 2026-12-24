@@ -32,7 +32,8 @@ const pageCopy = ({ kind, slug, name, itemCount }) => {
     title: 'Anime Katana - Wooden & LED Swords, Buy Online in India',
     description: `${itemCount} anime katanas from Demon Slayer, One Piece, Naruto, Bleach and games: 104 cm wooden and LED display swords. ${tail}`,
   };
-  if (kind === 'series') return {
+  // Sword wording only for the known series; one added in Admin may sell no swords.
+  if (kind === 'series' && SERIES.some((s) => s.slug === slug)) return {
     h1: `${name} Swords & Collectibles`,
     title: `${name} Katana, Swords & Collectibles - Buy in India`,
     description: `${itemCount} ${name} katanas, swords and collectibles: wooden and LED display swords and figures for fans. ${tail}`,
@@ -81,7 +82,9 @@ const CategoryPage = () => {
   const { seriesChips, series, allItems } = useMemo(() => {
     const only = subRow(sub);
     const typeItems = toItems((category?.products || []).filter((p) => (!only || only.match(p)) && (!subIds || subIds.has(p.productId))));
-    const chips = category?.name === 'Anime' ? SERIES.filter((s) => typeItems.some((x) => seriesOfItem(x)?.slug === s.slug)) : [];
+    // Known series keep their order; ones typed in Admin follow.
+    const found = new Map(category?.name === 'Anime' ? typeItems.map(seriesOfItem).filter(Boolean).map((s) => [s.slug, s]) : []);
+    const chips = [...SERIES.filter((s) => found.has(s.slug)), ...[...found.values()].filter((s) => !SERIES.some((k) => k.slug === s.slug))];
     const active = chips.find((s) => s.slug === askedSeries)?.slug || null;
     return { seriesChips: chips, series: active, allItems: active ? typeItems.filter((x) => seriesOfItem(x)?.slug === active) : typeItems };
   }, [category, sub, subIds, askedSeries]);
