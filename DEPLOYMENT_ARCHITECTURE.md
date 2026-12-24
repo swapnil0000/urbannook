@@ -227,7 +227,8 @@ There is **no server rendering at request time** and no extra process on the pro
    `/product/<id>` (`DESIGN_CATEGORIES` in `ssg.mjs` = `VARIANT_NOUN` in `ProductDetailPage.jsx`).
    `/category/<slug>` covers the product categories and the collection pages the API builds from variants
    (`server/src/modules/catalog/category.util.js` → `buildCollections`, franchise table in `modules/catalog/series.util.js`):
-   `anime-katana` and one page per franchise (`demon-slayer`, `one-piece`, `naruto`, … `video-game-swords`);
+   `anime-katana` and one page per series: the variant's **Series** field set in Admin (`variantDetails.series`),
+   else the franchise read from its name (`demon-slayer`, `one-piece`, `naruto`, … `video-game-swords`);
    under 3 items they render but are noindex and stay out of the sitemap. Sub-category pages
    `/category/<cat>/<sub>` (only for categories with Admin → Categories → *Show subcategories on the website*
    on; `GET /categories` lists them under `subcategories`) are prerendered and listed the same way (3+ items).
