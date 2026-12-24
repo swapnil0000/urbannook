@@ -27,5 +27,15 @@ const match = (text) => hits(text)[0] || null;
  */
 const sole = (text) => { const found = hits(text); return found.length === 1 ? found[0] : null; };
 
-/** Series of one card from toItems: the variant's own name first, then the product's. */
-export const seriesOfItem = (item) => match(item?.p?.variantDetails?.[0]?.variantName) || sole(item?.group);
+/** A series typed on the variant in Admin, matched to the list above when it names one of them. */
+const typed = (value) => {
+  const name = String(value || '').trim();
+  const slug = norm(name).trim().replace(/ /g, '-');
+  return slug ? SERIES.find((s) => s.slug === slug || norm(s.name) === norm(name)) || { slug, name, keywords: [] } : null;
+};
+
+/** Series of one card from toItems: set in Admin, else the variant's own name, else the product's. */
+export const seriesOfItem = (item) => {
+  const v = item?.p?.variantDetails?.[0];
+  return typed(v?.series) || match(v?.variantName) || sole(item?.group);
+};

@@ -6,7 +6,7 @@
 // After them come the collection pages (buildCollections below): one per
 // franchise and "Anime Katana", built from variants, not whole products.
 
-import { seriesOf, soleSeriesOf } from "./series.util.js";
+import { SERIES, seriesOf, soleSeriesOf } from "./series.util.js";
 
 // URL slug: lowercase words joined by "-" ("Pen Stand" → "pen-stand").
 // Admin slugs use "_" ("wall_hangings"); both normalise to the same value.
@@ -124,6 +124,22 @@ const isKatanaVariant = (p, v) =>
   /katana|sword|blade/i.test(v.variantName || "") &&
   !/stand/i.test(v.variantName || "");
 
+// The series set on the variant in Admin wins; without one it is read from the
+// names (series.util.js). An admin-set series is `pinned`: its pill shows even
+// while the page is too small to be indexed. A new name that is not on an anime
+// product is a "theme", which keeps it out of the Anime menu.
+const seriesMeta = (p, v) => {
+  const typed = String(v.series || "").trim();
+  const slug = toCategorySlug(typed);
+  const known = slug
+    ? SERIES.find((s) => s.slug === slug || toCategorySlug(s.name) === slug)
+    : seriesOf(v.variantName) || soleSeriesOf(p.productName);
+  const pinned = slug ? { pinned: true } : {};
+  if (known) return { slug: known.slug, name: known.name, kind: known.kind === "game" ? "game" : "series", ...pinned };
+  if (!slug) return null;
+  return { slug, name: typed, kind: toCategorySlug(p.productCategory) === "anime" ? "series" : "theme", ...pinned };
+};
+
 /**
  * Collection pages that cut across products at the VARIANT level: one page per
  * franchise (Demon Slayer, One Piece, … and one for video games, see
@@ -137,6 +153,9 @@ export const buildCollections = (products) => {
   const add = (meta, p, v) => {
     if (!out.has(meta.slug)) out.set(meta.slug, { ...meta, image: "", displayOrder: Number.MAX_SAFE_INTEGER, productIds: [], variantSkus: [], itemCount: 0 });
     const c = out.get(meta.slug);
+    if (meta.pinned) c.pinned = true;
+    // Any non-anime item makes it a theme, whatever the product order.
+    if (meta.kind === "theme") c.kind = "theme";
     if (!c.productIds.includes(p.productId)) c.productIds.push(p.productId);
     c.variantSkus.push(v.sku);
     c.itemCount += 1;
@@ -148,8 +167,8 @@ export const buildCollections = (products) => {
       // The variant's own name first. A product name is trusted only when it
       // names ONE series: an umbrella title listing several used to hand every
       // variant under it the first series mentioned.
-      const s = seriesOf(v.variantName) || soleSeriesOf(p.productName);
-      if (s) add({ slug: s.slug, name: s.name, kind: s.kind === "game" ? "game" : "series" }, p, v);
+      const meta = seriesMeta(p, v);
+      if (meta) add(meta, p, v);
     }
   }
   return [...out.values()]

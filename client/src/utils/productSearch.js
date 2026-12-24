@@ -37,7 +37,7 @@ const haystacks = (item) => {
   const own = norm(`${p?.productName} ${p?.variantDetails?.[0]?.variantName || ''}`);
   const wide = `${own} ${norm(`${group} ${p?.productCategory} ${p?.productSubCategory}`)}`;
   const series = seriesOfItem(item);
-  const built = { own, wide, withSeries: series ? `${wide} ${franchiseText(series.slug)}` : wide };
+  const built = { own, wide, withSeries: series ? `${wide} ${franchiseText(series.slug) || norm(series.name)}` : wide };
   CARD_TEXT.set(item, built);
   return built;
 };

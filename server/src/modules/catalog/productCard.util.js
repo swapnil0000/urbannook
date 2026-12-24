@@ -13,7 +13,7 @@ const PRODUCT_FIELDS = [
 ];
 const VARIANT_FIELDS = [
   "_id", "sku", "variantName", "variantPrice", "variantMrp", "variantImage", "variantType", "variantGroup",
-  "variantSubTag", "variantOutOfStock", "variantQuantity", "isActive",
+  "variantSubTag", "series", "variantOutOfStock", "variantQuantity", "isActive",
   "soldLast7Days", "soldRecent", "soldTotal",
 ];
 // Images per card: one per variant. A product with a single variant keeps its
