@@ -77,7 +77,7 @@ export function envMatchesDb(nodeEnv, host) {
   return false;
 }
 
-const API = { production: "https://api.urbannook.in/api/v1", staging: "https://api-staging.urbannook.online/api/v1" };
+const API = { production: "https://api.urbannook.in/api/v1", staging: "https://api-staging.urbannook.in/api/v1" };
 
 // The deployed API understands the rule when its product display returns `prepaidOnly`.
 async function liveApiKnowsPrepaidRule(nodeEnv, promotion) {

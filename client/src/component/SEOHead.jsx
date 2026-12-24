@@ -45,7 +45,7 @@ const SEOHead = ({
       <meta name="description" content={seo.description} />
       {seo.canonicalUrl && <link rel="canonical" href={seo.canonicalUrl} />}
       {/* The only robots tag on the page (index.html has none, so they never conflict). */}
-      <meta name="robots" content={forceNoIndex || seo.noIndex ? 'noindex, nofollow' : 'index, follow'} />
+      <meta name="robots" content={forceNoIndex || seo.noIndex || (typeof window !== 'undefined' && window.location.hostname === 'staging.urbannook.in') ? 'noindex, nofollow' : 'index, follow'} />
 
       {/* Open Graph */}
       <meta property="og:type" content={type} />

@@ -11,7 +11,7 @@ const siteConfig = Object.freeze({
   siteUrl: trimSlash(env.SITE_URL || "https://www.urbannook.in"),
   // Prod and staging API origins allowed in the CSP connect-src list.
   apiUrl: trimSlash(env.API_URL || "https://api.urbannook.in"),
-  stagingApiUrl: trimSlash(env.STAGING_API_URL || "https://api-staging.urbannook.online"),
+  stagingApiUrl: trimSlash(env.STAGING_API_URL || "https://api-staging.urbannook.in"),
   // Placeholder product image when an order item has none.
   fallbackProductImage: env.FALLBACK_PRODUCT_IMAGE || "https://urbannook.in/assets/logo.webp",
   // From-address of the community welcome email.
