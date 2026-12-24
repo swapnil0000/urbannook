@@ -21,10 +21,8 @@ export const corsOptions = {
       return callback(null, true);
     }
 
-    // 3. Allow any subdomains of urbannook.online or urbannook.in
+    // 3. Allow any subdomains of urbannook.in (staging is staging.urbannook.in)
     const isUrbanNookDomain = 
-      cleanOrigin.includes("urbannook.online") || 
-      cleanOrigin.endsWith("urbannook.online") ||
       cleanOrigin.includes("urbannook.in") ||
       cleanOrigin.endsWith("urbannook.in");
 

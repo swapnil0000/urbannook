@@ -1,5 +1,5 @@
 // ============================================================================
-// STAGING DEPLOY — storefront (urbannook.online)
+// STAGING DEPLOY — storefront (staging.urbannook.in)
 // Jenkins job: UrbanNook-Staging-Build (Pipeline script from SCM, branch
 // staging, script path jenkins/staging.Jenkinsfile). Production has its own
 // file: jenkins/prod.Jenkinsfile — keep the two separate on purpose.
@@ -8,7 +8,7 @@
 //   Runs on : the Jenkins agent labelled 'staging' (the staging EC2).
 //   Deploys : STAGING only, on the SAME machine —
 //               frontend → S3 bucket urbannook-staging-frontend + Cloudflare
-//                          cache purge for the staging zone
+//                          cache purge of staging.urbannook.in only (the zone is shared with production)
 //               backend  → /home/ubuntu/urbannook-staging/server, served by
 //                          the systemd service `urbannook-server`
 //
@@ -190,7 +190,7 @@ pipeline {
             set +x
             curl -fsS -X POST "https://api.cloudflare.com/client/v4/zones/$CF_ZONE/purge_cache" \
               -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" \
-              --data '{"purge_everything":true}' -o /dev/null && echo "Cloudflare cache purged"
+              --data '{"hosts":["staging.urbannook.in"]}' -o /dev/null && echo "Cloudflare cache purged"
           '''
         }
       }

@@ -3,7 +3,7 @@
 const API_URLS = {
   local: 'http://localhost:8000/api/v1',
   development: 'http://localhost:8000/api/v1',
-  staging: 'https://api-staging.urbannook.online/api/v1',
+  staging: 'https://api-staging.urbannook.in/api/v1',
   production: 'https://api.urbannook.in/api/v1',
 };
 
@@ -49,6 +49,9 @@ export const getApiUrl = () => {
   if (hostname === 'localhost' || hostname === '127.0.0.1') {
     return API_URLS.local;
   }
+
+  // The staging site must never fall through to the live API.
+  if (hostname === 'staging.urbannook.in') return API_URLS.staging;
 
   // Priority 2: Use explicitly configured API base URL from environment variable
   if (import.meta.env.VITE_API_BASE_URL) {
