@@ -130,7 +130,7 @@ env loading, or the admin "Releases" feature.
     `aws s3 sync --delete`, which wipes anything not in the build. This already destroyed
     keychain photos and NFC photos (found 2026-09-26). All uploads go to
     `urbannook-assets-storage` (served via CloudFront `assets-prod.urbannook.in` (§2.3) /
-    Cloudflare Worker `assets-staging.urbannook.online`).
+    Cloudflare Worker `assets-staging.urbannook.in`).
 11. **When checking that a file exists, check the content type, not just HTTP 200.** The website
     CDN answers missing files with the SPA `index.html` and status 200.
 
@@ -310,7 +310,7 @@ AWS edges in India.
   hostname back from CloudFront. Do not add it back.
 - Rollback (2 min, Cloudflare dashboard, read-only for everyone else): delete the `assets-prod` CNAME in
   DNS, then Workers & Pages → `urbannook-assets-proxy-prod` → Domains → Add Domain
-  `assets-prod.urbannook.in`. Staging (`assets-staging.urbannook.online`) is unchanged and still a Worker.
+  `assets-prod.urbannook.in`. Staging (`assets-staging.urbannook.in`) is unchanged and still a Worker.
 - The prod smoke test checks the Worker on its `workers.dev` address and the public hostname
   (`< 500`) separately.
 
