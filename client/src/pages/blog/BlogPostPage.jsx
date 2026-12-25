@@ -10,7 +10,7 @@ import { trackSelectItem } from '../../utils/analytics';
 import BlogTracker from './BlogTracker';
 import { giftTheme, newYearTheme, urgentText } from './blogTheme';
 import NewYearStory from './NewYearStory';
-import { getSupportWhatsAppUrl } from '../../utils/contactHelper';
+import { getSupportWhatsAppUrl, WA_SOURCE } from '../../utils/contactHelper';
 
 
 // The two Japanese fonts cover thousands of glyphs split into ~100 files per
@@ -218,7 +218,7 @@ const BlogPostPage = () => {
             <div className="gift-cta" data-anim="gift-cta">
               {shopPicks.length > 0 && <a href="#shop" className="gift-btn gift-btn-main">Shop the gifts</a>}
               {gift.urgent && (
-                <a href={getSupportWhatsAppUrl(urgentText(post.title))} target="_blank" rel="noopener noreferrer" className="gift-btn gift-btn-wa">
+                <a href={getSupportWhatsAppUrl(urgentText(post.title), WA_SOURCE.BLOG_SANTA)} target="_blank" rel="noopener noreferrer" className="gift-btn gift-btn-wa">
                   Urgent in Delhi NCR? WhatsApp us
                 </a>
               )}

@@ -23,11 +23,34 @@ export const isSupportCallOpen = (now = new Date()) => {
 };
 
 /**
- * Click-to-chat link that opens WhatsApp with `text` already typed to our
- * support number — the shopper only has to press send.
+ * Where on the website a support chat was started. Added as a short last line of the typed message
+ * ("Ref: SAMEDAY-PDP"), so the team can see in the WhatsApp inbox which button the shopper pressed.
+ * Keep codes short, uppercase, no personal data. One per button; list in SEO_ANALYTICS_HANDOFF.md.
  */
-export const getSupportWhatsAppUrl = (text = "Hi Urban Nook!") =>
-    `https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent(text)}`;
+export const WA_SOURCE = {
+    HELP: "HELP",                 // floating Help widget
+    SUPPORT_PAGE: "SUPPORT",      // /customer-support page
+    CHECKOUT_HELP: "CHK-HELP",    // help line on checkout
+    SAMEDAY_PDP: "SAMEDAY-PDP",   // "In Delhi NCR? Get it today" on a product page
+    SAMEDAY_CHECKOUT: "SAMEDAY-CHK",
+    PRODUCT_QUESTION: "PDP-Q",    // "Ask a question" on a product page
+    PIN_PDP: "PIN-PDP",           // pincode check could not confirm delivery (product page)
+    PIN_CHECKOUT: "PIN-CHK",      // pincode / shipping problem at checkout
+    BLOG_SANTA: "BLOG-SANTA",     // urgent Secret Santa button on a blog post
+    BLOG_NEW_YEAR: "BLOG-NY",     // NCR button on a New Year blog post
+    STALL: "STALL",               // Gurgaon stall page
+    SOCIAL: "SOCIAL",             // "Chat on WhatsApp" social link (data/constant.js socialLinks)
+};
+
+/** `text` with the source line added (unchanged when no source is given). */
+export const withWhatsAppSource = (text, source) => (source ? `${text}\n\nRef: ${source}` : text);
+
+/**
+ * Click-to-chat link that opens WhatsApp with `text` already typed to our
+ * support number — the shopper only has to press send. `source` (WA_SOURCE) is added as a last line.
+ */
+export const getSupportWhatsAppUrl = (text = "Hi Urban Nook!", source) =>
+    `https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent(withWhatsAppSource(text, source))}`;
 
 /**
  * Opens the support chat straight in the WhatsApp app, the same on phone and computer, with `text` already typed.
@@ -36,20 +59,20 @@ export const getSupportWhatsAppUrl = (text = "Hi Urban Nook!") =>
  * falls back to the wa.me link. Call from a click handler; keep getSupportWhatsAppUrl as the link's href so it still
  * works without JavaScript.
  */
-export const openSupportWhatsApp = (text = "Hi Urban Nook!") => {
-    const msg = encodeURIComponent(text);
+export const openSupportWhatsApp = (text = "Hi Urban Nook!", source) => {
+    const msg = encodeURIComponent(withWhatsAppSource(text, source));
     const fallback = setTimeout(() => {
-        if (document.visibilityState === "visible") window.open(getSupportWhatsAppUrl(text), "_blank", "noopener,noreferrer");
+        if (document.visibilityState === "visible") window.open(getSupportWhatsAppUrl(text, source), "_blank", "noopener,noreferrer");
     }, 1500);
     document.addEventListener("visibilitychange", () => clearTimeout(fallback), { once: true });
     window.addEventListener("blur", () => clearTimeout(fallback), { once: true });
     window.location.href = `whatsapp://send?phone=${SUPPORT_WHATSAPP}&text=${msg}`;
 };
 
-/** Click handler for an <a href={getSupportWhatsAppUrl(text)}> — opens the chat directly instead. */
-export const onSupportWhatsAppClick = (text) => (e) => {
+/** Click handler for an <a href={getSupportWhatsAppUrl(text, source)}> — opens the chat directly instead. */
+export const onSupportWhatsAppClick = (text, source) => (e) => {
     e.preventDefault();
-    openSupportWhatsApp(text);
+    openSupportWhatsApp(text, source);
 };
 
 /**

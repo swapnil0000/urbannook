@@ -48,6 +48,7 @@ import { shortVariantNames } from '../../utils/variantShortName';
 import { variantOptionGroups, pickVariant, optionVariantTitle } from '../../utils/variantOptions';
 
 import NcrSameDay from '../../component/support/NcrSameDay';
+import { getSupportWhatsAppUrl, onSupportWhatsAppClick, WA_SOURCE } from '../../utils/contactHelper';
 import ProductQuestions from '../../component/support/ProductQuestions';
 
 const MotionDiv = motion.div;
@@ -620,6 +621,8 @@ const ProductDetailPage = () => {
   }, [pendingGiftId, claimableGifts, claimGiftNow, dispatch, showNotification]);
 
   // ── Pincode delivery check - same ShipMozo rate API the checkout uses ──
+  // Typed into WhatsApp from the pincode box when delivery could not be confirmed.
+  const pinMessage = `Hi Urban Nook, delivery is not showing for pincode ${pinInput || '___'} on ${product?.productName || 'a product'}${selectedVariantObj?.variantName ? ` (${selectedVariantObj.variantName})` : ''}. How can I order it?`;
   const handlePinCheck = async () => {
     const pin = pinInput.trim();
     if (!/^[1-9][0-9]{5}$/.test(pin)) { setPinStatus({ ok: false, msg: 'Please enter a valid 6-digit pincode' }); return; }
@@ -637,8 +640,15 @@ const ProductDetailPage = () => {
       trackDeliveryCheck({ pincode: pin, serviceable: true, shippingAmount: charge });
     } catch (err) {
       const reason = err?.data?.message || err?.message || '';
-      setPinStatus({ ok: false, msg: /serviceable/i.test(reason) ? `Sorry - ${pin} isn't serviceable yet` : 'Could not check this pincode. Please try again.' });
-      trackDeliveryCheck({ pincode: pin, serviceable: false, errorReason: reason });
+      // Only the API's PINCODE_NOT_SERVICEABLE means no courier goes there; anything else (network, timeout) is "could
+      // not check", never "not available". Both offer a WhatsApp chat so the shopper can still order with our help.
+      const notServiceable = err?.data?.data?.code === 'PINCODE_NOT_SERVICEABLE' || /don't deliver|serviceable/i.test(reason);
+      setPinStatus({
+        ok: false,
+        notServiceable,
+        msg: notServiceable ? `Our courier partners don't show ${pin} yet` : 'Could not check this pincode right now. Please try again.',
+      });
+      trackDeliveryCheck({ pincode: pin, serviceable: false, errorReason: reason || (notServiceable ? 'not serviceable' : 'check failed') });
     }
   };
 
@@ -1240,7 +1250,18 @@ const ProductDetailPage = () => {
                           </p>
                         </>
                       ) : (
-                        <p className="font-semibold text-brand">{pinStatus.msg}</p>
+                        <>
+                          <p className="font-semibold text-brand">{pinStatus.msg}</p>
+                          <p className="mt-0.5 text-xs text-muted">{pinStatus.notServiceable ? 'Message us, we will check other ways to get it to you.' : 'Or message us and we will check it for you.'}</p>
+                          <a
+                            href={getSupportWhatsAppUrl(pinMessage, WA_SOURCE.PIN_PDP)}
+                            onClick={onSupportWhatsAppClick(pinMessage, WA_SOURCE.PIN_PDP)}
+                            rel="noopener noreferrer"
+                            className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#25D366] px-3 text-xs font-bold text-white hover:bg-[#1ebe5b]"
+                          >
+                            <i className="fa-brands fa-whatsapp text-[14px]" aria-hidden="true" /> Ask on WhatsApp
+                          </a>
+                        </>
                       )}
                     </div>
                   )}

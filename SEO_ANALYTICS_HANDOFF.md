@@ -217,6 +217,18 @@ All decided from the post's slug and tags in `client/src/pages/blog/blogTheme.js
   the ranking for next December), but a top banner links to `/blog/new-year-gift-ideas-india`, the urgent-NCR
   button is hidden, and `/blog` does not list them (`hiddenFromList`). From 1 Dec they come back automatically.
 
+### WhatsApp source tag and pincode checks (2026-12-25)
+- **Where a chat came from:** every website WhatsApp button adds a last line `Ref: <CODE>` to the typed message
+  (`WA_SOURCE` in `client/src/utils/contactHelper.js`): `HELP` (Help widget), `SUPPORT` (support page),
+  `CHK-HELP` (checkout help line), `SAMEDAY-PDP` / `SAMEDAY-CHK` (Delhi NCR same-day box), `PDP-Q` (product
+  question), `PIN-PDP` / `PIN-CHK` (pincode or shipping problem), `BLOG-SANTA`, `BLOG-NY`, `STALL`, `SOCIAL`.
+  New button = new code there. The shopper can delete the line, so treat it as a hint, not a guarantee.
+- **`delivery_check`** now has `placement` (`pdp` | `checkout`). Checkout failures were not recorded before this
+  change; they now are, with `error_reason`. "Not serviceable" is only the API's `PINCODE_NOT_SERVICEABLE`
+  (no courier); any other error shows "Try again" and never "not available". Both cases offer "Ask on WhatsApp".
+- **Shipping rate check:** 3 tries × 8 s (was 5 × 15 s ≈ 90 s, which could time out at the proxy and look like an
+  unserviceable pincode). After that the static-rate fallback applies, as before.
+
 ## I. Google Merchant feed made Ads-policy safe (2026-10-20, branch `feat/google-ads-feed-compliance`)
 
 `GET /api/v1/catalog/google-feed.tsv` (`server/src/controller/catalog.controller.js`) now:

@@ -39,6 +39,7 @@ import { useRetireGiftWrap } from "../hooks/useRetireGiftWrap";
 import { getDeliveryWindow, isNcrPincode } from "../utils/deliveryEstimate";
 import NcrSameDay from "../component/support/NcrSameDay";
 import CheckoutHelpLine from "../component/support/CheckoutHelpLine";
+import { getSupportWhatsAppUrl, onSupportWhatsAppClick, WA_SOURCE } from "../utils/contactHelper";
 import SealBadgeCard, { UnderlineAmount } from "../component/promotions/SealBadgeCard";
 import { useGetCheckoutPromotionsQuery, useGetAvailableCouponsQuery, useLookupCouponMutation } from "../store/api/userApi";
 import { buildPromotionCartItems } from "../utils/promotionCartItems";
@@ -357,6 +358,9 @@ const CheckoutPage = () => {
     discount: 0,
   });
   const [shippingError, setShippingError] = useState("");
+  // "not_serviceable" = the API said no courier goes to this pincode; "temporary" = network / timeout / server hiccup.
+  const [shippingErrorKind, setShippingErrorKind] = useState("temporary");
+  const [shippingRetry, setShippingRetry] = useState(0); // bump to ask for the shipping rate again
   const [paymentMethod, setPaymentMethod] = useState("PREPAID"); // "PREPAID" | "COD"
   // A guest picks HOW to pay before filling anything in. Paying online hands
   // the whole job to Razorpay Magic - it collects contact and address in its
@@ -724,24 +728,31 @@ const CheckoutPage = () => {
             : Math.max(0, Math.ceil(codReal) - Math.ceil(prepaidReal));
           setCodSaving(codFeeQuoted + deliveryGap);
 
-          trackDeliveryCheck({ pincode: pinCode, serviceable: true, shippingAmount, paymentMethod });
+          trackDeliveryCheck({ pincode: pinCode, serviceable: true, shippingAmount, placement: "checkout" });
         } else {
-          showNotificationRef.current?.("Unable to calculate shipping. Please try again.", "error");
+          setShippingError("Unable to calculate shipping.");
+          setShippingErrorKind("temporary");
+          setPricingDetails(prev => ({ ...prev, shipping: null }));
+          trackDeliveryCheck({ pincode: pinCode, serviceable: false, errorReason: "no rate in response", placement: "checkout" });
         }
       } catch (error) {
         if (cancelled) return;
         console.error('[Shipping Calculation Failed]:', error);
         
         const errorMsg = error?.data?.message || error?.message || "";
-        setShippingError(errorMsg);
+        // Only PINCODE_NOT_SERVICEABLE means no courier goes there. Anything else (network, timeout, 5xx) must not
+        // tell the shopper their pincode is not available: they get "Try again" instead.
+        const notServiceable = error?.data?.data?.code === "PINCODE_NOT_SERVICEABLE" || /don't deliver/i.test(errorMsg);
+        setShippingError(errorMsg || "Could not calculate shipping.");
+        setShippingErrorKind(notServiceable ? "not_serviceable" : "temporary");
         setPricingDetails(prev => ({ ...prev, shipping: null }));
-        showNotificationRef.current?.(errorMsg || "Failed to calculate shipping charges.", "error");
+        trackDeliveryCheck({ pincode: pinCode, serviceable: false, errorReason: (errorMsg || (notServiceable ? "not serviceable" : "check failed")).slice(0, 160), placement: "checkout" });
       }
     };
 
     fetchShippingRate();
     return () => { cancelled = true; };
-  }, [currentStep, reviewStep, pinCode, cartItems, paymentMethod, freeShippingOfferData, ruleDiscountSavings, freeShippingNow]);
+  }, [currentStep, reviewStep, pinCode, cartItems, paymentMethod, freeShippingOfferData, ruleDiscountSavings, freeShippingNow, shippingRetry]);
 
   useEffect(() => {
     if (savedAddressData?.success) {
@@ -1484,6 +1495,8 @@ const CheckoutPage = () => {
   const codRemaining = Math.max(0, totalToPay - codAdvance);
   // Amount is safe to charge only once shipping has actually settled.
   // ...and once offers are re-priced: switching COD <-> online changes prepaid-only offers.
+  // Typed into WhatsApp from the shipping error box at checkout.
+  const shippingHelpText = `Hi Urban Nook, at checkout delivery is not showing for pincode ${pinCode || "___"} (${cartItems.length} item${cartItems.length === 1 ? "" : "s"} in my cart). How can I order?`;
   const amountsSettled = !isCalculatingShipping && !isPricingPromotions && !isQuotingCart && pricingDetails.shipping !== null && !shippingError;
   const payBusy = isOrdering || !!pendingPay;
   // COD fee nudge (desktop card above the form, mobile strip in the sticky bar).
@@ -2481,29 +2494,47 @@ const CheckoutPage = () => {
 
               {/* Shipping error banner */}
               {shippingError && (
-                <div className="bg-red-50 border-2 border-red-200 rounded-2xl p-5 flex items-start gap-4">
+                <div className="bg-red-50 border-2 border-red-200 rounded-2xl p-5 flex items-start gap-4" role="alert">
                   <div className="w-10 h-10 rounded-xl bg-red-100 flex items-center justify-center shrink-0">
                     <i className="fa-solid fa-triangle-exclamation text-red-500 text-lg" />
                   </div>
                   <div className="flex-1">
                     <p className="text-sm font-bold text-red-800 mb-1">
-                      Shipping Not Available
+                      {shippingErrorKind === "not_serviceable" ? `Courier delivery is not showing for ${pinCode}` : "We couldn't calculate shipping"}
                     </p>
                     <p className="text-xs text-red-600 leading-relaxed">
-                      Shipping is not available for this pincode. Please change
-                      your pincode and try again.
+                      {shippingErrorKind === "not_serviceable"
+                        ? "Our courier partners don't list this pincode yet. Message us on WhatsApp and we will check other ways to get your order to you, or use a different address."
+                        : "This is usually a short network problem, not your pincode. Please try again, or message us and we will help you order."}
                     </p>
-                    <button
-                      onClick={() => {
-                        goToStep(addressStep);
-                        setShowMapModal(true);
-                        setShippingError("");
-                      }}
-                      className="mt-3 text-xs font-bold text-red-600 border-2 border-red-300 px-4 py-2 rounded-lg hover:bg-red-100 transition-colors flex items-center gap-2"
-                    >
-                      <i className="fa-solid fa-location-dot text-xs" /> Change
-                      Address
-                    </button>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {shippingErrorKind !== "not_serviceable" && (
+                        <button
+                          onClick={() => { setShippingError(""); setShippingRetry((n) => n + 1); }}
+                          className="text-xs font-bold text-white bg-red-600 px-4 py-2 rounded-lg hover:bg-red-700 transition-colors flex items-center gap-2"
+                        >
+                          <i className="fa-solid fa-rotate-right text-xs" /> Try again
+                        </button>
+                      )}
+                      <a
+                        href={getSupportWhatsAppUrl(shippingHelpText, WA_SOURCE.PIN_CHECKOUT)}
+                        onClick={onSupportWhatsAppClick(shippingHelpText, WA_SOURCE.PIN_CHECKOUT)}
+                        rel="noopener noreferrer"
+                        className="text-xs font-bold text-white bg-[#25D366] px-4 py-2 rounded-lg hover:bg-[#1ebe5b] transition-colors flex items-center gap-2"
+                      >
+                        <i className="fa-brands fa-whatsapp text-sm" /> Ask on WhatsApp
+                      </a>
+                      <button
+                        onClick={() => {
+                          goToStep(addressStep);
+                          setShowMapModal(true);
+                          setShippingError("");
+                        }}
+                        className="text-xs font-bold text-red-600 border-2 border-red-300 px-4 py-2 rounded-lg hover:bg-red-100 transition-colors flex items-center gap-2"
+                      >
+                        <i className="fa-solid fa-location-dot text-xs" /> Change Address
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}

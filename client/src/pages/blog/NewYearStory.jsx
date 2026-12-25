@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import ShopProductCard from '../../component/ShopProductCard';
 import { trackSelectItem } from '../../utils/analytics';
-import { getSupportWhatsAppUrl } from '../../utils/contactHelper';
+import { getSupportWhatsAppUrl, WA_SOURCE } from '../../utils/contactHelper';
 import BlogTracker from './BlogTracker';
 import { newYearNcrText } from './blogTheme';
 
@@ -72,7 +72,7 @@ export default function NewYearStory({ post, ny, picks, shopPicks, firstPick, li
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
               {shopPicks.length > 0 && <a href="#shop" className="ny-btn ny-btn-gold">Shop the picks</a>}
-              <a href={getSupportWhatsAppUrl(newYearNcrText(post.title))} target="_blank" rel="noopener noreferrer" className="ny-btn ny-btn-ghost">
+              <a href={getSupportWhatsAppUrl(newYearNcrText(post.title), WA_SOURCE.BLOG_NEW_YEAR)} target="_blank" rel="noopener noreferrer" className="ny-btn ny-btn-ghost">
                 <i className="fa-brands fa-whatsapp" aria-hidden="true" /> In Delhi NCR? Ask about today
               </a>
             </div>

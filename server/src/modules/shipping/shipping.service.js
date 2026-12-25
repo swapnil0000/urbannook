@@ -124,7 +124,10 @@ const calculateShippingRate = async ({ pincode, cartItems, paymentType = "PREPAI
   }
 
   const validPaymentType = ["PREPAID", "COD"].includes(paymentType) ? paymentType : "PREPAID";
-  const MAX_RETRIES = 5;
+  // Worst case 3 × 8s + 1.5s + 3s backoff ≈ 28s, so the shopper's request ends (with a rate, or the static-rate
+  // fallback in shippingRateFallback.service.js) well before a proxy / browser timeout. Was 5 × 15s ≈ 90s, which
+  // could time out at the proxy and show "Shipping not available" for a pincode that is fine.
+  const MAX_RETRIES = 3;
   let attempt = 0;
   let lastError = null;
 
@@ -230,7 +233,7 @@ const calculateShippingRate = async ({ pincode, cartItems, paymentType = "PREPAI
               "private-key": process.env.SHIPMOZO_PRIVATE_KEY,
               "public-key": process.env.SHIPMOZO_PUBLIC_KEY,
             },
-            timeout: 15000,
+            timeout: 8000,
           },
         );
 
