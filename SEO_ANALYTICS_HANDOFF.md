@@ -207,6 +207,16 @@ L × B × H). Empty when unknown. Merchant Center reads the feed daily.
 `BlogPosting.about` lists linked products as `Thing` (name + URL), not `Product`: Google flags a `Product` without
 `offers`/`review`/`aggregateRating` as an invalid product snippet. Full `Product`/`Offer` schema stays on the product pages.
 
+### Seasonal blog looks (2026-12-25)
+All decided from the post's slug and tags in `client/src/pages/blog/blogTheme.js` (no new DB field):
+- **New Year posts** (tag `new year` or slug starting `new-year`) render with `NewYearStory.jsx`: a clean
+  midnight + gold layout, no Japanese styling or Japanese web fonts. Same SEO head, JSON-LD, product zones and
+  tracking (`data-blog-prose`, `data-blog-zone`, `select_item` placements) as other posts. A chip row and a
+  "Keep reading" block link the 8 New Year posts to each other (`NEW_YEAR_POSTS`).
+- **Secret Santa posts** after 25 Dec (India time) until 30 Nov: still live and in the sitemap (Google keeps
+  the ranking for next December), but a top banner links to `/blog/new-year-gift-ideas-india`, the urgent-NCR
+  button is hidden, and `/blog` does not list them (`hiddenFromList`). From 1 Dec they come back automatically.
+
 ## I. Google Merchant feed made Ads-policy safe (2026-10-20, branch `feat/google-ads-feed-compliance`)
 
 `GET /api/v1/catalog/google-feed.tsv` (`server/src/controller/catalog.controller.js`) now:

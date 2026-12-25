@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { giftTheme, BUDGET_CHIPS, urgentText } from '../blogTheme';
+import { giftTheme, BUDGET_CHIPS, urgentText, santaSeasonOver, hiddenFromList, newYearTheme, NEW_YEAR_HUB, newYearNcrText } from '../blogTheme';
+
+const IN_SEASON = new Date('2026-12-20T06:00:00Z');
+const AFTER = new Date('2026-12-25T19:00:00Z'); // 26 Dec 00:30 IST
 
 describe('giftTheme', () => {
   it('is null for anime / sword stories', () => {
@@ -8,7 +11,7 @@ describe('giftTheme', () => {
   });
 
   it('marks Secret Santa posts (by slug or tag) as santa + urgent', () => {
-    const t = giftTheme({ slug: 'secret-santa-gifts-delhi-ncr', tags: [] });
+    const t = giftTheme({ slug: 'secret-santa-gifts-delhi-ncr', tags: [] }, IN_SEASON);
     expect(t).toMatchObject({ santa: true, urgent: true });
     expect(t.kicker).toMatch(/Secret Santa/);
     expect(giftTheme({ slug: 'office-picks', tags: ['Secret Santa'] }).santa).toBe(true);
@@ -28,5 +31,41 @@ describe('giftTheme', () => {
 
   it('pre-fills the WhatsApp text with the post title', () => {
     expect(urgentText('Last-Minute Gifts')).toContain('"Last-Minute Gifts"');
+  });
+});
+
+describe('Secret Santa season', () => {
+  it('is on from 1 to 25 Dec India time, over from 26 Dec', () => {
+    expect(santaSeasonOver(IN_SEASON)).toBe(false);
+    expect(santaSeasonOver(new Date('2026-12-25T18:00:00Z'))).toBe(false); // 25 Dec 23:30 IST
+    expect(santaSeasonOver(AFTER)).toBe(true);
+    expect(santaSeasonOver(new Date('2027-06-01T00:00:00Z'))).toBe(true);
+    expect(santaSeasonOver(new Date('2027-12-01T00:00:00Z'))).toBe(false);
+  });
+
+  it('after the season: banner to the New Year hub, no urgent button, hidden from the list', () => {
+    const post = { slug: 'secret-santa-gift-ideas-india', tags: ['secret santa'] };
+    const t = giftTheme(post, AFTER);
+    expect(t.seasonOver).toMatchObject({ to: NEW_YEAR_HUB });
+    expect(t.urgent).toBe(false);
+    expect(giftTheme(post, IN_SEASON).seasonOver).toBeNull();
+    expect(hiddenFromList(post, AFTER)).toBe(true);
+    expect(hiddenFromList(post, IN_SEASON)).toBe(false);
+    expect(hiddenFromList({ slug: 'best-gifts-under-500-india', tags: ['gifts'] }, AFTER)).toBe(false);
+  });
+});
+
+describe('newYearTheme', () => {
+  it('picks New Year posts by slug or tag, and lists the other New Year posts', () => {
+    const t = newYearTheme({ slug: 'new-year-gift-ideas-india', tags: [] });
+    expect(t.kicker).toMatch(/New Year 2027/);
+    expect(t.more.find((m) => m.to === '/blog/new-year-gift-ideas-india')).toBeUndefined();
+    expect(newYearTheme({ slug: 'anime-characters-new-beginnings', tags: ['new year', 'anime'] })).not.toBeNull();
+    expect(newYearTheme({ slug: 'zoro-swords-explained', tags: ['one piece'] })).toBeNull();
+    expect(newYearTheme(null)).toBeNull();
+  });
+
+  it('WhatsApp text asks, never promises', () => {
+    expect(newYearNcrText('X')).toMatch(/Is Rapido delivery or pickup possible\?/);
   });
 });

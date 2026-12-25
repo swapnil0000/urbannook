@@ -8,7 +8,8 @@ import NotFound from '../NotFound';
 import { toPicks } from './blogPicks';
 import { trackSelectItem } from '../../utils/analytics';
 import BlogTracker from './BlogTracker';
-import { giftTheme, urgentText } from './blogTheme';
+import { giftTheme, newYearTheme, urgentText } from './blogTheme';
+import NewYearStory from './NewYearStory';
 import { getSupportWhatsAppUrl } from '../../utils/contactHelper';
 
 
@@ -129,6 +130,8 @@ const BlogPostPage = () => {
   const reviews = post.reviews || [];
   // Gift / Secret Santa posts: festive look, budget chips, urgent-NCR WhatsApp button.
   const gift = giftTheme(post);
+  // New Year posts: their own clean layout (NewYearStory.jsx), not the Japanese journal style.
+  const ny = newYearTheme(post);
   const structuredData = [
     {
       '@context': 'https://schema.org', '@type': 'BlogPosting',
@@ -154,18 +157,37 @@ const BlogPostPage = () => {
     },
   ];
 
+  // metaTitle is used as written; otherwise "<title> | UrbanNook". Admin → SEO Pages can still override.
+  const seo = (
+    <SEOHead
+      title={post.title}
+      rawTitle={post.metaTitle || undefined}
+      description={description}
+      url={url}
+      image={post.coverImage || undefined}
+      type="article"
+      structuredData={structuredData}
+    />
+  );
+
+  if (ny) {
+    return (
+      <>
+        {seo}
+        <NewYearStory post={post} ny={ny} picks={picks} shopPicks={shopPicks} firstPick={firstPick} listId={listId} listName={listName} reviews={reviews} />
+      </>
+    );
+  }
+
   return (
     <div className={`jp-page min-h-screen ${gift ? 'gift-page' : ''} ${firstPick ? 'pb-20 lg:pb-0' : ''}`}>
-      {/* metaTitle is used as written; otherwise "<title> | UrbanNook". Admin → SEO Pages can still override. */}
-      <SEOHead
-        title={post.title}
-        rawTitle={post.metaTitle || undefined}
-        description={description}
-        url={url}
-        image={post.coverImage || undefined}
-        type="article"
-        structuredData={structuredData}
-      />
+      {seo}
+      {/* Secret Santa posts after 25 Dec: stay live for Google, but send readers on to New Year. */}
+      {gift?.seasonOver && (
+        <Link to={gift.seasonOver.to} className="season-over">
+          <span>{gift.seasonOver.text}</span> <span aria-hidden="true">→</span>
+        </Link>
+      )}
       <Helmet>
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         <link rel="stylesheet" href={JP_FONTS_URL} />
@@ -370,6 +392,9 @@ const BlogPostPage = () => {
         .gift-chips span { font-weight: 600; opacity: .75; margin-right: .25rem; }
         .gift-chips a { padding: .4rem .9rem; border-radius: 999px; background: #fff; border: 1px solid rgba(31,107,69,.35); color: #12402b; font-weight: 600; text-decoration: none; }
         .gift-chips a:hover { background: #12402b; color: #fff; }
+        .season-over { display: flex; justify-content: center; align-items: center; gap: .5rem; padding: .75rem 1rem; background: #0e1530; color: #fff; font-family: Inter, system-ui, sans-serif; font-weight: 700; font-size: .95rem; text-align: center; }
+        .season-over span:first-child { text-decoration: underline; text-decoration-color: #d9a441; text-underline-offset: 4px; }
+        .season-over:hover { background: #1b2450; }
         .jp-page { --washi:#f3ead8; --washi-2:#ebdfc6; --sumi:#1c1a17; --shu:#b7282e; --kin:#a8843a;
           background-color: var(--washi); color: var(--sumi); font-family: 'Noto Serif JP', Georgia, serif;
           background-image: radial-gradient(rgba(120,90,40,.06) 1px, transparent 1px); background-size: 3px 3px; }

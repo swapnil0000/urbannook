@@ -17,7 +17,7 @@ import { suggestedItems } from '../../utils/relatedItems';
 import { animeRowOf } from '../../utils/shopRows';
 import NotifyMeModal from '../../component/NotifyMeModal';
 import ComparisonTable from '../../component/ComparisonTable';
-import ImageCarousel from '../../component/ImageCarousel';
+import ImageCarousel, { isVideoSrc } from '../../component/ImageCarousel';
 import CommunityShots from '../../component/CommunityShots';
 import { motion, AnimatePresence } from 'motion/react';
 import { ScrollColorBand, MotionRoot } from '../../component/motion';
@@ -420,6 +420,13 @@ const ProductDetailPage = () => {
     if (product.variantDetails[0].variantImage?.length) return product.variantDetails[0].variantImage;
     return ['https://urbannook.in/assets/logo.webp'];
   }, [product, selectedVariant]);
+  // The variant's video (3D flip loop), if the admin added one, is the 2nd gallery slide. Only the carousel gets it:
+  // galleryImages stays photos only (SEO image, look closer, lightbox, JSON-LD).
+  const galleryVideo = selectedVariantObj?.variantVideo || '';
+  const galleryItems = useMemo(
+    () => (galleryVideo && isVideoSrc(galleryVideo) ? [galleryImages[0], galleryVideo, ...galleryImages.slice(1)] : galleryImages),
+    [galleryImages, galleryVideo]
+  );
   const customLookCloser = pdpDisplay.media.lookCloserByVariant?.find((entry) => entry.sku === (selectedVariantObj?.sku || selectedVariant));
   const lookCloserImages = useMemo(() => customLookCloser ? customLookCloser.images.filter((image) => galleryImages.includes(image)) : galleryImages, [customLookCloser, galleryImages]);
 
@@ -996,7 +1003,7 @@ const ProductDetailPage = () => {
         <div className="pdp-product-layout grid lg:grid-cols-2 gap-2 sm:gap-8 lg:gap-10">
           {/* GALLERY - one big full-width framed image (swipe + dots on mobile, arrows on desktop) */}
           <div className="lg:sticky lg:top-24 self-start w-full min-w-0 relative">
-            <ImageCarousel priority thumbs hideCounter images={galleryImages} alt={(i) => `${imageTitle} - photo ${i + 1}`} onImgErr={onImgErr} onItemClick={(i) => setLightbox({ list: galleryImages, idx: i })} />
+            <ImageCarousel priority thumbs hideCounter images={galleryItems} alt={(i) => (isVideoSrc(galleryItems[i]) ? `${imageTitle} - 3D effect video` : `${imageTitle} - photo ${i + 1}`)} onImgErr={onImgErr} onItemClick={(i) => { const idx = galleryImages.indexOf(galleryItems[i]); if (idx >= 0) setLightbox({ list: galleryImages, idx }); }} />
             <div className="pdp-gallery-actions" aria-label="Product actions">
               <button onClick={handleShareClick} aria-label="Share this product" className="pdp-gallery-action" type="button">
                 <svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.7 13.5 6.6 3.9M15.3 6.6 8.7 10.5" /></svg>
