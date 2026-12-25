@@ -1,3 +1,4 @@
+import { getSupportWhatsAppUrl, WA_SOURCE } from '../utils/contactHelper';
    export const aboutValues = [
     {
       id: "01",
@@ -104,7 +105,7 @@ export  const socialLinks = [
       name: 'Chat on WhatsApp',
       icon: 'fa-brands fa-whatsapp',
       color: 'bg-[#25D366]',
-      link: 'https://wa.me/+919124081005?text=Hi! I am interested in Urban Nook products.',
+      link: getSupportWhatsAppUrl('Hi! I am interested in Urban Nook products.', WA_SOURCE.SOCIAL),
     },
     {
       id: 'instagram',

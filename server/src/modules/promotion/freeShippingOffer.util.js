@@ -1,5 +1,6 @@
 import Promotion from "./promotion.model.js";
 import { COD_FEE } from "../order/orderAmount.util.js";
+import { STANDARD_DELIVERY } from "../shipping/standardDelivery.js";
 
 /**
  * Returns { isActive, thresholdAmount } — the raw free-shipping-threshold
@@ -39,4 +40,4 @@ export const getFreeShippingConfig = async () => {
 
 // What the storefront is given: the config plus the COD fee, so checkout can show
 // it before any shipping quote. Same constant the order charge uses.
-export const getPublicFreeShippingConfig = async () => ({ ...(await getFreeShippingConfig()), codFee: COD_FEE });
+export const getPublicFreeShippingConfig = async () => ({ ...(await getFreeShippingConfig()), codFee: COD_FEE, standardDelivery: STANDARD_DELIVERY });

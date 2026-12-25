@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { getApiUrl } from "../config/appUrls";
 import { track } from "../utils/analytics";
 import { isInAppBrowser } from "../utils/browserEnv";
@@ -21,7 +21,20 @@ const REASONS = [
  * Saves to /payment-feedback (admin → Failed orders) and fires a
  * payment_cancel_feedback event. Skippable — it must never block a retry.
  */
-export default function PaymentCancelFeedbackModal({ razorpayOrderId, value, onClose }) {
+export default function PaymentCancelFeedbackModal({ razorpayOrderId, value, onClose, rescue, failedMessage = "" }) {
+  // `rescue` (optional) = { total, codAdvance, codRemaining, onRetry, onCod }. With it, the sheet first offers ways to
+  // FINISH the order (try again / pay a small advance and the rest on delivery / talk to us) and asks "what stopped you?"
+  // only if the shopper declines. Without it (older callers) it is the plain reasons form.
+  const [view, setView] = useState(rescue ? "rescue" : "reasons");
+  useEffect(() => {
+    if (rescue) track("payment_rescue_shown", { order_id: razorpayOrderId, value, cod_offered: rescue.codAdvance > 0, after: failedMessage ? "failed" : "closed" });
+    // once per dismissed attempt
+  }, [razorpayOrderId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const act = (action, fn) => {
+    track("payment_rescue_action", { order_id: razorpayOrderId, value, action });
+    onClose();
+    fn?.();
+  };
   const [reason, setReason] = useState("");
   const [comment, setComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -29,9 +42,10 @@ export default function PaymentCancelFeedbackModal({ razorpayOrderId, value, onC
   const [done, setDone] = useState(false);
 
   const skip = () => {
-    track("payment_cancel_feedback_skipped", { order_id: razorpayOrderId, value });
+    track("payment_cancel_feedback_skipped", { order_id: razorpayOrderId, value, view });
     onClose();
   };
+  const money = (n) => `₹${Math.round(Number(n) || 0).toLocaleString("en-IN")}`;
 
   const submit = async () => {
     if (!reason) { setError("Please pick a reason"); return; }
@@ -75,7 +89,52 @@ export default function PaymentCancelFeedbackModal({ razorpayOrderId, value, onC
           <span className="w-10 h-1 rounded-full bg-gray-200" />
         </div>
 
-        {done ? (
+        {view === "rescue" && !done ? (
+          <div className="px-5 pt-3 pb-4 sm:p-6">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 id="pcf-title" className="text-base sm:text-lg font-bold text-gray-900">{failedMessage ? "That payment didn't go through" : "Your order is saved"}</h2>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  {failedMessage ? `${failedMessage} Your cart and address are saved.` : "Nothing was charged. Pick how you want to finish."}
+                </p>
+              </div>
+              <button onClick={skip} aria-label="Close" className="hidden sm:flex w-8 h-8 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 shrink-0">
+                <i className="fa-solid fa-xmark" />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => act("retry", rescue.onRetry)}
+              className="mt-4 w-full rounded-xl bg-[#E63329] text-white font-bold text-sm py-3.5 flex items-center justify-between px-4 active:scale-[.99] transition"
+            >
+              <span>Try payment again</span>
+              <span className="text-white/90">{money(rescue.total)}</span>
+            </button>
+            <p className="mt-1.5 text-[11px] text-gray-500 text-center">UPI, cards and netbanking. Your cart and address are kept.</p>
+
+            {rescue.codAdvance > 0 && (
+              <button
+                type="button"
+                onClick={() => act("cod", rescue.onCod)}
+                className="mt-3 w-full rounded-xl border-2 border-gray-200 hover:border-gray-300 bg-white text-left px-4 py-3 active:scale-[.99] transition"
+              >
+                <span className="block text-sm font-bold text-gray-900">Pay {money(rescue.codAdvance)} now, rest on delivery</span>
+                <span className="block text-xs text-gray-500 mt-0.5">Pay the remaining {money(rescue.codRemaining)} in cash or UPI when it arrives.</span>
+              </button>
+            )}
+
+            <CheckoutHelpLine compact reason="payment_cancelled" placement="rescue_sheet" orderId={razorpayOrderId} value={value} className="mt-3 rounded-xl bg-gray-50 p-3" />
+
+            <button
+              type="button"
+              onClick={() => { track("payment_rescue_action", { order_id: razorpayOrderId, value, action: "not_now" }); setView("reasons"); }}
+              className="mt-3 w-full text-center text-xs font-semibold text-gray-500 hover:text-gray-700 py-1.5"
+            >
+              Not now, tell us what stopped you
+            </button>
+          </div>
+        ) : done ? (
           <div className="px-6 py-10 text-center">
             <i className="fa-solid fa-heart text-[#E63329] text-2xl" />
             <p className="mt-3 text-sm font-bold text-gray-800">Thanks for telling us!</p>

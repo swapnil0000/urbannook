@@ -207,6 +207,35 @@ L × B × H). Empty when unknown. Merchant Center reads the feed daily.
 `BlogPosting.about` lists linked products as `Thing` (name + URL), not `Product`: Google flags a `Product` without
 `offers`/`review`/`aggregateRating` as an invalid product snippet. Full `Product`/`Offer` schema stays on the product pages.
 
+### Blog post look and seasonal rules (2026-12-25)
+Every `/blog/:slug` post now renders with one clean layout, `client/src/pages/blog/BlogStory.jsx` (midnight +
+gold hero, plain sans-serif text, white product cards). The old "Japan journal" style (washi paper, kanji labels,
+seal, Japanese web fonts) is gone. Same SEO head, JSON-LD, product zones and tracking (`data-blog-prose`,
+`data-blog-zone`, `select_item` placements) as before. Only the words and links change, from
+`storyTheme(post)` in `client/src/pages/blog/blogTheme.js` (slug, tags and the API's `series`; no new DB field):
+- **New Year posts** (tag `new year` or slug starting `new-year`): "New Year 2027" label, chip row and "Keep
+  reading" block linking the 8 New Year posts (`NEW_YEAR_POSTS`), "In Delhi NCR? Ask about today" WhatsApp
+  button (`BLOG-NY`).
+- **Gift posts** (gift / christmas slug or tags): "Shop by budget" chips to the 4 budget guides.
+- **Secret Santa posts:** in season (1 to 25 Dec, India time) they also get the urgent-NCR WhatsApp button
+  (`BLOG-SANTA`). From 26 Dec to 30 Nov they stay live and in the sitemap (Google keeps the ranking for next
+  December), but a top banner links to `/blog/new-year-gift-ideas-india`, the WhatsApp button is hidden, and
+  `/blog` does not list them (`hiddenFromList`). From 1 Dec they come back automatically.
+- **Normal stories** (anime, figures, cars, desk): kicker "<Series> · UrbanNook Journal" and links to
+  `/category/<series>` and `/blog#<series>` when the API gives a `series`.
+
+### WhatsApp source tag and pincode checks (2026-12-25)
+- **Where a chat came from:** every website WhatsApp button adds a last line `Ref: <CODE>` to the typed message
+  (`WA_SOURCE` in `client/src/utils/contactHelper.js`): `HELP` (Help widget), `SUPPORT` (support page),
+  `CHK-HELP` (checkout help line), `SAMEDAY-PDP` / `SAMEDAY-CHK` (Delhi NCR same-day box), `PDP-Q` (product
+  question), `PIN-PDP` / `PIN-CHK` (pincode or shipping problem), `BLOG-SANTA`, `BLOG-NY`, `STALL`, `SOCIAL`.
+  New button = new code there. The shopper can delete the line, so treat it as a hint, not a guarantee.
+- **`delivery_check`** now has `placement` (`pdp` | `checkout`). Checkout failures were not recorded before this
+  change; they now are, with `error_reason`. "Not serviceable" is only the API's `PINCODE_NOT_SERVICEABLE`
+  (no courier); any other error shows "Try again" and never "not available". Both cases offer "Ask on WhatsApp".
+- **Shipping rate check:** 3 tries × 8 s (was 5 × 15 s ≈ 90 s, which could time out at the proxy and look like an
+  unserviceable pincode). After that the static-rate fallback applies, as before.
+
 ## I. Google Merchant feed made Ads-policy safe (2026-10-20, branch `feat/google-ads-feed-compliance`)
 
 `GET /api/v1/catalog/google-feed.tsv` (`server/src/controller/catalog.controller.js`) now:

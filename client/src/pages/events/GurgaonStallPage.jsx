@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import SEOHead from '../../component/SEOHead';
 import { track } from '../../utils/analytics';
-import { getSupportWhatsAppUrl, onSupportWhatsAppClick } from '../../utils/contactHelper';
+import { getSupportWhatsAppUrl, onSupportWhatsAppClick, WA_SOURCE } from '../../utils/contactHelper';
 
 // ── Fill these in (the page hides any line that is empty) ───────────────────────────────────────────────
 const EVENT = {
@@ -61,8 +61,8 @@ const GurgaonStallPage = () => {
             </a>
           )}
           <a
-            href={getSupportWhatsAppUrl(MESSAGE)}
-            onClick={(e) => { click('whatsapp'); onSupportWhatsAppClick(MESSAGE)(e); }}
+            href={getSupportWhatsAppUrl(MESSAGE, WA_SOURCE.STALL)}
+            onClick={(e) => { click('whatsapp'); onSupportWhatsAppClick(MESSAGE, WA_SOURCE.STALL)(e); }}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex min-h-11 items-center gap-2 bg-[#25D366] px-5 text-sm font-bold text-white hover:bg-[#1ebe5b]"

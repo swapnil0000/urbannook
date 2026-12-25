@@ -6,6 +6,7 @@ import {
   SUPPORT_PHONE_DISPLAY,
   SUPPORT_TEL_URL,
   getSupportWhatsAppUrl,
+  WA_SOURCE,
   isSupportCallOpen,
   onSupportWhatsAppClick,
 } from "../../utils/contactHelper";
@@ -36,7 +37,7 @@ export default function CheckoutHelpLine({ reason, orderId, value, compact = fal
   const onCall = () => track("checkout_help_click", { ...meta, channel: "call" });
   const onWhatsApp = (e) => {
     track("checkout_help_click", { ...meta, channel: "whatsapp" });
-    onSupportWhatsAppClick(message)(e);
+    onSupportWhatsAppClick(message, WA_SOURCE.CHECKOUT_HELP)(e);
   };
 
   const buttons = (
@@ -51,7 +52,7 @@ export default function CheckoutHelpLine({ reason, orderId, value, compact = fal
         </a>
       )}
       <a
-        href={getSupportWhatsAppUrl(message)}
+        href={getSupportWhatsAppUrl(message, WA_SOURCE.CHECKOUT_HELP)}
         onClick={onWhatsApp}
         target="_blank"
         rel="noopener noreferrer"

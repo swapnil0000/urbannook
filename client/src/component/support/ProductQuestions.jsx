@@ -1,4 +1,4 @@
-import { getSupportWhatsAppUrl, onSupportWhatsAppClick } from '../../utils/contactHelper';
+import { getSupportWhatsAppUrl, onSupportWhatsAppClick, WA_SOURCE } from '../../utils/contactHelper';
 
 /**
  * One quiet line under the buy buttons: "Questions? Chat on WhatsApp" (short on
@@ -12,8 +12,8 @@ const ProductQuestions = ({ productName, variantName, url, className = '' }) => 
   const message = `Hi Urban Nook! I have a question about ${subject}:\n\n${url}`;
   return (
     <a
-      href={getSupportWhatsAppUrl(message)}
-      onClick={onSupportWhatsAppClick(message)}
+      href={getSupportWhatsAppUrl(message, WA_SOURCE.PRODUCT_QUESTION)}
+      onClick={onSupportWhatsAppClick(message, WA_SOURCE.PRODUCT_QUESTION)}
       rel="noopener noreferrer"
       className={`group flex items-center justify-center gap-2 text-[13px] text-muted ${className}`}
     >

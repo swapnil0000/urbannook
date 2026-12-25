@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useGetBlogPostsQuery } from '../../store/api/productsApi';
 import SEOHead from '../../component/SEOHead';
+import { hiddenFromList } from './blogTheme';
 
 const SITE = 'https://www.urbannook.in';
 const date = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
@@ -38,7 +39,8 @@ const PostCard = ({ p }) => (
 // within each group. Each franchise links to its shop page (/category/<series>).
 const BlogListPage = () => {
   const { data, isLoading, error } = useGetBlogPostsQuery({ limit: 100 });
-  const posts = data?.data || [];
+  // Out-of-season posts (Secret Santa after 25 Dec) stay live at their URL but are not listed here.
+  const posts = (data?.data || []).filter((p) => !hiddenFromList(p));
   const groups = groupBySeries(posts);
 
   const structuredData = [

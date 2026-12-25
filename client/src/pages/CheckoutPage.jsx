@@ -39,6 +39,7 @@ import { useRetireGiftWrap } from "../hooks/useRetireGiftWrap";
 import { getDeliveryWindow, isNcrPincode } from "../utils/deliveryEstimate";
 import NcrSameDay from "../component/support/NcrSameDay";
 import CheckoutHelpLine from "../component/support/CheckoutHelpLine";
+import { getSupportWhatsAppUrl, onSupportWhatsAppClick, WA_SOURCE } from "../utils/contactHelper";
 import SealBadgeCard, { UnderlineAmount } from "../component/promotions/SealBadgeCard";
 import { useGetCheckoutPromotionsQuery, useGetAvailableCouponsQuery, useLookupCouponMutation } from "../store/api/userApi";
 import { buildPromotionCartItems } from "../utils/promotionCartItems";
@@ -357,6 +358,9 @@ const CheckoutPage = () => {
     discount: 0,
   });
   const [shippingError, setShippingError] = useState("");
+  // "not_serviceable" = the API said no courier goes to this pincode; "temporary" = network / timeout / server hiccup.
+  const [shippingErrorKind, setShippingErrorKind] = useState("temporary");
+  const [shippingRetry, setShippingRetry] = useState(0); // bump to ask for the shipping rate again
   const [paymentMethod, setPaymentMethod] = useState("PREPAID"); // "PREPAID" | "COD"
   // A guest picks HOW to pay before filling anything in. Paying online hands
   // the whole job to Razorpay Magic - it collects contact and address in its
@@ -391,6 +395,9 @@ const CheckoutPage = () => {
   const [payHelp, setPayHelp] = useState(null);
   // { razorpayOrderId, value } while the "what stopped you?" form is open after a Razorpay cancel.
   const [cancelFeedback, setCancelFeedback] = useState(null);
+  // Razorpay's own words for the last failed attempt ({ orderId, message }): payment.failed fires while its modal is still
+  // open, and the rescue sheet (shown when the shopper then closes that modal) says "didn't go through" instead of "cancelled".
+  const lastPayFailRef = useRef(null);
   const [showMapModal, setShowMapModal] = useState(false);
   const [showCouponModal, setShowCouponModal] = useState(false);
   const [isApplyingOffer, setIsApplyingOffer] = useState(false);
@@ -724,24 +731,31 @@ const CheckoutPage = () => {
             : Math.max(0, Math.ceil(codReal) - Math.ceil(prepaidReal));
           setCodSaving(codFeeQuoted + deliveryGap);
 
-          trackDeliveryCheck({ pincode: pinCode, serviceable: true, shippingAmount, paymentMethod });
+          trackDeliveryCheck({ pincode: pinCode, serviceable: true, shippingAmount, placement: "checkout" });
         } else {
-          showNotificationRef.current?.("Unable to calculate shipping. Please try again.", "error");
+          setShippingError("Unable to calculate shipping.");
+          setShippingErrorKind("temporary");
+          setPricingDetails(prev => ({ ...prev, shipping: null }));
+          trackDeliveryCheck({ pincode: pinCode, serviceable: false, errorReason: "no rate in response", placement: "checkout" });
         }
       } catch (error) {
         if (cancelled) return;
         console.error('[Shipping Calculation Failed]:', error);
         
         const errorMsg = error?.data?.message || error?.message || "";
-        setShippingError(errorMsg);
+        // Only PINCODE_NOT_SERVICEABLE means no courier goes there. Anything else (network, timeout, 5xx) must not
+        // tell the shopper their pincode is not available: they get "Try again" instead.
+        const notServiceable = error?.data?.data?.code === "PINCODE_NOT_SERVICEABLE" || /don't deliver/i.test(errorMsg);
+        setShippingError(errorMsg || "Could not calculate shipping.");
+        setShippingErrorKind(notServiceable ? "not_serviceable" : "temporary");
         setPricingDetails(prev => ({ ...prev, shipping: null }));
-        showNotificationRef.current?.(errorMsg || "Failed to calculate shipping charges.", "error");
+        trackDeliveryCheck({ pincode: pinCode, serviceable: false, errorReason: (errorMsg || (notServiceable ? "not serviceable" : "check failed")).slice(0, 160), placement: "checkout" });
       }
     };
 
     fetchShippingRate();
     return () => { cancelled = true; };
-  }, [currentStep, reviewStep, pinCode, cartItems, paymentMethod, freeShippingOfferData, ruleDiscountSavings, freeShippingNow]);
+  }, [currentStep, reviewStep, pinCode, cartItems, paymentMethod, freeShippingOfferData, ruleDiscountSavings, freeShippingNow, shippingRetry]);
 
   useEffect(() => {
     if (savedAddressData?.success) {
@@ -924,7 +938,9 @@ const CheckoutPage = () => {
     setPaymentError("Payment cancelled. Your cart is safe.");
     setPayHelp({ reason: "payment_cancelled", orderId: rpOrderId });
     setShowRetry(true);
-    setCancelFeedback({ razorpayOrderId: rpOrderId, value });
+    const f = lastPayFailRef.current;
+    lastPayFailRef.current = null;
+    setCancelFeedback({ razorpayOrderId: rpOrderId, value, failedMessage: f && f.orderId === rpOrderId ? f.message : "" });
   };
 
   // Extra checkout.js options that switch the modal into Magic. Note this is a
@@ -1313,6 +1329,7 @@ const CheckoutPage = () => {
         rp.on("payment.failed", (r) => {
           trackPaymentFailed({ errorCode: r.error?.code, errorDescription: r.error?.description, paymentMethod, value: totalToPay, orderId: orderResult.data?.razorpayOrderId || orderResult.razorpayOrderId });
           setPaymentError(r.error.description || "Payment failed. Please try again.");
+          lastPayFailRef.current = { orderId: orderResult.data?.razorpayOrderId || orderResult.razorpayOrderId, message: r.error?.description || "The payment did not go through." };
           setPayHelp({ reason: "payment_failed", orderId: orderResult.data?.razorpayOrderId || orderResult.razorpayOrderId });
           setShowRetry(true);
         });
@@ -1415,6 +1432,7 @@ const CheckoutPage = () => {
       rp.on("payment.failed", (r) => {
         trackPaymentFailed({ errorCode: r.error?.code, errorDescription: r.error?.description, paymentMethod, value: totalToPay, orderId: orderResult.data?.razorpayOrderId || orderResult.razorpayOrderId || orderResult.id });
         setPaymentError(r.error.description || "Payment failed. Please try again.");
+        lastPayFailRef.current = { orderId: orderResult.data?.razorpayOrderId || orderResult.razorpayOrderId || orderResult.id, message: r.error?.description || "The payment did not go through." };
         setPayHelp({ reason: "payment_failed", orderId: orderResult.data?.razorpayOrderId || orderResult.razorpayOrderId || orderResult.id });
         setShowRetry(true);
       });
@@ -1484,6 +1502,8 @@ const CheckoutPage = () => {
   const codRemaining = Math.max(0, totalToPay - codAdvance);
   // Amount is safe to charge only once shipping has actually settled.
   // ...and once offers are re-priced: switching COD <-> online changes prepaid-only offers.
+  // Typed into WhatsApp from the shipping error box at checkout.
+  const shippingHelpText = `Hi Urban Nook, at checkout delivery is not showing for pincode ${pinCode || "___"} (${cartItems.length} item${cartItems.length === 1 ? "" : "s"} in my cart). How can I order?`;
   const amountsSettled = !isCalculatingShipping && !isPricingPromotions && !isQuotingCart && pricingDetails.shipping !== null && !shippingError;
   const payBusy = isOrdering || !!pendingPay;
   // COD fee nudge (desktop card above the form, mobile strip in the sticky bar).
@@ -1645,7 +1665,12 @@ const CheckoutPage = () => {
       <PaymentCancelFeedbackModal
         razorpayOrderId={cancelFeedback.razorpayOrderId}
         value={cancelFeedback.value}
+        failedMessage={cancelFeedback.failedMessage}
         onClose={() => setCancelFeedback(null)}
+        rescue={paymentMethod === "COD"
+          // already on COD: the amount in question is the advance, and "pay a little now" is what they just left
+          ? { total: codAdvance, codAdvance: 0, codRemaining: 0, onRetry: handleConfirmCod }
+          : { total: totalToPay, codAdvance, codRemaining, onRetry: handlePayOnline, onCod: handleChooseCod }}
       />
     </Suspense>
   ) : null;
@@ -1671,6 +1696,15 @@ const CheckoutPage = () => {
   if (showPayChoice) {
     const unitCount = cartItems.reduce((n, i) => n + (Number(i.quantity) || 0), 0);
     const itemsTotal = pricingDetails.subtotal + giftWrapAmount - pricingDetails.discount;
+    // Delivery shown BEFORE the pincode: the charge is a static rule on the cart value (server shipping.service.js,
+    // sent as `standardDelivery`), so it is known now. Free shipping (threshold or a free_shipping promotion) shows the
+    // charge struck through next to FREE. Missing rule = old behaviour (no delivery row).
+    const stdDelivery = freeShippingOffer?.standardDelivery;
+    const deliveryCartValue = cartItems.reduce((s, i) => s + Number(i.price || 0) * Number(i.quantity || 0), 0) - ruleDiscountSavings;
+    const deliveryFee = stdDelivery ? (deliveryCartValue >= stdDelivery.threshold ? stdDelivery.atOrAbove : stdDelivery.below) : null;
+    const deliveryCharged = deliveryFee == null || freeShippingNow ? 0 : deliveryFee;
+    const toFreeShipping = !freeShippingNow && freeShippingOffer?.isActive && freeShippingOffer.thresholdAmount > 0
+      ? Math.ceil(freeShippingOffer.thresholdAmount - deliveryCartValue) : 0;
     // Locked while the order is being built and the modal opened. A dismissal
     // or a failed payment records an error, and that unlocks it again -
     // otherwise the customer is left staring at a dead "Opening…" button.
@@ -1725,12 +1759,28 @@ const CheckoutPage = () => {
                 </span>
               </div>
             )}
+            {deliveryFee != null && (
+              <div className="flex items-center justify-between text-sm mt-2.5">
+                <span className="text-gray-500">Delivery</span>
+                {freeShippingNow ? (
+                  <span className="flex items-center gap-2 tabular-nums">
+                    <span className="text-gray-400 line-through">₹{deliveryFee.toLocaleString("en-IN")}</span>
+                    <span className="font-bold text-emerald-600">FREE</span>
+                  </span>
+                ) : (
+                  <span className="font-semibold text-ink tabular-nums">₹{deliveryFee.toLocaleString("en-IN")}</span>
+                )}
+              </div>
+            )}
+            {toFreeShipping > 0 && deliveryFee != null && (
+              <p className="mt-1.5 text-[11px] font-semibold text-emerald-700">Add ₹{toFreeShipping.toLocaleString("en-IN")} more to get free delivery</p>
+            )}
             <div className="flex items-center justify-between pt-3.5 mt-3.5 border-t border-gray-100">
-              <span className="text-[11px] font-bold uppercase tracking-widest text-gray-400">Items total</span>
-              <span className="text-xl font-bold text-ink tabular-nums">₹{Math.round(itemsTotal).toLocaleString("en-IN")}</span>
+              <span className="text-[11px] font-bold uppercase tracking-widest text-gray-400">{deliveryFee != null ? "Total" : "Items total"}</span>
+              <span className="text-xl font-bold text-ink tabular-nums">₹{Math.round(itemsTotal + deliveryCharged).toLocaleString("en-IN")}</span>
             </div>
             <p className="text-[11px] text-gray-400 mt-2 leading-relaxed">
-              Delivery is priced once we have your pincode - free on eligible orders.
+              {deliveryFee != null ? "Delivery is confirmed once we have your pincode." : "Delivery is priced once we have your pincode - free on eligible orders."}
             </p>
           </div>
 
@@ -2481,29 +2531,47 @@ const CheckoutPage = () => {
 
               {/* Shipping error banner */}
               {shippingError && (
-                <div className="bg-red-50 border-2 border-red-200 rounded-2xl p-5 flex items-start gap-4">
+                <div className="bg-red-50 border-2 border-red-200 rounded-2xl p-5 flex items-start gap-4" role="alert">
                   <div className="w-10 h-10 rounded-xl bg-red-100 flex items-center justify-center shrink-0">
                     <i className="fa-solid fa-triangle-exclamation text-red-500 text-lg" />
                   </div>
                   <div className="flex-1">
                     <p className="text-sm font-bold text-red-800 mb-1">
-                      Shipping Not Available
+                      {shippingErrorKind === "not_serviceable" ? `Courier delivery is not showing for ${pinCode}` : "We couldn't calculate shipping"}
                     </p>
                     <p className="text-xs text-red-600 leading-relaxed">
-                      Shipping is not available for this pincode. Please change
-                      your pincode and try again.
+                      {shippingErrorKind === "not_serviceable"
+                        ? "Our courier partners don't list this pincode yet. Message us on WhatsApp and we will check other ways to get your order to you, or use a different address."
+                        : "This is usually a short network problem, not your pincode. Please try again, or message us and we will help you order."}
                     </p>
-                    <button
-                      onClick={() => {
-                        goToStep(addressStep);
-                        setShowMapModal(true);
-                        setShippingError("");
-                      }}
-                      className="mt-3 text-xs font-bold text-red-600 border-2 border-red-300 px-4 py-2 rounded-lg hover:bg-red-100 transition-colors flex items-center gap-2"
-                    >
-                      <i className="fa-solid fa-location-dot text-xs" /> Change
-                      Address
-                    </button>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {shippingErrorKind !== "not_serviceable" && (
+                        <button
+                          onClick={() => { setShippingError(""); setShippingRetry((n) => n + 1); }}
+                          className="text-xs font-bold text-white bg-red-600 px-4 py-2 rounded-lg hover:bg-red-700 transition-colors flex items-center gap-2"
+                        >
+                          <i className="fa-solid fa-rotate-right text-xs" /> Try again
+                        </button>
+                      )}
+                      <a
+                        href={getSupportWhatsAppUrl(shippingHelpText, WA_SOURCE.PIN_CHECKOUT)}
+                        onClick={onSupportWhatsAppClick(shippingHelpText, WA_SOURCE.PIN_CHECKOUT)}
+                        rel="noopener noreferrer"
+                        className="text-xs font-bold text-white bg-[#25D366] px-4 py-2 rounded-lg hover:bg-[#1ebe5b] transition-colors flex items-center gap-2"
+                      >
+                        <i className="fa-brands fa-whatsapp text-sm" /> Ask on WhatsApp
+                      </a>
+                      <button
+                        onClick={() => {
+                          goToStep(addressStep);
+                          setShowMapModal(true);
+                          setShippingError("");
+                        }}
+                        className="text-xs font-bold text-red-600 border-2 border-red-300 px-4 py-2 rounded-lg hover:bg-red-100 transition-colors flex items-center gap-2"
+                      >
+                        <i className="fa-solid fa-location-dot text-xs" /> Change Address
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}
