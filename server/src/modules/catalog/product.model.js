@@ -66,6 +66,8 @@ const productSchema = mongoose.Schema(
         variantSubTag: { type: String, default: "" },
         // Franchise / theme typed in Admin ("Harry Potter"): gives the variant a series page and pill.
         series: { type: String, default: "", trim: true },
+        // Optional short looping MP4 (3D flip) set in the admin panel; the PDP shows it as a gallery slide after the first image.
+        variantVideo: { type: String, default: "" },
         // ── Per-variant stock (managed from the admin panel) ─────────────────
         // `variantQuantity: null` = not stock-tracked (never auto-OOS by qty).
         // A number decrements on each paid order and derives out-of-stock at <= 0.

@@ -18,6 +18,7 @@ import { animeRowOf } from '../../utils/shopRows';
 import NotifyMeModal from '../../component/NotifyMeModal';
 import ComparisonTable from '../../component/ComparisonTable';
 import ImageCarousel from '../../component/ImageCarousel';
+import { isVideoSrc } from '../../utils/media';
 import CommunityShots from '../../component/CommunityShots';
 import { motion, AnimatePresence } from 'motion/react';
 import { ScrollColorBand, MotionRoot } from '../../component/motion';
@@ -48,6 +49,7 @@ import { shortVariantNames } from '../../utils/variantShortName';
 import { variantOptionGroups, pickVariant, optionVariantTitle } from '../../utils/variantOptions';
 
 import NcrSameDay from '../../component/support/NcrSameDay';
+import { getSupportWhatsAppUrl, onSupportWhatsAppClick, WA_SOURCE } from '../../utils/contactHelper';
 import ProductQuestions from '../../component/support/ProductQuestions';
 
 const MotionDiv = motion.div;
@@ -420,6 +422,13 @@ const ProductDetailPage = () => {
     if (product.variantDetails[0].variantImage?.length) return product.variantDetails[0].variantImage;
     return ['https://urbannook.in/assets/logo.webp'];
   }, [product, selectedVariant]);
+  // The variant's video (3D flip loop), if the admin added one, is the 2nd gallery slide. Only the carousel gets it:
+  // galleryImages stays photos only (SEO image, look closer, lightbox, JSON-LD).
+  const galleryVideo = selectedVariantObj?.variantVideo || '';
+  const galleryItems = useMemo(
+    () => (galleryVideo && isVideoSrc(galleryVideo) ? [galleryImages[0], galleryVideo, ...galleryImages.slice(1)] : galleryImages),
+    [galleryImages, galleryVideo]
+  );
   const customLookCloser = pdpDisplay.media.lookCloserByVariant?.find((entry) => entry.sku === (selectedVariantObj?.sku || selectedVariant));
   const lookCloserImages = useMemo(() => customLookCloser ? customLookCloser.images.filter((image) => galleryImages.includes(image)) : galleryImages, [customLookCloser, galleryImages]);
 
@@ -613,6 +622,8 @@ const ProductDetailPage = () => {
   }, [pendingGiftId, claimableGifts, claimGiftNow, dispatch, showNotification]);
 
   // ── Pincode delivery check - same ShipMozo rate API the checkout uses ──
+  // Typed into WhatsApp from the pincode box when delivery could not be confirmed.
+  const pinMessage = `Hi Urban Nook, delivery is not showing for pincode ${pinInput || '___'} on ${product?.productName || 'a product'}${selectedVariantObj?.variantName ? ` (${selectedVariantObj.variantName})` : ''}. How can I order it?`;
   const handlePinCheck = async () => {
     const pin = pinInput.trim();
     if (!/^[1-9][0-9]{5}$/.test(pin)) { setPinStatus({ ok: false, msg: 'Please enter a valid 6-digit pincode' }); return; }
@@ -630,8 +641,15 @@ const ProductDetailPage = () => {
       trackDeliveryCheck({ pincode: pin, serviceable: true, shippingAmount: charge });
     } catch (err) {
       const reason = err?.data?.message || err?.message || '';
-      setPinStatus({ ok: false, msg: /serviceable/i.test(reason) ? `Sorry - ${pin} isn't serviceable yet` : 'Could not check this pincode. Please try again.' });
-      trackDeliveryCheck({ pincode: pin, serviceable: false, errorReason: reason });
+      // Only the API's PINCODE_NOT_SERVICEABLE means no courier goes there; anything else (network, timeout) is "could
+      // not check", never "not available". Both offer a WhatsApp chat so the shopper can still order with our help.
+      const notServiceable = err?.data?.data?.code === 'PINCODE_NOT_SERVICEABLE' || /don't deliver|serviceable/i.test(reason);
+      setPinStatus({
+        ok: false,
+        notServiceable,
+        msg: notServiceable ? `Our courier partners don't show ${pin} yet` : 'Could not check this pincode right now. Please try again.',
+      });
+      trackDeliveryCheck({ pincode: pin, serviceable: false, errorReason: reason || (notServiceable ? 'not serviceable' : 'check failed') });
     }
   };
 
@@ -996,7 +1014,7 @@ const ProductDetailPage = () => {
         <div className="pdp-product-layout grid lg:grid-cols-2 gap-2 sm:gap-8 lg:gap-10">
           {/* GALLERY - one big full-width framed image (swipe + dots on mobile, arrows on desktop) */}
           <div className="lg:sticky lg:top-24 self-start w-full min-w-0 relative">
-            <ImageCarousel priority thumbs hideCounter images={galleryImages} alt={(i) => `${imageTitle} - photo ${i + 1}`} onImgErr={onImgErr} onItemClick={(i) => setLightbox({ list: galleryImages, idx: i })} />
+            <ImageCarousel priority thumbs hideCounter images={galleryItems} alt={(i) => (isVideoSrc(galleryItems[i]) ? `${imageTitle} - 3D effect video` : `${imageTitle} - photo ${i + 1}`)} onImgErr={onImgErr} onItemClick={(i) => { const idx = galleryImages.indexOf(galleryItems[i]); if (idx >= 0) setLightbox({ list: galleryImages, idx }); }} />
             <div className="pdp-gallery-actions" aria-label="Product actions">
               <button onClick={handleShareClick} aria-label="Share this product" className="pdp-gallery-action" type="button">
                 <svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.7 13.5 6.6 3.9M15.3 6.6 8.7 10.5" /></svg>
@@ -1233,7 +1251,18 @@ const ProductDetailPage = () => {
                           </p>
                         </>
                       ) : (
-                        <p className="font-semibold text-brand">{pinStatus.msg}</p>
+                        <>
+                          <p className="font-semibold text-brand">{pinStatus.msg}</p>
+                          <p className="mt-0.5 text-xs text-muted">{pinStatus.notServiceable ? 'Message us, we will check other ways to get it to you.' : 'Or message us and we will check it for you.'}</p>
+                          <a
+                            href={getSupportWhatsAppUrl(pinMessage, WA_SOURCE.PIN_PDP)}
+                            onClick={onSupportWhatsAppClick(pinMessage, WA_SOURCE.PIN_PDP)}
+                            rel="noopener noreferrer"
+                            className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#25D366] px-3 text-xs font-bold text-white hover:bg-[#1ebe5b]"
+                          >
+                            <i className="fa-brands fa-whatsapp text-[14px]" aria-hidden="true" /> Ask on WhatsApp
+                          </a>
+                        </>
                       )}
                     </div>
                   )}

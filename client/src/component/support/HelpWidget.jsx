@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
-import { SUPPORT_EMAIL, SUPPORT_HOURS, getSupportWhatsAppUrl, onSupportWhatsAppClick } from '../../utils/contactHelper';
+import { SUPPORT_EMAIL, SUPPORT_HOURS, getSupportWhatsAppUrl, onSupportWhatsAppClick, WA_SOURCE } from '../../utils/contactHelper';
 
 // Never on the money pages - nothing should pull a shopper away mid-payment.
 const HIDDEN_ON = [/^\/checkout/, /^\/payment-/, /^\/order-confirm/];
@@ -64,7 +64,7 @@ const Row = ({ icon, tint, title, sub, onClick, whatsapp, to, onNavigate }) => {
   );
   const cls = 'flex w-full items-center gap-3 rounded-lg px-1 py-2.5 transition-colors hover:bg-ink/[0.04]';
   if (to) return <Link to={to} onClick={onNavigate} className={cls}>{body}</Link>;
-  if (whatsapp) return <a href={getSupportWhatsAppUrl(whatsapp)} onClick={onSupportWhatsAppClick(whatsapp)} rel="noopener noreferrer" className={cls}>{body}</a>;
+  if (whatsapp) return <a href={getSupportWhatsAppUrl(whatsapp, WA_SOURCE.HELP)} onClick={onSupportWhatsAppClick(whatsapp, WA_SOURCE.HELP)} rel="noopener noreferrer" className={cls}>{body}</a>;
   return <button type="button" onClick={onClick} className={cls}>{body}</button>;
 };
 

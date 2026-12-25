@@ -6,13 +6,9 @@ import { ValidationError, NotFoundError } from "../../shared/utils/errors.js";
 // the parcel's weight decides the slab, and this order only breaks ties *within* that slab.
 const COURIER_PRIORITY = ["delhivery", "dtdc", "bluedart", "xpressbees"];
 
-// Static delivery charge (no weight / size / courier involved): cart under ₹1000 pays ₹99, ₹1000 and above
-// pays ₹149. The courier API is still called, but only to confirm the pincode is serviceable.
-const STATIC_SHIPPING_BELOW = 99;
-const STATIC_SHIPPING_FROM_THRESHOLD = 149;
-const STATIC_SHIPPING_THRESHOLD = 1000;
-const staticShippingCharge = (cartValue) =>
-  Number(cartValue) >= STATIC_SHIPPING_THRESHOLD ? STATIC_SHIPPING_FROM_THRESHOLD : STATIC_SHIPPING_BELOW;
+// Static delivery charge (no weight / size / courier involved), see standardDelivery.js. The courier API is still
+// called, but only to confirm the pincode is serviceable.
+import { staticShippingCharge } from "./standardDelivery.js";
 
 // Charged when the API answers but no allowlisted courier serves the required slab.
 const FALLBACK_SHIPPING_CHARGE = 179;
@@ -124,7 +120,10 @@ const calculateShippingRate = async ({ pincode, cartItems, paymentType = "PREPAI
   }
 
   const validPaymentType = ["PREPAID", "COD"].includes(paymentType) ? paymentType : "PREPAID";
-  const MAX_RETRIES = 5;
+  // Worst case 3 × 8s + 1.5s + 3s backoff ≈ 28s, so the shopper's request ends (with a rate, or the static-rate
+  // fallback in shippingRateFallback.service.js) well before a proxy / browser timeout. Was 5 × 15s ≈ 90s, which
+  // could time out at the proxy and show "Shipping not available" for a pincode that is fine.
+  const MAX_RETRIES = 3;
   let attempt = 0;
   let lastError = null;
 
@@ -230,7 +229,7 @@ const calculateShippingRate = async ({ pincode, cartItems, paymentType = "PREPAI
               "private-key": process.env.SHIPMOZO_PRIVATE_KEY,
               "public-key": process.env.SHIPMOZO_PUBLIC_KEY,
             },
-            timeout: 15000,
+            timeout: 8000,
           },
         );
 

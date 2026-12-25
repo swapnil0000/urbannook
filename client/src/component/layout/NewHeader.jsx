@@ -118,32 +118,42 @@ const NewHeader = () => {
     }));
   }, [categories, prodRes, pagesRes]);
 
+  // "3D Posters" takes the place of the old Customize link (Customize is still reachable from the home page and
+  // /customize). It points at the lenticular posters product page, found by name so no product id is hard-coded;
+  // no such live product = no link.
+  const postersLink = useMemo(() => {
+    const list = prodRes?.data?.products || prodRes?.data?.listofPublishedProducts || [];
+    const p = list.find((x) => /lenticular poster/i.test(x?.productName || ''));
+    return p ? { name: '3D Posters', path: `/products/${p.productId}`, key: 'posters' } : null;
+  }, [prodRes]);
+
   const navLinks = useMemo(() => [
     { name: 'Shop All', path: '/products', key: 'products' },
     // Offers right after Shop All: with 10+ live offers it is a main way in.
     { name: 'Offers', path: '/offers', key: 'offers' },
     ...categoryLinks.slice(0, MAX_NAV_CATEGORIES),
-    { name: 'Customize', path: '/customize', key: 'customize' },
-  ], [categoryLinks]);
+    ...(postersLink ? [postersLink] : []),
+  ], [categoryLinks, postersLink]);
 
   /* The drawer has room to list every category, so it never hides one. */
   const mobileNavLinks = useMemo(() => [
     { name: 'Shop All', path: '/products', key: 'products' },
     { name: 'Offers', path: '/offers', key: 'offers' },
     ...categoryLinks,
-    { name: 'Customize', path: '/customize', key: 'customize' },
-  ], [categoryLinks]);
+    ...(postersLink ? [postersLink] : []),
+  ], [categoryLinks, postersLink]);
 
   const activeRoute = useMemo(() => {
     const path = location.pathname;
     if (path === '/') return 'home';
+    if (postersLink && path === postersLink.path) return 'posters';
     if (path.startsWith('/products') || path.startsWith('/product/')) return 'products';
     if (path === '/contact-us') return 'support';
     if (path === '/about-us') return 'about-us';
     if (path.startsWith('/customize')) return 'customize';
     if (path.startsWith('/offers')) return 'offers';
     return '';
-  }, [location.pathname]);
+  }, [location.pathname, postersLink]);
 
   useEffect(() => {
     const syncUser = () => {

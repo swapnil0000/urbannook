@@ -4,6 +4,7 @@ import {
   SUPPORT_PHONE_DISPLAY,
   SUPPORT_TEL_URL,
   getSupportWhatsAppUrl,
+  WA_SOURCE,
   isSupportCallOpen,
   onSupportWhatsAppClick,
 } from "../../utils/contactHelper";
@@ -18,6 +19,7 @@ import {
 export default function NcrSameDay({ productName, pincode, placement = "pdp", className = "" }) {
   const callOpen = SUPPORT_CALL_ENABLED && isSupportCallOpen();
   const message = `Hi Urban Nook, I am in Delhi NCR${pincode ? ` (pincode ${pincode})` : ""} and want${productName ? ` ${productName}` : " this"} today. Can it come by Rapido, or can I pick it up myself?`;
+  const source = placement === "checkout" ? WA_SOURCE.SAMEDAY_CHECKOUT : WA_SOURCE.SAMEDAY_PDP;
   const meta = { placement, product: productName || undefined, pincode: pincode || undefined };
 
   return (
@@ -28,8 +30,8 @@ export default function NcrSameDay({ productName, pincode, placement = "pdp", cl
         <span className="text-muted">Rapido delivery or pick it up yourself, chat and we will arrange it.</span>
       </p>
       <a
-        href={getSupportWhatsAppUrl(message)}
-        onClick={(e) => { track("ncr_same_day_click", { ...meta, channel: "whatsapp" }); onSupportWhatsAppClick(message)(e); }}
+        href={getSupportWhatsAppUrl(message, source)}
+        onClick={(e) => { track("ncr_same_day_click", { ...meta, channel: "whatsapp" }); onSupportWhatsAppClick(message, source)(e); }}
         target="_blank"
         rel="noopener noreferrer"
         className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg bg-[#25D366] px-3 text-xs font-bold text-white hover:bg-[#1ebe5b]"

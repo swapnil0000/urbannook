@@ -1,4 +1,43 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { isVideoSrc } from '../utils/media';
+
+/**
+ * Muted looping video. Costs nothing until the slide is on screen: no src (so no download) until it is at least half
+ * visible, plays only while visible, and shows the poster (the first photo) until the first frame is there. With
+ * "reduce motion" it does not autoplay and shows controls instead.
+ */
+function VideoSlide({ src, poster, label }) {
+  const ref = useRef(null);
+  const [armed, setArmed] = useState(false);
+  const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    // No IntersectionObserver (very old browsers): arm on the next tick instead of watching.
+    if (typeof IntersectionObserver === 'undefined') { const t = setTimeout(() => setArmed(true), 0); return () => clearTimeout(t); }
+    const io = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) { setArmed(true); if (!reduced) ref.current?.play?.().catch(() => {}); }
+      else ref.current?.pause?.();
+    }, { threshold: 0.5 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [reduced]);
+  return (
+    <video
+      ref={ref}
+      src={armed ? src : undefined}
+      poster={poster}
+      aria-label={label}
+      muted
+      loop
+      playsInline
+      autoPlay={!reduced}
+      controls={reduced}
+      preload="none"
+      className="absolute inset-0 w-full h-full object-cover"
+    />
+  );
+}
 
 /**
  * Scroll-snap image carousel with three behaviours at once:
@@ -32,6 +71,7 @@ export default function ImageCarousel({
   const [paused, setPaused] = useState(false);
   const [prevImages, setPrevImages] = useState(images);
   const count = images.length;
+  const poster = images.find((s) => !isVideoSrc(s));
   // Seamless loop: the slides are rendered twice. Scrolling only ever moves
   // forward into the second copy, and once it settles there we jump back by
   // one copy's width with no animation — the two positions look identical,
@@ -135,8 +175,11 @@ export default function ImageCarousel({
   }, [count, normalize]);
   useEffect(() => () => cancelAnimationFrame(rafRef.current), []);
 
+  // The auto-advance timer must not cut a video short (and scrolling while it plays makes it stutter):
+  // while the current slide is a video the timer is off; swiping / arrows / dots still move on.
+  const onVideo = isVideoSrc(images[index]);
   useEffect(() => {
-    if (paused || reduced || count <= 1) return;
+    if (paused || reduced || count <= 1 || onVideo) return;
     const id = setInterval(() => {
       const el = trackRef.current;
       if (!el) return;
@@ -147,7 +190,7 @@ export default function ImageCarousel({
       el.scrollTo({ left: Math.round(el.scrollLeft / s) * s + s, behavior: 'smooth' });
     }, interval);
     return () => clearInterval(id);
-  }, [paused, reduced, count, interval]);
+  }, [paused, reduced, count, interval, onVideo]);
 
   if (!count) return null;
 
@@ -182,8 +225,11 @@ export default function ImageCarousel({
     const i = k % count; // real index; k >= count is the loop copy
     return (
     <div key={k} className={`relative shrink-0 ${extra}`} aria-hidden={k >= count || undefined}>
+      {isVideoSrc(src) && k < count ? (
+        <VideoSlide src={src} poster={poster} label={typeof alt === 'function' ? alt(i) : alt} />
+      ) : (
       <img
-        src={src}
+        src={isVideoSrc(src) ? poster : src}
         alt={k >= count ? '' : typeof alt === 'function' ? alt(i) : alt}
         loading={k === 0 && !peek ? 'eager' : 'lazy'}
         fetchPriority={priority && k === 0 ? 'high' : undefined}
@@ -192,8 +238,9 @@ export default function ImageCarousel({
         className="absolute inset-0 w-full h-full object-cover"
         onError={onImgErr}
       />
+      )}
       {renderOverlay && <div className="pointer-events-none absolute inset-0 z-[5]">{renderOverlay(i)}</div>}
-      {onItemClick && (
+      {onItemClick && !isVideoSrc(src) && (
         <button type="button" onClick={() => onItemClick(i)} aria-label="View image" tabIndex={k >= count ? -1 : undefined} className="absolute inset-0" />
       )}
     </div>
@@ -235,7 +282,8 @@ export default function ImageCarousel({
                   aria-current={i === index ? 'true' : undefined}
                   className={`pdp-gallery-thumb relative aspect-square w-full shrink-0 overflow-hidden border bg-surface transition-colors ${i === index ? 'border-ink' : 'border-hair opacity-70 hover:opacity-100 hover:border-ink'}`}
                 >
-                  <img src={src} alt="" loading="lazy" decoding="async" draggable={false} className="absolute inset-0 h-full w-full object-cover" onError={onImgErr} />
+                  <img src={isVideoSrc(src) ? poster : src} alt="" loading="lazy" decoding="async" draggable={false} className="absolute inset-0 h-full w-full object-cover" onError={onImgErr} />
+                  {isVideoSrc(src) && <span aria-hidden="true" className="absolute inset-0 grid place-items-center bg-ink/25"><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z" /></svg></span>}
                 </button>
               ))}
             </div>

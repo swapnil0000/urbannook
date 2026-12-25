@@ -1111,13 +1111,14 @@ export function trackVariantSelect({ itemId, itemName, variantName, price }) {
  * → DB only (no standard Meta/GA4 event for this — stored for drop-off analysis)
  * serviceable: true = delivery available, false = not available / error
  */
-export function trackDeliveryCheck({ pincode, serviceable, shippingAmount, errorReason }) {
+export function trackDeliveryCheck({ pincode, serviceable, shippingAmount, errorReason, placement = 'pdp' }) {
   try {
     track('delivery_check', {
       pincode: String(pincode),
       serviceable,
       shipping_amount: shippingAmount || null,
       error_reason: errorReason || null,
+      placement, // pdp | checkout: checkout failures were not recorded before Dec 2026
     });
   } catch (error) {
     console.warn('[Analytics] trackDeliveryCheck:', error);

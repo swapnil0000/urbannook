@@ -52,7 +52,7 @@ describe("GET /api/v2/home", () => {
     expect(d.hero.autoplay).toEqual({ enabled: true, seconds: 4 });
     expect(d.testimonials.map((t) => t.userName)).toEqual(["A"]);
     expect(d.comboOffers).toEqual([]);
-    expect(d.freeShipping).toEqual({ isActive: false, thresholdAmount: 0, codFee: 49 });
+    expect(d.freeShipping).toEqual({ isActive: false, thresholdAmount: 0, codFee: 49, standardDelivery: { below: 99, atOrAbove: 149, threshold: 1000 } });
   });
 
   it("hero part matches the v1 /hero-banner/active data", async () => {

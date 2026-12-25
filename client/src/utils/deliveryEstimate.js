@@ -6,12 +6,14 @@ export const DELIVERY_MAX_DAYS = 6;
 
 const DAY_MS = 86400000;
 const fmt = (d) => d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+// "28 Dec - 30 Dec", or just "28 Dec" when both ends are the same day (a 1-day courier estimate).
+const rangeLabel = (from, to) => (fmt(from) === fmt(to) ? fmt(from) : `${fmt(from)} - ${fmt(to)}`);
 
 export function getDeliveryWindow(now = new Date()) {
   const base = now instanceof Date ? now.getTime() : Number(now);
   const from = new Date(base + DELIVERY_MIN_DAYS * DAY_MS);
   const to = new Date(base + DELIVERY_MAX_DAYS * DAY_MS);
-  return { from, to, label: `${fmt(from)} - ${fmt(to)}` };
+  return { from, to, label: rangeLabel(from, to) };
 }
 
 // Dispatch takes up to 2 days (ShipsWithinNote); DELIVERY_MIN/MAX_DAYS above are that plus 2-4 days of transit.
@@ -31,7 +33,7 @@ export function getDeliveryWindowForTransit(estimatedDays, now = new Date()) {
   const base = now instanceof Date ? now.getTime() : Number(now);
   const from = new Date(base + (DISPATCH_DAYS + lo) * DAY_MS);
   const to = new Date(base + (DISPATCH_DAYS + hi) * DAY_MS);
-  return { from, to, label: `${fmt(from)} - ${fmt(to)}`, fromCourier: true };
+  return { from, to, label: rangeLabel(from, to), fromCourier: true };
 }
 
 // ── Delhi NCR ──
