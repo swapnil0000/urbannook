@@ -395,6 +395,9 @@ const CheckoutPage = () => {
   const [payHelp, setPayHelp] = useState(null);
   // { razorpayOrderId, value } while the "what stopped you?" form is open after a Razorpay cancel.
   const [cancelFeedback, setCancelFeedback] = useState(null);
+  // Razorpay's own words for the last failed attempt ({ orderId, message }): payment.failed fires while its modal is still
+  // open, and the rescue sheet (shown when the shopper then closes that modal) says "didn't go through" instead of "cancelled".
+  const lastPayFailRef = useRef(null);
   const [showMapModal, setShowMapModal] = useState(false);
   const [showCouponModal, setShowCouponModal] = useState(false);
   const [isApplyingOffer, setIsApplyingOffer] = useState(false);
@@ -935,7 +938,9 @@ const CheckoutPage = () => {
     setPaymentError("Payment cancelled. Your cart is safe.");
     setPayHelp({ reason: "payment_cancelled", orderId: rpOrderId });
     setShowRetry(true);
-    setCancelFeedback({ razorpayOrderId: rpOrderId, value });
+    const f = lastPayFailRef.current;
+    lastPayFailRef.current = null;
+    setCancelFeedback({ razorpayOrderId: rpOrderId, value, failedMessage: f && f.orderId === rpOrderId ? f.message : "" });
   };
 
   // Extra checkout.js options that switch the modal into Magic. Note this is a
@@ -1324,6 +1329,7 @@ const CheckoutPage = () => {
         rp.on("payment.failed", (r) => {
           trackPaymentFailed({ errorCode: r.error?.code, errorDescription: r.error?.description, paymentMethod, value: totalToPay, orderId: orderResult.data?.razorpayOrderId || orderResult.razorpayOrderId });
           setPaymentError(r.error.description || "Payment failed. Please try again.");
+          lastPayFailRef.current = { orderId: orderResult.data?.razorpayOrderId || orderResult.razorpayOrderId, message: r.error?.description || "The payment did not go through." };
           setPayHelp({ reason: "payment_failed", orderId: orderResult.data?.razorpayOrderId || orderResult.razorpayOrderId });
           setShowRetry(true);
         });
@@ -1426,6 +1432,7 @@ const CheckoutPage = () => {
       rp.on("payment.failed", (r) => {
         trackPaymentFailed({ errorCode: r.error?.code, errorDescription: r.error?.description, paymentMethod, value: totalToPay, orderId: orderResult.data?.razorpayOrderId || orderResult.razorpayOrderId || orderResult.id });
         setPaymentError(r.error.description || "Payment failed. Please try again.");
+        lastPayFailRef.current = { orderId: orderResult.data?.razorpayOrderId || orderResult.razorpayOrderId || orderResult.id, message: r.error?.description || "The payment did not go through." };
         setPayHelp({ reason: "payment_failed", orderId: orderResult.data?.razorpayOrderId || orderResult.razorpayOrderId || orderResult.id });
         setShowRetry(true);
       });
@@ -1658,7 +1665,12 @@ const CheckoutPage = () => {
       <PaymentCancelFeedbackModal
         razorpayOrderId={cancelFeedback.razorpayOrderId}
         value={cancelFeedback.value}
+        failedMessage={cancelFeedback.failedMessage}
         onClose={() => setCancelFeedback(null)}
+        rescue={paymentMethod === "COD"
+          // already on COD: the amount in question is the advance, and "pay a little now" is what they just left
+          ? { total: codAdvance, codAdvance: 0, codRemaining: 0, onRetry: handleConfirmCod }
+          : { total: totalToPay, codAdvance, codRemaining, onRetry: handlePayOnline, onCod: handleChooseCod }}
       />
     </Suspense>
   ) : null;
@@ -1684,6 +1696,15 @@ const CheckoutPage = () => {
   if (showPayChoice) {
     const unitCount = cartItems.reduce((n, i) => n + (Number(i.quantity) || 0), 0);
     const itemsTotal = pricingDetails.subtotal + giftWrapAmount - pricingDetails.discount;
+    // Delivery shown BEFORE the pincode: the charge is a static rule on the cart value (server shipping.service.js,
+    // sent as `standardDelivery`), so it is known now. Free shipping (threshold or a free_shipping promotion) shows the
+    // charge struck through next to FREE. Missing rule = old behaviour (no delivery row).
+    const stdDelivery = freeShippingOffer?.standardDelivery;
+    const deliveryCartValue = cartItems.reduce((s, i) => s + Number(i.price || 0) * Number(i.quantity || 0), 0) - ruleDiscountSavings;
+    const deliveryFee = stdDelivery ? (deliveryCartValue >= stdDelivery.threshold ? stdDelivery.atOrAbove : stdDelivery.below) : null;
+    const deliveryCharged = deliveryFee == null || freeShippingNow ? 0 : deliveryFee;
+    const toFreeShipping = !freeShippingNow && freeShippingOffer?.isActive && freeShippingOffer.thresholdAmount > 0
+      ? Math.ceil(freeShippingOffer.thresholdAmount - deliveryCartValue) : 0;
     // Locked while the order is being built and the modal opened. A dismissal
     // or a failed payment records an error, and that unlocks it again -
     // otherwise the customer is left staring at a dead "Opening…" button.
@@ -1738,12 +1759,28 @@ const CheckoutPage = () => {
                 </span>
               </div>
             )}
+            {deliveryFee != null && (
+              <div className="flex items-center justify-between text-sm mt-2.5">
+                <span className="text-gray-500">Delivery</span>
+                {freeShippingNow ? (
+                  <span className="flex items-center gap-2 tabular-nums">
+                    <span className="text-gray-400 line-through">₹{deliveryFee.toLocaleString("en-IN")}</span>
+                    <span className="font-bold text-emerald-600">FREE</span>
+                  </span>
+                ) : (
+                  <span className="font-semibold text-ink tabular-nums">₹{deliveryFee.toLocaleString("en-IN")}</span>
+                )}
+              </div>
+            )}
+            {toFreeShipping > 0 && deliveryFee != null && (
+              <p className="mt-1.5 text-[11px] font-semibold text-emerald-700">Add ₹{toFreeShipping.toLocaleString("en-IN")} more to get free delivery</p>
+            )}
             <div className="flex items-center justify-between pt-3.5 mt-3.5 border-t border-gray-100">
-              <span className="text-[11px] font-bold uppercase tracking-widest text-gray-400">Items total</span>
-              <span className="text-xl font-bold text-ink tabular-nums">₹{Math.round(itemsTotal).toLocaleString("en-IN")}</span>
+              <span className="text-[11px] font-bold uppercase tracking-widest text-gray-400">{deliveryFee != null ? "Total" : "Items total"}</span>
+              <span className="text-xl font-bold text-ink tabular-nums">₹{Math.round(itemsTotal + deliveryCharged).toLocaleString("en-IN")}</span>
             </div>
             <p className="text-[11px] text-gray-400 mt-2 leading-relaxed">
-              Delivery is priced once we have your pincode - free on eligible orders.
+              {deliveryFee != null ? "Delivery is confirmed once we have your pincode." : "Delivery is priced once we have your pincode - free on eligible orders."}
             </p>
           </div>
 

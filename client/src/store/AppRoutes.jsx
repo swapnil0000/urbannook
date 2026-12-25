@@ -1,6 +1,6 @@
 import SEOHead from "../component/SEOHead";
 import { Routes, Route, Navigate } from "react-router-dom";
-import { Suspense } from "react";
+import { Suspense, lazy } from "react";
 import {
   HomePage,
   ContactPage,
@@ -32,6 +32,8 @@ import PaymentFailed from "../pages/PaymentFailed.jsx";
 import OrderConfirm from "../pages/OrderConfirm.jsx";
 import NotFound from "../pages/NotFound.jsx";
 import ProtectedRoute from "../component/ProtectedRoute.jsx";
+// Dev-only preview page (the route below is only rendered by `vite dev`).
+const DevPaymentRescue = import.meta.env.DEV ? lazy(() => import("../pages/DevPaymentRescue.jsx")) : null;
 
 // Minimal loader for individual route transitions only
 const MinimalLoader = () => (
@@ -83,6 +85,9 @@ const AppRoutes = () => {
           </Suspense>
         }
       />
+      {import.meta.env.DEV && (
+        <Route path="/dev/payment-rescue" element={<Suspense fallback={<MinimalLoader />}><DevPaymentRescue /></Suspense>} />
+      )}
       <Route
         path="/customize"
         element={

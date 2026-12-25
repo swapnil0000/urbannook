@@ -311,4 +311,7 @@ const calculateShippingRate = async ({ pincode, cartItems, paymentType = "PREPAI
   }
 };
 
-export { calculateShippingRate, selectCourierService, staticShippingCharge, FALLBACK_SHIPPING_CHARGE, isPincodeNotServiceable };
+// The static delivery rule as numbers, so the storefront can show the delivery charge before a pincode exists (GET /free-shipping).
+const STANDARD_DELIVERY = { below: STATIC_SHIPPING_BELOW, atOrAbove: STATIC_SHIPPING_FROM_THRESHOLD, threshold: STATIC_SHIPPING_THRESHOLD };
+
+export { STANDARD_DELIVERY, calculateShippingRate, selectCourierService, staticShippingCharge, FALLBACK_SHIPPING_CHARGE, isPincodeNotServiceable };
