@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { giftTheme, BUDGET_CHIPS, urgentText, santaSeasonOver, hiddenFromList, newYearTheme, NEW_YEAR_HUB, newYearNcrText } from '../blogTheme';
+import { giftTheme, BUDGET_CHIPS, urgentText, santaSeasonOver, hiddenFromList, newYearTheme, NEW_YEAR_HUB, newYearNcrText, storyTheme } from '../blogTheme';
 
 const IN_SEASON = new Date('2026-12-20T06:00:00Z');
 const AFTER = new Date('2026-12-25T19:00:00Z'); // 26 Dec 00:30 IST
@@ -67,5 +67,30 @@ describe('newYearTheme', () => {
 
   it('WhatsApp text asks, never promises', () => {
     expect(newYearNcrText('X')).toMatch(/Is Rapido delivery or pickup possible\?/);
+  });
+});
+
+describe('storyTheme', () => {
+  it('uses the New Year words and NCR WhatsApp button for New Year posts', () => {
+    const t = storyTheme({ slug: 'new-year-gift-for-yourself', title: 'A gift to yourself', tags: [] });
+    expect(t.kind).toBe('new-year');
+    expect(t.whatsapp.source).toBe('BLOG_NEW_YEAR');
+    expect(t.links.items.find((l) => l.to.endsWith('new-year-gift-for-yourself'))).toBeUndefined();
+  });
+
+  it('gift posts get budget links; only Secret Santa in season gets WhatsApp', () => {
+    expect(storyTheme({ slug: 'best-gifts-under-500-india', tags: [] }, IN_SEASON)).toMatchObject({ kind: 'gift', whatsapp: null });
+    expect(storyTheme({ slug: 'secret-santa-gifts-delhi-ncr', tags: [] }, IN_SEASON).whatsapp.source).toBe('BLOG_SANTA');
+    const after = storyTheme({ slug: 'secret-santa-gifts-delhi-ncr', tags: [] }, AFTER);
+    expect(after.whatsapp).toBeNull();
+    expect(after.seasonOver.to).toBe(NEW_YEAR_HUB);
+  });
+
+  it('normal stories link to their series shop and stories, no WhatsApp button', () => {
+    const t = storyTheme({ slug: 'luffy-ace-sabo-asl-brothers-figure', tags: [], series: { slug: 'one-piece', name: 'One Piece' } });
+    expect(t).toMatchObject({ kind: 'story', whatsapp: null, seasonOver: null });
+    expect(t.kicker).toMatch(/One Piece/);
+    expect(t.next.map((l) => l.to)).toEqual(['/category/one-piece', '/blog#one-piece']);
+    expect(storyTheme({ slug: 'desk-setup-ideas', tags: [] })).toMatchObject({ links: null, next: [] });
   });
 });

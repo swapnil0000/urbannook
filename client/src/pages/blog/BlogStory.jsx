@@ -4,7 +4,6 @@ import ShopProductCard from '../../component/ShopProductCard';
 import { trackSelectItem } from '../../utils/analytics';
 import { getSupportWhatsAppUrl, WA_SOURCE } from '../../utils/contactHelper';
 import BlogTracker from './BlogTracker';
-import { newYearNcrText } from './blogTheme';
 
 const inr = (n) => '₹' + Number(n || 0).toLocaleString('en-IN');
 const date = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
@@ -46,17 +45,24 @@ const Pick = ({ pick, index, listId, listName, placement }) => (
 );
 
 /**
- * /blog/:slug for New Year posts (blogTheme.newYearTheme): a clean, simple layout
- * (midnight + soft gold, plain sans-serif type) instead of the "old Japan" journal
- * style. Same data, product zones and tracking hooks as BlogPostPage
- * (data-blog-prose / data-blog-zone are read by BlogTracker).
+ * /blog/:slug, every post: one clean, simple layout (midnight + soft gold, plain
+ * sans-serif type). The words and links come from blogTheme.storyTheme (New Year,
+ * gift / Secret Santa, or a normal story with its series links). Product zones and
+ * tracking hooks: data-blog-prose / data-blog-zone are read by BlogTracker.
+ * Replaced the "old Japan" journal style on 25 Dec 2026.
  */
-export default function NewYearStory({ post, ny, picks, shopPicks, firstPick, listId, listName, reviews }) {
+export default function BlogStory({ post, theme, picks, shopPicks, firstPick, listId, listName, reviews }) {
   const [zoom, setZoom] = useState(null);
   const select = (pick, index, placement) => () => trackSelectItem({ itemId: pick.productId, sku: pick.sku, itemName: pick.productName, itemVariant: pick.name, price: pick.price, listId, listName, index, placement });
 
   return (
     <div className={`ny-page font-inter min-h-screen ${firstPick ? 'pb-20 lg:pb-0' : ''}`}>
+      {/* Secret Santa posts after 25 Dec: stay live for Google, but send readers on to New Year. */}
+      {theme.seasonOver && (
+        <Link to={theme.seasonOver.to} className="season-over">
+          <span>{theme.seasonOver.text}</span> <span aria-hidden="true">→</span>
+        </Link>
+      )}
       {/* ── Hero: midnight sky, title left, cover photo right ── */}
       <header className="ny-hero">
         <div className="relative max-w-[1160px] mx-auto px-5 pt-8 pb-12 md:pt-12 md:pb-16 grid md:grid-cols-[1.05fr_1fr] gap-8 md:gap-12 items-center">
@@ -64,17 +70,19 @@ export default function NewYearStory({ post, ny, picks, shopPicks, firstPick, li
             <nav aria-label="Breadcrumb" className="text-[13px] text-white/60 mb-5">
               <Link to="/" className="hover:text-white">Home</Link> <span className="mx-1">/</span> <Link to="/blog" className="hover:text-white">Journal</Link>
             </nav>
-            <p className="ny-kicker">{ny.kicker}</p>
+            <p className="ny-kicker">{theme.kicker}</p>
             <h1 className="ny-title">{post.title}</h1>
             {post.excerpt && <p className="mt-4 text-[17px] leading-relaxed text-white/80 max-w-[560px]">{post.excerpt}</p>}
             <p className="mt-5 text-[13px] text-white/55">
               {post.author || 'UrbanNook'}{post.publishedAt ? ` · ${date(post.publishedAt)}` : ''}{post.readingMinutes ? ` · ${post.readingMinutes} min read` : ''}
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
-              {shopPicks.length > 0 && <a href="#shop" className="ny-btn ny-btn-gold">Shop the picks</a>}
-              <a href={getSupportWhatsAppUrl(newYearNcrText(post.title), WA_SOURCE.BLOG_NEW_YEAR)} target="_blank" rel="noopener noreferrer" className="ny-btn ny-btn-ghost">
-                <i className="fa-brands fa-whatsapp" aria-hidden="true" /> In Delhi NCR? Ask about today
-              </a>
+              {shopPicks.length > 0 && <a href="#shop" className="ny-btn ny-btn-gold">{theme.shopCta}</a>}
+              {theme.whatsapp && (
+                <a href={getSupportWhatsAppUrl(theme.whatsapp.text, WA_SOURCE[theme.whatsapp.source])} target="_blank" rel="noopener noreferrer" className="ny-btn ny-btn-ghost">
+                  <i className="fa-brands fa-whatsapp" aria-hidden="true" /> {theme.whatsapp.label}
+                </a>
+              )}
             </div>
           </div>
           {post.coverImage && (
@@ -85,13 +93,13 @@ export default function NewYearStory({ post, ny, picks, shopPicks, firstPick, li
         </div>
       </header>
 
-      {/* Other New Year stories: one tap away, and internal links for Google. */}
-      {ny.more.length > 0 && (
-        <nav aria-label="More New Year stories" className="border-b border-[#ece7dc] bg-white">
+      {/* Related links one tap away (other New Year posts, budget guides, the series): internal links for Google too. */}
+      {theme.links && (
+        <nav aria-label={theme.links.label.replace(/:$/, '')} className="border-b border-[#ece7dc] bg-white">
           <div className="max-w-[1160px] mx-auto px-5 py-3 overflow-x-auto gl-hscroll">
             <div className="flex gap-2 w-max items-center">
-              <span className="text-[13px] font-semibold text-[#6b7280] mr-1">More for New Year:</span>
-              {ny.more.map((m) => <Link key={m.to} to={m.to} className="ny-chip">{m.label}</Link>)}
+              <span className="text-[13px] font-semibold text-[#6b7280] mr-1">{theme.links.label}</span>
+              {theme.links.items.map((m) => <Link key={m.to} to={m.to} className="ny-chip">{m.label}</Link>)}
             </div>
           </div>
         </nav>
@@ -102,7 +110,7 @@ export default function NewYearStory({ post, ny, picks, shopPicks, firstPick, li
         <article className={picks.length ? '' : 'max-w-[700px] mx-auto'}>
           {picks.length > 0 && (
             <div className="lg:hidden -mx-5 px-5 mb-8 overflow-x-auto gl-hscroll" data-blog-zone="strip">
-              <p className="ny-label mb-3">Picks in this story</p>
+              <p className="ny-label mb-3">{theme.picksLabel}</p>
               <div className="flex gap-3 w-max pb-2">
                 {picks.map((pick, i) => <div key={pick.key} className="w-[270px]"><Pick pick={pick} index={i} listId={listId} listName={listName} placement="strip" /></div>)}
               </div>
@@ -116,7 +124,7 @@ export default function NewYearStory({ post, ny, picks, shopPicks, firstPick, li
             <aside className="ny-endcard" data-blog-zone="endcard">
               <img src={firstPick.image} alt={firstPick.name} loading="lazy" />
               <div>
-                <p className="ny-label">Start your 2027 with</p>
+                <p className="ny-label">{theme.endLabel}</p>
                 <p className="text-xl font-extrabold leading-snug mt-1">{firstPick.name}</p>
                 <p className="mt-2"><span className="font-bold text-lg">{inr(firstPick.price)}</span>{firstPick.mrp > firstPick.price && <span className="ml-2 line-through text-[#8a8f98]">{inr(firstPick.mrp)}</span>}</p>
                 <p className="text-sm text-[#6b7280] mt-1">Gift wrap · Partial COD · Delivered across India</p>
@@ -125,11 +133,11 @@ export default function NewYearStory({ post, ny, picks, shopPicks, firstPick, li
             </aside>
           )}
 
-          {ny.more.length > 0 && (
+          {theme.next.length > 0 && (
             <section className="mt-12" aria-label="Keep reading">
               <p className="ny-label">Keep reading</p>
               <div className="grid sm:grid-cols-2 gap-3 mt-3">
-                {ny.more.slice(0, 4).map((m) => (
+                {theme.next.map((m) => (
                   <Link key={m.to} to={m.to} className="ny-next">
                     <span>{m.label}</span><span aria-hidden="true">→</span>
                   </Link>
@@ -142,8 +150,8 @@ export default function NewYearStory({ post, ny, picks, shopPicks, firstPick, li
         {picks.length > 0 && (
           <aside className="hidden lg:block" aria-label="Products in this story" data-blog-zone="sidebar">
             <div className="sticky top-24">
-              <p className="ny-label">Picks in this story</p>
-              <p className="text-xl font-extrabold mt-1 mb-4">Shop the picks</p>
+              <p className="ny-label">{theme.picksLabel}</p>
+              <p className="text-xl font-extrabold mt-1 mb-4">{theme.shopCta}</p>
               <div className="flex flex-col gap-3">
                 {picks.map((pick, i) => <Pick key={pick.key} pick={pick} index={i} listId={listId} listName={listName} placement="sidebar" />)}
               </div>
@@ -191,8 +199,8 @@ export default function NewYearStory({ post, ny, picks, shopPicks, firstPick, li
 
       {shopPicks.length > 0 && (
         <section id="shop" className="max-w-[1100px] mx-auto px-5 py-14 scroll-mt-24" data-blog-zone="shop">
-          <p className="ny-label text-center">New Year shop</p>
-          <h2 className="text-2xl md:text-3xl font-extrabold text-center mt-1 mb-8">Shop the picks in this story</h2>
+          <p className="ny-label text-center">{theme.shopKicker}</p>
+          <h2 className="text-2xl md:text-3xl font-extrabold text-center mt-1 mb-8">{theme.shopTitle}</h2>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
             {shopPicks.map((pick, i) => (
               <ShopProductCard key={pick.key} href={pick.href} onClick={select(pick, i, 'shop')} title={pick.name} image={pick.image} secondaryImage={pick.secondaryImage} price={pick.price} mrp={pick.mrp} showStock={pick.oos} outOfStock={pick.oos} />
@@ -211,6 +219,8 @@ export default function NewYearStory({ post, ny, picks, shopPicks, firstPick, li
       )}
 
       <style>{`
+        .season-over { display:flex; justify-content:center; gap:.5rem; padding:.75rem 1rem; background:#d9a441; color:#1b1405; font-weight:700; font-size:.95rem; text-align:center; }
+        .season-over:hover { background:#e6b558; }
         .ny-page { --night:#0e1530; --gold:#d9a441; --gold-d:#b7791f; --ink:#141824; --line:#ece7dc; background:#fbfaf7; color:var(--ink); }
         .ny-hero { position:relative; color:#fff; overflow:hidden;
           background:

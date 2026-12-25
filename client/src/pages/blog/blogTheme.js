@@ -1,6 +1,6 @@
-// Gift / Secret Santa / Christmas posts get a festive look instead of the
-// "old Japan" sword-story style (no kanji labels or hanko seal). Decided from the
-// post's slug and tags only, so Admin → Blog needs no new field.
+// Gift / Secret Santa / Christmas posts get gift wording, budget links and (Secret Santa,
+// in season) the urgent-NCR WhatsApp button. Decided from the post's slug and tags only,
+// so Admin → Blog needs no new field.
 const GIFT_TAGS = ['secret santa', 'gifts', 'gift ideas', 'christmas', 'gifts for him', 'office gifts', 'last minute gifts'];
 const GIFT_SLUG = /(secret-santa|gift|christmas)/;
 
@@ -53,7 +53,7 @@ export function giftTheme(post, now = new Date()) {
   };
 }
 
-// ── New Year posts: their own clean, simple look (NewYearStory.jsx), no Japanese styling ──
+// ── New Year posts: their own kicker, chips and NCR WhatsApp text in BlogStory.jsx ──
 export const NEW_YEAR_POSTS = [
   { to: '/blog/new-year-gift-ideas-india', label: 'New Year gift ideas' },
   { to: '/blog/new-year-eve-lamp-ritual', label: 'The last light of 2026' },
@@ -79,5 +79,68 @@ export function newYearTheme(post) {
   return {
     kicker: 'New Year 2027 · UrbanNook',
     more: NEW_YEAR_POSTS.filter((p) => p.to !== `/blog/${slug}`),
+  };
+}
+
+// ── One clean layout for every post (BlogStory.jsx) ──
+// Only the words and links change by kind of post: New Year, gift / Secret Santa, or a normal
+// story (anime swords, figures, cars, desk). Decided from slug, tags and the API's `series`.
+const WA_NEW_YEAR = 'BLOG_NEW_YEAR'; // keys of contactHelper.WA_SOURCE
+const WA_SANTA = 'BLOG_SANTA';
+
+/** Labels and links for BlogStory.jsx. Never null for a post. */
+export function storyTheme(post, now = new Date()) {
+  if (!post) return null;
+  const ny = newYearTheme(post);
+  if (ny) {
+    return {
+      kind: 'new-year',
+      kicker: ny.kicker,
+      shopCta: 'Shop the picks',
+      picksLabel: 'Picks in this story',
+      endLabel: 'Start your 2027 with',
+      shopKicker: 'New Year shop',
+      shopTitle: 'Shop the picks in this story',
+      links: { label: 'More for New Year:', items: ny.more },
+      next: ny.more.slice(0, 4),
+      whatsapp: { text: newYearNcrText(post.title), source: WA_NEW_YEAR, label: 'In Delhi NCR? Ask about today' },
+      seasonOver: null,
+    };
+  }
+  const gift = giftTheme(post, now);
+  if (gift) {
+    return {
+      kind: gift.santa ? 'santa' : 'gift',
+      kicker: gift.kicker,
+      shopCta: 'Shop the gifts',
+      picksLabel: 'Gifts in this guide',
+      endLabel: 'Gift it',
+      shopKicker: 'Gift shop',
+      shopTitle: 'Shop the gifts in this guide',
+      links: gift.chips.length ? { label: 'Shop by budget:', items: gift.chips } : null,
+      next: gift.seasonOver ? NEW_YEAR_POSTS.slice(0, 4) : [],
+      whatsapp: gift.urgent ? { text: urgentText(post.title), source: WA_SANTA, label: 'Urgent in Delhi NCR? WhatsApp us' } : null,
+      seasonOver: gift.seasonOver,
+    };
+  }
+  const s = post.series;
+  const seriesLinks = s
+    ? [
+      { to: `/category/${s.slug}`, label: `Shop every ${s.name} piece` },
+      { to: `/blog#${s.slug}`, label: `More ${s.name} stories` },
+    ]
+    : [];
+  return {
+    kind: 'story',
+    kicker: s ? `${s.name} · UrbanNook Journal` : 'UrbanNook Journal',
+    shopCta: 'Shop the pieces',
+    picksLabel: 'In this story',
+    endLabel: 'Bring it home',
+    shopKicker: 'The shop',
+    shopTitle: 'Shop the pieces in this story',
+    links: s ? { label: `More ${s.name}:`, items: seriesLinks } : null,
+    next: seriesLinks,
+    whatsapp: null,
+    seasonOver: null,
   };
 }
