@@ -1,7 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-
-// A gallery entry that is an .mp4 URL is a video slide (the variant's 3D flip loop); everything else is an image.
-export const isVideoSrc = (src) => typeof src === 'string' && /\.mp4(\?|$)/i.test(src);
+import { isVideoSrc } from '../utils/media';
 
 /**
  * Muted looping video. Costs nothing until the slide is on screen: no src (so no download) until it is at least half
@@ -15,7 +13,8 @@ function VideoSlide({ src, poster, label }) {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (typeof IntersectionObserver === 'undefined') { setArmed(true); return; }
+    // No IntersectionObserver (very old browsers): arm on the next tick instead of watching.
+    if (typeof IntersectionObserver === 'undefined') { const t = setTimeout(() => setArmed(true), 0); return () => clearTimeout(t); }
     const io = new IntersectionObserver(([e]) => {
       if (e.isIntersecting) { setArmed(true); if (!reduced) ref.current?.play?.().catch(() => {}); }
       else ref.current?.pause?.();

@@ -6,13 +6,9 @@ import { ValidationError, NotFoundError } from "../../shared/utils/errors.js";
 // the parcel's weight decides the slab, and this order only breaks ties *within* that slab.
 const COURIER_PRIORITY = ["delhivery", "dtdc", "bluedart", "xpressbees"];
 
-// Static delivery charge (no weight / size / courier involved): cart under ₹1000 pays ₹99, ₹1000 and above
-// pays ₹149. The courier API is still called, but only to confirm the pincode is serviceable.
-const STATIC_SHIPPING_BELOW = 99;
-const STATIC_SHIPPING_FROM_THRESHOLD = 149;
-const STATIC_SHIPPING_THRESHOLD = 1000;
-const staticShippingCharge = (cartValue) =>
-  Number(cartValue) >= STATIC_SHIPPING_THRESHOLD ? STATIC_SHIPPING_FROM_THRESHOLD : STATIC_SHIPPING_BELOW;
+// Static delivery charge (no weight / size / courier involved), see standardDelivery.js. The courier API is still
+// called, but only to confirm the pincode is serviceable.
+import { staticShippingCharge } from "./standardDelivery.js";
 
 // Charged when the API answers but no allowlisted courier serves the required slab.
 const FALLBACK_SHIPPING_CHARGE = 179;
@@ -311,7 +307,4 @@ const calculateShippingRate = async ({ pincode, cartItems, paymentType = "PREPAI
   }
 };
 
-// The static delivery rule as numbers, so the storefront can show the delivery charge before a pincode exists (GET /free-shipping).
-const STANDARD_DELIVERY = { below: STATIC_SHIPPING_BELOW, atOrAbove: STATIC_SHIPPING_FROM_THRESHOLD, threshold: STATIC_SHIPPING_THRESHOLD };
-
-export { STANDARD_DELIVERY, calculateShippingRate, selectCourierService, staticShippingCharge, FALLBACK_SHIPPING_CHARGE, isPincodeNotServiceable };
+export { calculateShippingRate, selectCourierService, staticShippingCharge, FALLBACK_SHIPPING_CHARGE, isPincodeNotServiceable };

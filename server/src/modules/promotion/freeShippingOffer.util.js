@@ -1,6 +1,6 @@
 import Promotion from "./promotion.model.js";
 import { COD_FEE } from "../order/orderAmount.util.js";
-import { STANDARD_DELIVERY } from "../shipping/shipping.service.js";
+import { STANDARD_DELIVERY } from "../shipping/standardDelivery.js";
 
 /**
  * Returns { isActive, thresholdAmount } — the raw free-shipping-threshold
