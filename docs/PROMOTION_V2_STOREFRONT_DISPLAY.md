@@ -43,9 +43,14 @@ What's left, on purpose:
 - **Gift wrap add-on** (`offer.util.js`'s `getPublicOfferConfig("gift_wrap")`,
   `GiftWrapOffer.jsx`) — also separate, also still working, also not a
   discount.
-- **"Complete the Set" combo** (`ComboBundleSection.jsx`, `comboProductIds`
-  on the Product model) — also separate: admin picks companion products
-  directly on a product, nothing to do with Promotion V2 either.
+- **"Complete the set"** (`component/CompleteTheSet.jsx`, rules in
+  `utils/setCompanions.js`) — also separate: the admin picks up to two
+  companion products directly on a product (`comboProductIds`), and the
+  product page (under the buy buttons) and the cart drawer offer them for
+  one-tap adding at their **normal price**. It gives no discount. A
+  companion is left out when it is already in the cart, out of stock, or
+  listed in `rewardProductIds` of a qualifying offer (that offer already
+  sells it cheaper, in its own row).
 
 Everywhere else that used to show a discount/banner now shows **plain
 prices**, with a comment pointing here. That's the gap this doc is about
@@ -199,6 +204,7 @@ one new `case` in `buildDisplayType()` server-side, not a frontend rewrite.
   "qualifying": true,
   "placement": "cart",            // echoes which placement this result is for
   "explanation": [{ "met": false, "text": "Needs cart subtotal >= ₹999 (currently ₹750)." }],
+  "rewardProductIds": [],         // products this offer discounts or gives away by name; "Complete the set" skips them
   "fullyFunctional": true         // see §6 — NEVER show as live if false
 }
 ```

@@ -10,6 +10,7 @@ const PRODUCT_FIELDS = [
   "tags", "productStatus", "priority", "createdAt", "effectivePrice", "effectiveMrp", "color",
   "giftWrapEligible", "isCustomizable", "isCodAvailable", "variantTitleTemplate",
   "soldLast7Days", "soldRecent", "soldTotal",
+  "comboProductIds", // cart drawer's "Complete the set"
 ];
 const VARIANT_FIELDS = [
   "_id", "sku", "variantName", "variantPrice", "variantMrp", "variantImage", "variantType", "variantGroup",

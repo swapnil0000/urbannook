@@ -385,6 +385,15 @@ function rewardLabelFor(promotion) {
   return "this offer";
 }
 
+/** Products a promotion discounts or gives away by name (category / tag rewards name none). */
+function rewardProductIdsOf(promotion) {
+  const ids = (promotion.rewards || []).flatMap((r) => [
+    r.targetProductId,
+    ...(r.targetScope?.field === "productList" ? (r.targetScope.items || []).map((item) => item?.productId) : []),
+  ]);
+  return [...new Set(ids.filter(Boolean).map(String))];
+}
+
 /**
  * Builds the display-ready model for ONE promotion.
  * @param {object} promotion - a lean Promotion document
@@ -473,6 +482,8 @@ export function buildPromotionDisplayModel(promotion, ctx, { placement, appliedP
     applied,
     qualifying,
     rewardTargetPending,
+    // so "Complete the set" never sells at full price what this offer already gives cheaper
+    rewardProductIds: rewardProductIdsOf(promotion),
     placement: placement || null,
     // admin's picture for this surface; null = text-only card
     image: card.bannerImage || null,

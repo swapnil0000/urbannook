@@ -15,6 +15,9 @@ import RecommendedProducts from '../../component/RecommendedProducts';
 import { toItems } from '../../utils/shopItems';
 import { suggestedItems } from '../../utils/relatedItems';
 import { animeRowOf } from '../../utils/shopRows';
+import CompleteTheSet from '../../component/CompleteTheSet';
+import { cartLineProductId } from '../../utils/couponFit';
+import { setCompanions } from '../../utils/setCompanions';
 import NotifyMeModal from '../../component/NotifyMeModal';
 import ComparisonTable from '../../component/ComparisonTable';
 import ImageCarousel from '../../component/ImageCarousel';
@@ -289,7 +292,7 @@ const ProductDetailPage = () => {
   }, [comboRes, relRes, productId]);
   // What this product unlocks, shown right above Add to Cart so the shopper
   // knows BEFORE adding (not only after opening the cart).
-  const { data: pdpPromoRes } = useGetProductPromotionsQuery(productId, { skip: !productId });
+  const { data: pdpPromoRes, currentData: pdpPromoNow } = useGetProductPromotionsQuery(productId, { skip: !productId });
   const pdpPromos = pdpPromoRes?.data?.promotions || [];
   const pdpGift = pdpPromos.find((p) => p.displayType === 'free_gift');
   const pdpDeals = pdpPromos.filter((p) => p.displayType !== 'free_gift' && p.displayType !== 'free_shipping');
@@ -521,7 +524,7 @@ const ProductDetailPage = () => {
   };
 
   // Returns true on success so Buy Now can continue straight to checkout.
-  const handleInitialAddToCart = async ({ silent = false } = {}) => {
+  const handleInitialAddToCart = async ({ silent = false, placement = silent ? 'pdp_buy_now' : 'pdp_main' } = {}) => {
     if (!product) return false;
     const effectiveVariant = selectedVariant || availableVariants[0] || 'Standard Variant';
     const selectedImage = variantImage(effectiveVariant);
@@ -535,7 +538,7 @@ const ProductDetailPage = () => {
         if (!silent) confetti({ particleCount: 120, spread: 80, origin: { y: 0.6 }, colors: ['#E63329', '#C9281F', '#F3C33B', '#ffffff'] });
         setSelectedVariant(effectiveVariant);
         setFeedbackMessage('Added to cart'); setTimeout(() => setFeedbackMessage(''), 2000);
-        trackAddToCart({ itemId: product.productId, sku: variantSku(product, effectiveVariant), itemName: product.productName, itemVariant: effectiveVariant, price: currentPrice, quantity: 1, placement: silent ? 'pdp_buy_now' : 'pdp_main' });
+        trackAddToCart({ itemId: product.productId, sku: variantSku(product, effectiveVariant), itemName: product.productName, itemVariant: effectiveVariant, price: currentPrice, quantity: 1, placement });
         return true;
       } catch (err) {
         showNotification(err.data?.message || 'Something went wrong', 'error');
@@ -545,10 +548,21 @@ const ProductDetailPage = () => {
       dispatch(addItem({ id: product?.productId, mongoId: product?.productId, name: product?.productName, price: currentPrice, image: selectedImage, quantity: 1, selectedVariant: effectiveVariant, giftWrapEligible: !!product?.giftWrapEligible, sku: variantSku(product, effectiveVariant) }));
       setSelectedVariant(effectiveVariant);
       setFeedbackMessage('Added to cart'); setTimeout(() => setFeedbackMessage(''), 2000);
-      trackAddToCart({ itemId: product.productId, sku: variantSku(product, effectiveVariant), itemName: product.productName, itemVariant: effectiveVariant, price: currentPrice, quantity: 1, placement: silent ? 'pdp_buy_now' : 'pdp_main' });
+      trackAddToCart({ itemId: product.productId, sku: variantSku(product, effectiveVariant), itemName: product.productName, itemVariant: effectiveVariant, price: currentPrice, quantity: 1, placement });
       return true;
     }
   };
+
+  // "Complete the set": the companions the admin picked for this product. Waits for this product's
+  // live offers and also reads the cart's (2 katanas may unlock what 1 does not), so an item an offer
+  // already gives free or cheaper is never shown here at full price.
+  const companions = useMemo(() => (pdpPromoNow && !isOutOfStock
+    ? setCompanions({
+      products: product?.comboProductsDetails,
+      cartIds: (cartItems || []).map(cartLineProductId),
+      promotions: [...(pdpPromoNow.data?.promotions || []), ...cartPromotions],
+    })
+    : []), [pdpPromoNow, cartPromotions, isOutOfStock, product, cartItems]);
 
   // One tap to checkout: adds qty 1 (if not already in cart) and goes straight on.
   const handleBuyNow = async () => {
@@ -1183,6 +1197,17 @@ const ProductDetailPage = () => {
               {/* Free-shipping threshold, right under the CTA where the buy
                   decision happens - hidden unless admin's promotion is on. */}
               {sections.deliveryOffer && !isOutOfStock && <OfferProgress location="product" className="mt-3" fallback={<FreeShippingStrip cartTotal={cartTotal} variant="compact" className="mt-3" />} />}
+
+              <CompleteTheSet
+                companions={companions}
+                heading={product.comboHeading}
+                addLabel={isInCart ? 'Add' : product.comboCtaLabel || 'Add both'}
+                beforeAdd={isInCart ? undefined : () => handleInitialAddToCart({ silent: true, placement: 'pdp_set' })}
+                onAdded={() => { setFeedbackMessage('Added to cart'); setTimeout(() => setFeedbackMessage(''), 2000); }}
+                disabled={isAdding}
+                placement="pdp_set"
+                className="mt-4"
+              />
 
               {/* Coupons (guest list is server-rendered; see entry-server.jsx) */}
               

@@ -25,6 +25,8 @@ import GiftClaimList from '../promotions/GiftClaimList';
 import { CartFall, ChristmasOfferBox, ChristmasOfferStack } from '../festive/christmas/ChristmasOffers';
 import { useChristmasOffers } from '../festive/christmas/useChristmasOffers';
 import '../festive/christmas/christmasPdp.css';
+import CompleteTheSet from '../CompleteTheSet';
+import { companionProducts, setCompanions } from '../../utils/setCompanions';
 import ManualOfferList from '../promotions/ManualOfferList';
 import { CartGiftProgress } from '../offers/CartValueGift';
 import { useCartPromotions } from '../../hooks/useCartPromotions';
@@ -49,7 +51,8 @@ const CartDrawer = ({ isOpen, onClose }) => {
   const { data: couponOffersRes } = useGetCouponOffersQuery('guest');
   const { data: homeCombosRes } = useGetHomeComboOffersQuery();
   const { data: cartProdRes } = useGetProductsQuery({ page: 1, limit: 24 });
-  const cartNames = new Map((cartProdRes?.data?.listofPublishedProducts || cartProdRes?.data?.products || []).map((x) => [String(x.productId), x.productName]));
+  const catalogProducts = cartProdRes?.data?.listofPublishedProducts || cartProdRes?.data?.products || [];
+  const cartNames = new Map(catalogProducts.map((x) => [String(x.productId), x.productName]));
 
   const { items: cartItems, totalAmount, giftWrap: giftWrapSelected } = useSelector((state) => state.cart);
   // A product-specific coupon only counts when that product is in the cart.
@@ -77,7 +80,7 @@ const CartDrawer = ({ isOpen, onClose }) => {
   // its subscription with the app-root PromotionUnlockSheet (same
   // placement="cart" args), so opening the drawer never fires a second
   // promotion evaluation.
-  const { promotions: cartPromotions, pricing: promotionPricing } = useCartPromotions('cart');
+  const { promotions: cartPromotions, pricing: promotionPricing, ready: promotionsReady, isError: promotionsFailed } = useCartPromotions('cart');
 
   // Map a cart line item → analytics item shape
   const toTrackItem = (item) => ({
@@ -372,6 +375,11 @@ const CartDrawer = ({ isOpen, onClose }) => {
   // Applied offers now live in their groups above; the banner list keeps the
   // ones still in progress ("add 1 more…"), so nothing is shown twice.
   const pendingPromotions = cartPromotions.filter((pr) => !offerGroups.groups.some((g) => g.promo.id === pr.id));
+  // "Complete the set" - only once the offers for this cart are known (an offer may already give the item cheaper).
+  const cartIds = [...cartProductIds];
+  const companions = promotionsReady && !promotionsFailed
+    ? setCompanions({ products: companionProducts(cartIds, catalogProducts), cartIds, promotions: cartPromotions })
+    : [];
   // Christmas: ONE main box (the scene once) holding every applied offer and every offer still to finish
   const hasPendingBox = pendingPromotions.some((p) => p.rewardTargetPending && p.qualifying && p.recommendedProducts?.length > 0);
   const christmasStack = christmasOffers && (offerGroups.groups.length > 0 || hasPendingBox) ? (
@@ -507,6 +515,7 @@ const CartDrawer = ({ isOpen, onClose }) => {
               {christmasOffers
                 ? (christmasStack && offerGroups.groups.length === 0 && <div className="mt-3">{christmasStack}</div>)
                 : <PromotionBannerList promotions={pendingPromotions} pricing={promotionPricing} className="mt-3" />}
+              <CompleteTheSet companions={companions} onNavigate={onClose} placement="cart_set" className="mt-3" />
               {/* Christmas: the gift and offer options sit under the items, not above them */}
               {christmasOffers && <div className="mt-3">{giftBlocks}</div>}
             </>
