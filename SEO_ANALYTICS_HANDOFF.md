@@ -535,10 +535,9 @@ What it does now (`client/src/utils/searchQuery.js`, `productSearch.js`):
   when the first three found nothing, so a correct spelling is never diluted.
 - **Franchise vs character:** `demon slayer` returns every Demon Slayer item;
   `zenitsu` still returns only the Zenitsu ones. Which series a card belongs to
-  is decided by `client/src/utils/series.js` (the table that already builds the
-  series pages), but the franchise *nicknames* live in `FRANCHISE_TERMS` in
-  `searchQuery.js`. Keep them there: series.js's keyword list is character
-  names, and searching it would make one character return the whole franchise.
+  is the variant's saved Series field (never guessed from names); the franchise
+  *nicknames* live in `FRANCHISE_TERMS` in `searchQuery.js`. Never list character
+  names there, or one character would return the whole franchise.
   For the same reason two games sharing one series bucket (Devil May Cry,
   Ghost of Tsushima) are rewrites to a character, not franchise terms.
 - **Says what it searched for:** when the typed words were rewritten or
@@ -576,8 +575,7 @@ Adding to it later: a nickname for ONE character, or a game title, is one line
 in `PHRASE_REWRITES` / `WORD_ALIASES` in `searchQuery.js`. A name for a WHOLE
 franchise goes in `FRANCHISE_TERMS` in the same file - never a character name,
 that is what brings the one-character-returns-the-franchise bug back. A new
-character in an existing franchise is one keyword in `series.js` and needs
-nothing here.
+design in an existing franchise needs its Series set in Admin and nothing here.
 
 ---
 

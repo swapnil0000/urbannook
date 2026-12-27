@@ -9,9 +9,7 @@
  *   3. Franchise    "demon slayer" matches every Demon Slayer item. Which
  *                   series a card belongs to is utils/series.js's job; the
  *                   franchise WORDING is FRANCHISE_TERMS below, and only that.
- *                   series.js's keyword list is mostly character names, and
- *                   searching it would make "zenitsu" return every Demon
- *                   Slayer katana - see the note on FRANCHISE_TERMS.
+ *                   Never character names there - see FRANCHISE_TERMS.
  *
  * Typo tolerance (editWithin) is the last resort: it only runs when nothing
  * matched, so a correct spelling is never diluted by near-misses.
@@ -123,11 +121,9 @@ const WORD_ALIASES = {
 /**
  * What a shopper types when they mean the WHOLE franchise, per series slug.
  *
- * Deliberately NOT series.js's keyword list: that list is mostly character and
- * sword names, and it exists to decide which series an item belongs to. Using
- * it here would make "zenitsu" return every Demon Slayer katana, because
- * "zenitsu" is one of the series' keywords. A character name must find that
- * character; only a franchise name finds the franchise.
+ * Franchise names only, never character or sword names: listing "zenitsu" here
+ * would make it return every Demon Slayer katana. A character name must find
+ * that character; only a franchise name finds the franchise.
  *
  * The series' own name is added automatically, so most rows list only the
  * nicknames.
