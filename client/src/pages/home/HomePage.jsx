@@ -18,6 +18,7 @@ import { useGetPublicStatsQuery, useGetPhotoReviewsQuery, ordersShown, shownCoun
 import { recordOfferInterest } from '../../utils/offerInterest';
 import { trackViewItemList, trackAddToCart } from '../../utils/analytics';
 import { sortByCategoryPriority } from '../../utils/categoryUrl';
+import { withShareTags } from '../../utils/shareUrl';
 
 const onImgErr = (e) => { e.currentTarget.src = '/assets/logo.webp'; };
 
@@ -315,8 +316,8 @@ const ReferSave = () => {
     const url = 'https://www.urbannook.in';
     const text = 'Check out UrbanNook - 3D-printed desk lamps & décor, made to order in India.';
     try {
-      if (navigator.share) await navigator.share({ title: 'UrbanNook', text, url });
-      else { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2000); }
+      if (navigator.share) await navigator.share({ title: 'UrbanNook', text, url: withShareTags(url, 'native', 'refer_save') });
+      else { await navigator.clipboard.writeText(withShareTags(url, 'copy', 'refer_save')); setCopied(true); setTimeout(() => setCopied(false), 2000); }
     } catch { /* user dismissed the share sheet */ }
   };
   return (
