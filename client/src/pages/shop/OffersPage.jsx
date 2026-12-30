@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import SEOHead from '../../component/SEOHead';
 import SortMenu from '../../component/SortMenu';
 import { OfferCard } from '../../component/ComboOfferSection';
@@ -12,6 +11,7 @@ import { useGetProductsQuery } from '../../store/api/productsApi';
 import { useSiteCampaign } from '../../hooks/useSiteCampaign';
 import { OFFER_SORTS, sortOffers } from '../../utils/offerSort';
 import { offerName } from '../../utils/offerName';
+import { openCartToReview } from '../../utils/checkoutIntent';
 
 /**
  * Every live offer in one place. Each card opens the same chooser the home
@@ -21,7 +21,6 @@ import { offerName } from '../../utils/offerName';
  * this is where a shopper can actually compare them.
  */
 const OffersPage = () => {
-  const navigate = useNavigate();
   const { data, isLoading } = useGetHomeComboOffersQuery();
   // Same args as header/home: a cache hit, used only for the "Trending" sort.
   const { data: prodRes } = useGetProductsQuery({ page: 1, limit: 24 });
@@ -45,7 +44,7 @@ const OffersPage = () => {
 
   const festive = active && can('sectionAccents');
   const christmas = useChristmasOffers(); // Santa beside the heading
-  const goCheckout = () => navigate('/checkout');
+  const goCheckout = () => openCartToReview();
 
   return (
     <div className="font-inter min-h-screen bg-[#faf1e8] text-ink">

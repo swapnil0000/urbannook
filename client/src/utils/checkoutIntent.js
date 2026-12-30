@@ -1,14 +1,21 @@
-// Every "Checkout" button goes through here, and it goes straight to /checkout:
-// no offers sheet in between. Offers and coupons are browsed on purpose, from the
-// product page chips ("View all" / "+N more"), which open PromotionUnlockSheet.
+// Every "Checkout" button goes through here.
 //
-// `beforeGo` runs just before the move (the cart drawer closes itself there).
+// From the cart drawer itself the button goes straight on to /checkout (`beforeGo` closes the drawer).
+// From anywhere else (product page "Buy now", Offers page, offers sheet, wishlist) it opens the CART DRAWER
+// first, so the shopper sees every detail (items, offers, free gifts, total) before the payment page,
+// and the drawer's own "Proceed to checkout" button takes them on.
+//
 // window.__unCheckoutFx(go), if something registers it, may delay `go` for an effect.
 // Nothing registers it now (the Santa flight made checkout wait seconds and janked
 // low-end phones), so checkout goes at once.
+export const openCartToReview = () => {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('openCartDrawer'));
+};
+
 export const requestCheckout = (navigate, beforeGo) => {
+  if (typeof beforeGo !== 'function') { openCartToReview(); return; }
   const go = () => {
-    if (typeof beforeGo === 'function') beforeGo();
+    beforeGo();
     navigate('/checkout');
   };
   const fx = typeof window !== 'undefined' ? window.__unCheckoutFx : null;

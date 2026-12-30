@@ -18,7 +18,7 @@ const inr = (n) => `₹${Math.round(Number(n) || 0).toLocaleString("en-IN")}`;
  * button. (A full row per option - 4 pen stands - pushed the cart's own lamp off the screen.) A single
  * option keeps the plain one-row layout.
  */
-export const PendingRewardRow = ({ promo }) => {
+export const PendingRewardRow = ({ promo, defaultOpen = true }) => {
   const dispatch = useDispatch();
   const { isAuthenticated } = useSelector((s) => s.auth);
   const [addToCartAPI] = useAddToCartMutation();
@@ -26,6 +26,8 @@ export const PendingRewardRow = ({ promo }) => {
   const [error, setError] = useState("");
   const cards = promo.recommendedProducts || [];
   const [pick, setPick] = useState(0);
+  // several unlocked offers stacked made the cart very long: only the first starts open, the others fold to their header
+  const [open, setOpen] = useState(defaultOpen);
   const christmas = useChristmasOffers(); // Christmas: the same offer in the red "Christmas offers" box
   const card = cards[Math.min(pick, cards.length - 1)];
   if (!card) return null;
@@ -85,13 +87,19 @@ export const PendingRewardRow = ({ promo }) => {
   return (
     // Same family as the cart's "Offer applied" group: ink header, red accent.
     <div className="min-w-0 overflow-hidden rounded-xl border border-ink/15 bg-white shadow-sm">
-      <p className="flex items-center gap-2 bg-ink px-3 py-2 text-[12.5px] text-paper">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="flex w-full items-center gap-2 bg-ink px-3 py-2 text-left text-[12.5px] text-paper"
+      >
         <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand motion-safe:animate-pulse" aria-hidden="true" />
         <span className="font-archivo font-bold">Offer unlocked</span>
-        {promo.title && <span className="min-w-0 truncate text-paper/60">· {promo.title}</span>}
-      </p>
+        {promo.title && <span className="min-w-0 flex-1 truncate text-paper/60">· {promo.title}</span>}
+        <i className={`fa-solid fa-chevron-down shrink-0 text-[10px] text-paper/70 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
+      </button>
 
-      {cards.length === 1 ? (
+      {open && (cards.length === 1 ? (
         <div className="flex min-w-0 items-center gap-3 px-3 py-2.5 text-ink">
           {card.image && <img src={card.image} alt="" className="h-12 w-12 shrink-0 rounded-md bg-surface object-cover" />}
           <div className="min-w-0 flex-1">
@@ -135,8 +143,8 @@ export const PendingRewardRow = ({ promo }) => {
             {busy ? "Adding…" : <>{addLabel} <span className="truncate font-semibold normal-case tracking-normal text-white/80">· {label(card)}</span></>}
           </button>
         </div>
-      )}
-      {error && <p className="px-3 pb-2 text-[11px] font-semibold text-brand" role="alert">{error}</p>}
+      ))}
+      {open && error && <p className="px-3 pb-2 text-[11px] font-semibold text-brand" role="alert">{error}</p>}
     </div>
   );
 };
@@ -161,7 +169,7 @@ const PromotionBannerList = ({ promotions = [], pricing, className = "" }) => {
 
   return (
     <div className={`flex flex-col gap-2 ${className}`} aria-label="Applied offers">
-      {pending.map((p) => <PendingRewardRow key={p.id} promo={p} />)}
+      {pending.map((p, i) => <PendingRewardRow key={p.id} promo={p} defaultOpen={i === 0} />)}
       {visible.map((p) => (
         <PromotionBanner key={p.id} promo={p} savings={pricing?.savingsByPromotion?.[p.id] || 0} />
       ))}

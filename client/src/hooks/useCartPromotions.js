@@ -24,16 +24,22 @@ export function useCartPromotions(placement = "cart", couponCode = null, addedIt
   const payloadItems = buildPromotionCartItems(items);
 
   const skip = !enabled || (payloadItems.length === 0 && !previewPromotionIds?.length);
-  const { currentData, isFetching, isError } = useGetCartPromotionsQuery(
+  const { currentData, data, isFetching, isError } = useGetCartPromotionsQuery(
     { items: payloadItems, subtotal: Number(totalAmount) || 0, placement, couponCode: couponCode || undefined, addedItem: addedItem || undefined, previewPromotionIds: previewPromotionIds || undefined, claimedGifts, appliedOffers },
     { skip },
   );
 
+  // Every cart change is a new request, and `currentData` is empty until its answer arrives. What is SHOWN keeps the
+  // last answer meanwhile, so banners, gift cards and prices do not blank out and pop back (the "whole cart reloads"
+  // flicker on every delete / quantity change). Anything that ACTS on the answer must wait for `ready`
+  // (the answer for the current cart) or `!isFetching`, and `invalidGiftClaims` stays current-only.
+  const shown = currentData ?? data;
+
   return {
-    promotions: currentData?.data?.promotions || [],
-    pricing: currentData?.data?.pricing || null,
+    promotions: shown?.data?.promotions || [],
+    pricing: shown?.data?.pricing || null,
     // explicit free-gift claiming: what the cart could claim / has claimed, and claims the server rejected
-    gifts: currentData?.data?.gifts || [],
+    gifts: shown?.data?.gifts || [],
     invalidGiftClaims: currentData?.data?.invalidGiftClaims || [],
     isFetching,
     // the request failed (no answer is coming): callers must not wait on `ready`

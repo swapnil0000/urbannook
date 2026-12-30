@@ -14,6 +14,7 @@ import { fetchCsrfToken } from './store/api/apiSlice';
 import AppRoutes from './store/AppRoutes';
 import SeoPageContent from './component/SeoPageContent';
 import NewsTicker from './pages/home/NewsTicker';
+import NewYearBar from './component/festive/newyear/NewYearBar';
 import FestiveEffects from './component/festive/FestiveEffects';
 import { SiteCampaignProvider } from './hooks/useSiteCampaign';
 import { trackPageView, setUserId, captureAttribution, setMetaAdvancedMatching } from './utils/analytics';
@@ -191,6 +192,7 @@ function App({ store = browserStore, helmetContext }) {
                 <OpenInBrowserBanner />
               </Suspense>
               <ErrorBoundary>
+                <NewYearBar/>
                 <NewsTicker/>
                 <NewHeader/>
                 <FestiveEffects/>
