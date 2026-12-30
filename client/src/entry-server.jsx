@@ -32,6 +32,8 @@ const PREFETCH = [
   { path: '/products/:productId', load: ({ productId }) => [['getProductById', productId], ['getProductPromotions', productId]] },
   { path: '/about-us', load: () => [['getPublicStats', undefined]] },
   { path: '/blog', load: () => [['getBlogPosts', { limit: 100 }]] },
+  // the live offers list, so the rendered page (and Google) sees the offers; the browser refetches it on load, so it never shows stale ones
+  { path: '/offers', load: () => [['getHomeComboOffers', undefined]] },
   { path: '/blog/:slug', load: ({ slug }) => [['getBlogPost', slug]] },
   ...['/contact-us', '/faqs', '/customize', '/customer-support', '/terms-conditions', '/privacy-policy', '/return-policy']
     .map((path) => ({ path, load: () => [] })),

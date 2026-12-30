@@ -1,17 +1,51 @@
 import { useEffect, useMemo, useState } from 'react';
 import SEOHead from '../../component/SEOHead';
-import SortMenu from '../../component/SortMenu';
 import { OfferCard } from '../../component/ComboOfferSection';
 import CouponOffersSection from '../../component/offers/CouponOffersSection';
 import FestiveCountdown from '../../component/festive/FestiveCountdown';
 import SantaGreeting from '../../component/festive/christmas/SantaGreeting';
 import { useChristmasOffers } from '../../component/festive/christmas/useChristmasOffers';
 import { useGetHomeComboOffersQuery } from '../../store/api/userApi';
-import { useGetProductsQuery } from '../../store/api/productsApi';
 import { useSiteCampaign } from '../../hooks/useSiteCampaign';
-import { OFFER_SORTS, sortOffers } from '../../utils/offerSort';
-import { offerName } from '../../utils/offerName';
 import { openCartToReview } from '../../utils/checkoutIntent';
+
+// Which product family an offer belongs to, read from the product its first slot asks for.
+const GROUPS = [
+  { key: 'wooden', label: 'Wooden Katanas' },
+  { key: 'led', label: 'LED Katanas' },
+  { key: 'kunai', label: 'Kunai' },
+  { key: 'posters', label: 'Posters' },
+  { key: 'more', label: 'Lamps & more' },
+];
+// every family an offer applies to: an offer that works with ANY katana (wooden or LED) belongs to both
+const groupsOf = (c) => {
+  const labels = (c?.builder?.combos?.[0]?.slots?.[0]?.options || []).map((o) => String(o.label || ''));
+  if (!labels.length) labels.push(String(c?.title || ''));
+  const out = new Set();
+  labels.forEach((label) => {
+    if (/led/i.test(label)) out.add('led');
+    else if (/katana/i.test(label)) out.add('wooden');
+    else if (/kunai/i.test(label)) out.add('kunai');
+    else if (/poster/i.test(label)) out.add('posters');
+    else out.add('more');
+  });
+  return [...out];
+};
+// how many items you have to buy to get the offer (the bonus/reward item is not counted)
+const triggerCount = (c) => {
+  const sl = c?.builder?.combos?.[0]?.slots || [];
+  if (sl.some((x) => x.optional)) return sl.filter((x) => !x.optional).length;
+  const ids = sl.map((x) => x.options?.[0]?.productId);
+  if (sl.length > 1 && ids.slice(0, -1).every((i) => i === ids[0]) && ids[ids.length - 1] !== ids[0]) return sl.length - 1;
+  return Math.max(1, sl.length);
+};
+
+const Chip = ({ on, onClick, children }) => (
+  <button type="button" onClick={onClick} aria-pressed={on}
+    className={`shrink-0 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-[13px] font-semibold transition-colors ${on ? 'border-brand bg-brand text-white' : 'border-ink/15 bg-white text-ink hover:border-ink/40'}`}>
+    {children}
+  </button>
+);
 
 /**
  * Every live offer in one place. Each card opens the same chooser the home
@@ -21,11 +55,10 @@ import { openCartToReview } from '../../utils/checkoutIntent';
  * this is where a shopper can actually compare them.
  */
 const OffersPage = () => {
-  const { data, isLoading } = useGetHomeComboOffersQuery();
-  // Same args as header/home: a cache hit, used only for the "Trending" sort.
-  const { data: prodRes } = useGetProductsQuery({ page: 1, limit: 24 });
+  // the rendered page carries the offers of the last build: always fetch the live list on load, never show a stale one
+  const { data, isLoading } = useGetHomeComboOffersQuery(undefined, { refetchOnMountOrArgChange: true });
   const { active, can, copy } = useSiteCampaign();
-  const [sort, setSort] = useState('featured');
+  const [group, setGroup] = useState('all'); // product family filter
 
   useEffect(() => { window.scrollTo(0, 0); }, []);
   // Every offer here ends at checkout: fetch that page's code while the
@@ -35,12 +68,11 @@ const OffersPage = () => {
     return () => clearTimeout(t);
   }, []);
 
-  const productsById = useMemo(() => {
-    const list = prodRes?.data?.listofPublishedProducts || prodRes?.data?.products || [];
-    return new Map(list.map((p) => [p.productId, p]));
-  }, [prodRes]);
-  const names = useMemo(() => new Map([...productsById].map(([id, p]) => [id, p.productName])), [productsById]);
-  const combos = useMemo(() => sortOffers(data?.data?.combos || [], sort, productsById), [data, sort, productsById]);
+  const all = useMemo(() => (data?.data?.combos || []).map((c) => ({ c, groups: groupsOf(c), group: groupsOf(c)[0], qty: triggerCount(c) })), [data]);
+  // chips only for families that really have a live offer; fixed, easy-to-scan order
+  const groups = GROUPS.filter((g) => all.some((o) => o.groups.includes(g.key)));
+  const shown = all.filter((o) => group === 'all' || o.group === group)
+    .sort((a, b) => GROUPS.findIndex((g) => g.key === a.group) - GROUPS.findIndex((g) => g.key === b.group) || a.qty - b.qty);
 
   const festive = active && can('sectionAccents');
   const christmas = useChristmasOffers(); // Santa beside the heading
@@ -66,35 +98,41 @@ const OffersPage = () => {
             {christmas && <SantaGreeting className="mt-3" />}
           </div>
           {festive && <div className="mt-4"><FestiveCountdown tone="light" /></div>}
+          {/* coupons first: the quickest saving, so they sit in the hero */}
+          <div className="mt-5 empty:hidden" aria-label="Coupons"><CouponOffersSection variant="strip" /></div>
         </div>
       </div>
 
-      <section className="mx-auto max-w-[1240px] px-4 py-5 sm:px-6 md:py-8">
-        <div className="mb-4 flex items-center justify-between gap-2">
-          <p className="whitespace-nowrap text-sm font-semibold text-ink/70">{combos.length} {combos.length === 1 ? 'offer' : 'offers'} live</p>
-          <SortMenu value={sort} options={OFFER_SORTS} onChange={setSort} />
-        </div>
+      <section className="mx-auto max-w-[1240px] px-4 py-5 pb-24 sm:px-6 md:py-8 md:pb-14">
+        {/* optional filter: tap a family to see only its offers (the number is how many are live) */}
+        {!isLoading && groups.length > 1 && (
+          <div className="mb-4 flex gap-2 overflow-x-auto pb-0.5 scrollbar-hide" role="group" aria-label="Filter offers">
+            <Chip on={group === 'all'} onClick={() => setGroup('all')}>All offers · {all.length}</Chip>
+            {groups.map((g) => <Chip key={g.key} on={group === g.key} onClick={() => setGroup(g.key)}>{g.label} · {all.filter((o) => o.groups.includes(g.key)).length}</Chip>)}
+          </div>
+        )}
 
         {isLoading ? (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{[...Array(6)].map((_, i) => <div key={i} className="h-[132px] animate-pulse bg-black/5 motion-reduce:animate-none" />)}</div>
-        ) : combos.length === 0 ? (
+          <div role="status" aria-live="polite">
+            {/* the offers list is built on the server and can take a few seconds: say so, with a spinner, then hold the layout with placeholders */}
+            <div className="mb-4 flex items-center justify-center gap-2.5 py-2 text-[14px] font-semibold text-ink/70">
+              <span className="h-5 w-5 animate-spin rounded-full border-2 border-brand/25 border-t-brand motion-reduce:animate-none" aria-hidden="true" />
+              Loading the latest offers…
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{[...Array(6)].map((_, i) => <div key={i} className="h-[132px] animate-pulse bg-black/5 motion-reduce:animate-none" />)}</div>
+          </div>
+        ) : all.length === 0 ? (
           <div className="bg-white py-16 text-center shadow-sm">
             <p className="text-lg font-extrabold">No combo offers right now</p>
-            <p className="mt-1 text-sm text-ink/60">Coupons below still apply at checkout.</p>
+            <p className="mt-1 text-sm text-ink/60">Coupons above still apply at checkout.</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {combos.map((c) => (
-              <OfferCard key={c.id} variant="row" combo={{ ...c, title: offerName(c, names) }} festive={festive} priceLabel={copy.priceLabel} onAdded={goCheckout} />
+            {shown.map(({ c }) => (
+              <OfferCard key={c.id} variant="row" combo={c} festive={festive} priceLabel={copy.priceLabel} onAdded={goCheckout} />
             ))}
           </div>
         )}
-      </section>
-
-      {/* coupons on a crimson band, where the cream tickets stand out */}
-      {/* empty:hidden - with no live coupons the strip renders nothing, so no empty red block is left behind */}
-      <section className="bg-[#8f1b27] py-7 pb-24 empty:hidden md:pb-14" aria-label="Coupons">
-        <CouponOffersSection variant="strip" />
       </section>
     </div>
   );

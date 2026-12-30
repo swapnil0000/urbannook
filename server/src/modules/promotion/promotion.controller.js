@@ -392,7 +392,7 @@ async function resolveMissingRewardTargets(promotion, ctx) {
     }))).flat();
   return [...explicitCards, ...scopedCards]
     .filter((card, index, cards) => cards.findIndex((other) => other.productId === card.productId && other.sku === card.sku) === index)
-    .slice(0, 6);
+    .slice(0, 12); // all sizes/designs of the reward product (the kunai has 10 variants: 15 cm and 22 cm)
 }
 
 const PRODUCT_RECOMMENDATION_PROJECTION = "productId productName productImg productStatus variantDetails";
@@ -690,18 +690,29 @@ function collectConditionProductIds(node) {
 // productId -> Set of variant SKUs a "product" leaf pins (empty = any variant).
 function collectConditionSkus(node) {
   const map = new Map();
-  const walk = (n) => {
+  // variants the offer EXCLUDES ("NOT product X, variant Y"): never offered to the shopper, never counted as pinned
+  const excluded = new Map();
+  const walk = (n, negated) => {
     if (!n) return;
-    if (n.op) { (n.children || []).forEach(walk); return; }
+    if (n.op) { (n.children || []).forEach((c) => walk(c, negated || n.op === "NOT")); return; }
     if (n.field === "product" && n.productId) {
       const id = String(n.productId);
+      if (negated) {
+        if (!excluded.has(id)) excluded.set(id, new Set());
+        if (n.variantSku) excluded.get(id).add(n.variantSku);
+        return;
+      }
       if (!map.has(id)) map.set(id, new Set());
       if (n.variantSku) map.get(id).add(n.variantSku);
     }
   };
-  walk(node);
+  walk(node, false);
+  map.excluded = excluded;
   return map;
 }
+
+// true when variant `sku` of product `id` may be offered under this condition tree
+const skuAllowed = (pinned, id, sku) => (!pinned.get(id)?.size || pinned.get(id).has(sku)) && !pinned.excluded?.get(id)?.has(sku);
 
 // ── Combo builder (home offer cards → "build your combo" sheet) ─────────────
 // Turns the promotions behind a home card into slots the shopper fills with
@@ -731,9 +742,20 @@ function builderVariantCard(product, v) {
 function slotsFromCondition(tree) {
   const leaves = [];
   const lists = [];
+  const anyOf = []; // "this product OR that one" (e.g. any katana, wooden or LED): ONE slot that accepts either
   const walk = (n) => {
     if (!n || n.op === "NOT") return;
-    if (n.op) { (n.op === "OR" ? (n.children || []).slice(0, 1) : n.children || []).forEach(walk); return; }
+    if (n.op === "OR") {
+      const kids = n.children || [];
+      const products = kids.filter((c) => c && !c.op && c.field === "product" && c.productId);
+      if (products.length > 1) {
+        anyOf.push({ ids: [...new Set(products.map((c) => String(c.productId)))], n: Math.max(1, Math.min(...products.map((c) => Number(c.minQuantity) || 1))) });
+        return;
+      }
+      kids.slice(0, 1).forEach(walk); // an OR of other shapes keeps the old behaviour (first branch)
+      return;
+    }
+    if (n.op) { (n.children || []).forEach(walk); return; }
     if (n.field === "product" && n.productId) leaves.push({ id: String(n.productId), n: Math.max(1, Number(n.minQuantity) || 1) });
     if (n.field === "productList") lists.push({ ids: [...new Set((n.items || []).map((i) => String(i.productId)))], n: Math.max(1, Number(n.minQuantity) || 1) });
   };
@@ -741,6 +763,7 @@ function slotsFromCondition(tree) {
   let slots = [];
   if (lists.length) slots = Array.from({ length: lists[0].n }, () => ({ productIds: lists[0].ids }));
   else leaves.forEach((l) => { for (let i = 0; i < l.n; i += 1) slots.push({ productIds: [l.id] }); });
+  anyOf.forEach((g) => { for (let i = 0; i < g.n; i += 1) slots.push({ productIds: g.ids }); });
   return slots.slice(0, 6);
 }
 
@@ -780,23 +803,28 @@ function buildComboBuilder(promos, productMap, shortNameOf, hiddenRewardLabel) {
     const discountTarget = firstReward && ["percent_off_product", "flat_off_product", "discounted_product"].includes(firstReward.type)
       && firstReward.targetProductId ? firstReward : null;
     if (discountTarget && !slots.some((s) => s.productIds.includes(String(discountTarget.targetProductId))) && slots.length < 6) {
-      slots.push({ productIds: [String(discountTarget.targetProductId)], rewardSku: discountTarget.targetVariantSku || "", rewardOf: discountTarget });
+      // every reward row on that product (single / double / triple stand), so the slot lists them all, each at its own price
+      const rewardAll = (promo.rewards || []).filter((r) => String(r.targetProductId) === String(discountTarget.targetProductId));
+      slots.push({ productIds: [String(discountTarget.targetProductId)], rewardSku: discountTarget.targetVariantSku || "", rewardOf: discountTarget, rewardAll });
     }
     const signature = slots.map((s) => [...s.productIds].sort().join("|")).join(",");
     if (used.has(signature)) continue;
     used.add(signature);
     const pinned = collectConditionSkus(promo.conditionTree);
     const slotOut = slots.map((slot) => ({
+      // the reward product is a bonus, not something the offer needs: the shopper may skip it (it is discounted once it is in the cart)
+      optional: Boolean(slot.rewardOf),
       options: slot.productIds.map((id) => ({
         productId: id,
         label: shortNameOf(id),
         cards: (productMap.get(id)?.variantDetails || [])
-          .filter((v) => (slot.rewardOf ? !slot.rewardSku || v.sku === slot.rewardSku : !pinned.get(id)?.size || pinned.get(id).has(v.sku)))
+          .filter((v) => (slot.rewardOf ? !slot.rewardAll.length || slot.rewardAll.some((r) => !r.targetVariantSku || r.targetVariantSku === v.sku) : skuAllowed(pinned, id, v.sku)))
           .map((v) => {
             const card = builderVariantCard(productMap.get(id), v);
             // the reward slot shows what the shopper will actually pay for it
             if (slot.rewardOf && card.price != null) {
-              const offerPrice = applyBestPromotionDiscount(card.price, [slot.rewardOf]);
+              const own = slot.rewardAll.find((r) => !r.targetVariantSku || r.targetVariantSku === v.sku) || slot.rewardOf;
+              const offerPrice = applyBestPromotionDiscount(card.price, [own]);
               if (Number.isFinite(offerPrice) && offerPrice < card.price) card.offerPrice = offerPrice;
             }
             return card;
@@ -1097,9 +1125,8 @@ const buildHomeComboDisplay = async () => {
         options: (() => {
           const pinned = collectConditionSkus(promo.conditionTree);
           return items.map((p) => {
-            const skus = pinned.get(p.productId);
             const cards = (p.variantDetails || [])
-              .filter((v) => !skus?.size || skus.has(v.sku))
+              .filter((v) => skuAllowed(pinned, p.productId, v.sku))
               .map((v) => toRecommendationCard(p, v))
               .filter(Boolean);
             return { productId: p.productId, productName: p.productName, image: p.productImg || cards[0]?.image || null, cards };

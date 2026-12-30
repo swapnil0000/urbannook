@@ -158,14 +158,30 @@ export const OfferCard = ({ combo, festive, priceLabel, onAdded, variant = 'card
 
   // Offers page: a dense light row (small photo, name, price, button) so many offers fit one screen
   if (variant === 'row') {
-    const photo = first?.image || (combo.mysteryGift ? combo.rewardImage : null) || combo.productImage || combo.choices?.[0]?.cards?.[0]?.image || combo.builder?.combos?.[0]?.reward?.image || combo.bannerImage || '/assets/logo.webp';
+    // Picture logic: the big photo is what you BUY, the small corner photo is what you GET.
+    // - reward cards (buy X, get a free/discounted Y): X big, Y in the corner (nothing extra when Y is the same product, e.g. "Buy 2 Kunai, get 1")
+    // - bundle cards (a Katana + a Kunai at a discount): the discounted extra is the point of the offer, so it is the big photo and the first item sits in the corner
+    const buyPhoto = first?.image || (combo.mysteryGift ? combo.rewardImage : null) || combo.productImage || combo.choices?.[0]?.cards?.[0]?.image || combo.builder?.combos?.[0]?.reward?.image || combo.bannerImage || '/assets/logo.webp';
+    const getPhoto = combo.rewardImage || combo.builder?.combos?.[0]?.reward?.image || null;
+    // the tag says what the reward really is (FREE / 50% OFF / ₹100 OFF), never FREE for a discount
+    const rewardTag = combo.builder?.combos?.[0]?.reward?.badge || 'FREE';
+    let photo = buyPhoto;
+    let corner = null;
+    if (isReward) {
+      const big = combo.productImage || buyPhoto;
+      photo = big;
+      corner = getPhoto && getPhoto !== big ? getPhoto : null;
+    } else if (second?.image) {
+      photo = second.image;
+      corner = first?.image || null;
+    }
     return (
       <article className="group relative flex h-full gap-3 bg-white p-3 text-ink shadow-[0_1px_2px_rgba(91,28,36,0.06),0_8px_18px_-10px_rgba(91,28,36,0.22)] sm:gap-4">
         <button type="button" onClick={viewOffer} className="relative block aspect-square w-[92px] shrink-0 self-start overflow-hidden bg-[#f6efe6] focus-visible:outline-none sm:w-[112px]" aria-label={`View ${combo.title}`}>
           <img src={photo} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" onError={(e) => { e.currentTarget.src = '/assets/logo.webp'; }} />
-          {second && !isReward && (
+          {corner && (
             <span className="absolute bottom-1 right-1 aspect-square w-[38%] overflow-hidden border-2 border-white bg-white shadow">
-              <img src={second.image || '/assets/logo.webp'} alt="" loading="lazy" className="h-full w-full object-cover" onError={(e) => { e.currentTarget.src = '/assets/logo.webp'; }} />
+              <img src={corner} alt="" loading="lazy" className="h-full w-full object-cover" onError={(e) => { e.currentTarget.src = '/assets/logo.webp'; }} />
             </span>
           )}
         </button>
@@ -178,7 +194,7 @@ export const OfferCard = ({ combo, festive, priceLabel, onAdded, variant = 'card
                 <>
                   <p className="whitespace-nowrap text-[10.5px] leading-none text-muted">With your order</p>
                   {/* a small FREE tag, not a headline: the title already says what you get */}
-                  <p className="mt-1.5 flex items-center gap-1.5"><span className="bg-sale px-2 py-[3px] font-archivo text-[11.5px] font-extrabold leading-none tracking-wide text-white">FREE</span>{combo.rewardValue > 0 && <span className="whitespace-nowrap text-[11px] font-medium leading-none text-muted">worth {inr(combo.rewardValue)}</span>}</p>
+                  <p className="mt-1.5 flex items-center gap-1.5"><span className="bg-sale px-2 py-[3px] font-archivo text-[11.5px] font-extrabold leading-none tracking-wide text-white">{rewardTag}</span>{rewardTag === 'FREE' && combo.rewardValue > 0 && <span className="whitespace-nowrap text-[11px] font-medium leading-none text-muted">worth {inr(combo.rewardValue)}</span>}</p>
                 </>
               ) : (
                 <>

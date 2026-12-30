@@ -628,3 +628,12 @@ The support number (+91 91240 81005) is not reachable right now, so it is no lon
 - **`client/index.html` (structured data) - SEO owner, please review:** the Organization's `"telephone"` and the `ContactPoint` `"telephone"` were removed; the ContactPoint now carries the email (`urbanadmin@urbannook.in`) instead, which schema.org accepts. Put the phone back in both places when the number is live again.
 - **Not touched:** WhatsApp links (support chat and the PDP "Chat on WhatsApp") stay; WhatsApp messaging runs through Gupshup.
 - Also check any Google Business Profile / Merchant Center phone for the same number.
+
+## 2026-12-27 - /gurgaon canopy page redesigned (storefront) - SEO owner, please review
+
+`/gurgaon` is now the "UrbanNook Con" landing page for the 31 Dec 2026 canopy (Carlton Estate-1). Page side is done in `client/src/pages/events/GurgaonStallPage.jsx`: unique title and description, canonical, OG image (`/assets/gurgaon/og-gurgaon-canopy.jpg`), `Event`, `FAQPage` and `BreadcrumbList` JSON-LD, one H1, alt text on every photo.
+
+- **URGENT, found live on 27 Dec:** `/gurgaon` returned HTTP **404** in production (the worker only gives 200 to prerendered pages and the `APP_ROUTES` list), so Google would not index it. Fixed by adding it to `STATIC_PAGES` (done in the working copy, needs the next prod deploy; check `curl -I https://www.urbannook.in/gurgaon` returns 200 and the sitemap lists it). Same 404 exists today for `/offers` and `/track-order` (client-only routes not in `APP_ROUTES`): SEO owner to decide if they should be indexable.
+- Original note: `/gurgaon` was not in `STATIC_PAGES` in `client/scripts/ssg.mjs`, so it is neither prerendered nor in `sitemap.xml`. Add `['/gurgaon', 0.7]` (the page already works as a client-rendered route, but crawlers and link previews do better with the prerendered HTML).
+- After the event (1 Jan 2027): keep the page (the countdown switches to "wrapped up" by itself) or 301 it to `/products`; the `Event` JSON-LD should be removed or updated when the next date is known.
+- Starting prices in the "loot table" are written in the page file (as of 27 Dec 2026); update them if prices change.
