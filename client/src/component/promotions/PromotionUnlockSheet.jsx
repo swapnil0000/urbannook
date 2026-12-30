@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { useChristmasEffects } from "../festive/christmas/xmasEffects";
@@ -10,6 +10,7 @@ import { useSiteCampaign } from "../../hooks/useSiteCampaign";
 import { Garland } from "../festive/FestiveLights";
 import GiftClaimList from "./GiftClaimList";
 import { nounOf } from "../../utils/offerName";
+import { openCartToReview } from "../../utils/checkoutIntent";
 import { useGetProductsQuery } from "../../store/api/productsApi";
 import { useGetCouponOffersQuery } from "../../store/api/userApi";
 import { useAuth } from "../../hooks/useRedux";
@@ -76,15 +77,23 @@ const offerBadge = (product) => {
 };
 
 // `fill`: the card takes its grid cell (3 options shown side by side, no swiping)
-const RecommendationCard = ({ product, onAdd, isAdding, isBusy, isSingle, fill = false, xm = false }) => (xm ? (
+// Only the card whose "+" was tapped changes (spinner); the others keep their own props, so they are not redrawn.
+// `product` objects are rebuilt on every render of the sheet, hence the field-by-field comparison.
+const sameCard = (a, b) => a.isAdding === b.isAdding && a.isBusy === b.isBusy && a.isSingle === b.isSingle && a.fill === b.fill && a.xm === b.xm
+  && a.onAdd === b.onAdd && a.onOpen === b.onOpen
+  && a.product.productId === b.product.productId && a.product.sku === b.product.sku && a.product.variantName === b.product.variantName
+  && a.product.image === b.product.image && a.product.price === b.product.price && a.product.offerPrice === b.product.offerPrice;
+
+// The picture and name open that product's page; the "+" adds it to the cart (and never opens the page).
+const RecommendationCard = memo(({ product, onAdd, onOpen, isAdding, isBusy, isSingle, fill = false, xm = false }) => (xm ? (
   // Christmas: the picture in a small red card (as in the cart's offer box), name and price under it
-  <article className={`h-full min-w-0 shrink-0 ${isSingle ? "flex w-full gap-3" : fill ? "w-full" : "w-[104px] md:w-[136px]"}`}>
+  <article onClick={() => onOpen?.(product)} className={`h-full min-w-0 shrink-0 cursor-pointer ${isSingle ? "flex w-full gap-3" : fill ? "w-full" : "w-[104px] md:w-[136px]"}`}>
     <div className={`xmo-rec-frame ${isSingle ? "xmo-rec-single" : ""}`}>
       {offerBadge(product) && <span className="xmo-rec-badge">{offerBadge(product)}</span>}
       {product.image ? <img src={product.image} alt={product.productName} loading="lazy" /> : null}
       <button
         type="button"
-        onClick={() => onAdd(product)}
+        onClick={(e) => { e.stopPropagation(); onAdd(product); }}
         disabled={isBusy}
         aria-label={`Add ${product.productName}${product.variantName ? `, ${product.variantName}` : ""} to cart`}
         className="xmo-rec-add"
@@ -100,7 +109,7 @@ const RecommendationCard = ({ product, onAdd, isAdding, isBusy, isSingle, fill =
     </div>
   </article>
 ) : (
-  <article className={`h-full min-w-0 shrink-0 border border-hair bg-paper p-2 ${isSingle ? "w-full flex gap-3" : fill ? "w-full flex flex-col gap-2" : "w-[calc((100vw-52px)/2.1)] min-w-[124px] max-w-[152px] sm:w-[148px] flex flex-col gap-2"}`}>
+  <article onClick={() => onOpen?.(product)} className={`h-full min-w-0 shrink-0 cursor-pointer border border-hair bg-paper p-2 ${isSingle ? "w-full flex gap-3" : fill ? "w-full flex flex-col gap-2" : "w-[calc((100vw-52px)/2.1)] min-w-[124px] max-w-[152px] sm:w-[148px] flex flex-col gap-2"}`}>
     <div className={`relative shrink-0 overflow-hidden bg-surface ${isSingle ? "h-24 w-24 sm:h-28 sm:w-28" : "aspect-square w-full"}`}>
       {offerBadge(product) && (
         <span className="absolute left-1 top-1 z-10 bg-brand px-1.5 py-0.5 text-[9.5px] font-extrabold leading-none text-white">{offerBadge(product)}</span>
@@ -114,7 +123,7 @@ const RecommendationCard = ({ product, onAdd, isAdding, isBusy, isSingle, fill =
       )}
       <button
         type="button"
-        onClick={() => onAdd(product)}
+        onClick={(e) => { e.stopPropagation(); onAdd(product); }}
         disabled={isBusy}
         aria-label={`Add ${product.productName}${product.variantName ? `, ${product.variantName}` : ""} to cart`}
         className="absolute bottom-1 right-1 grid h-7 w-7 place-items-center border-2 border-paper bg-brand text-white transition-colors hover:bg-brandHi focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-55"
@@ -135,7 +144,7 @@ const RecommendationCard = ({ product, onAdd, isAdding, isBusy, isSingle, fill =
       </div>
     </div>
   </article>
-));
+)), sameCard);
 
 /** Shown while the offers load, so the sheet opens complete (same shape as the real cards) instead of header-first. */
 const SheetSkeleton = ({ xm }) => (
@@ -237,9 +246,8 @@ const PromotionUnlockSheet = () => {
   // Never hold the shopper back: if the offers don't answer in time, go on.
   useEffect(() => {
     if (!checkoutIntent) return undefined;
-    const t = setTimeout(() => { setCheckoutIntent(false); navigate("/checkout"); }, 3000);
+    const t = setTimeout(() => { setCheckoutIntent(false); openCartToReview(); }, 3000);
     return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [checkoutIntent]);
 
   useEffect(() => {
@@ -256,11 +264,10 @@ const PromotionUnlockSheet = () => {
       && p.recommendedProducts?.length > 0);
     // offers first; a gift alone is enough to show the sheet (it lists every row + the gift claim)
     const target = offerTarget || unclaimedGift;
-    if (!target) { navigate("/checkout"); return; }
+    if (!target) { openCartToReview(); return; }
     setCheckoutMode(true);
     setJustUnlocked(false); // replace any 'applied' view with the full offer list
     setActivePromoId(target.id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [checkoutIntent, ready, promotions, gifts]);
 
   const seenAddSequenceRef = useRef(lastSuccessfulAdd?.sequence || 0);
@@ -470,7 +477,7 @@ const PromotionUnlockSheet = () => {
     autoAddRef.current = false;
     clearTimeout(closeTimerRef.current);
     closeTimerRef.current = setTimeout(() => { setActivePromoId(null); setExternalIds(null); setTab("offers"); setViewedProductId(null); }, 300);
-    if (continueToCheckout) navigate("/checkout");
+    if (continueToCheckout) openCartToReview();
   };
 
   useEffect(() => {
@@ -527,6 +534,18 @@ const PromotionUnlockSheet = () => {
       setAddingProductId(null);
     }
   };
+
+  // Stable callbacks for the product cards: a new function every render would redraw every "+" button.
+  // handleAdd / close are re-made each render, so the cards call them through refs.
+  const handleAddRef = useRef(handleAdd);
+  handleAddRef.current = handleAdd;
+  const onAddStable = useCallback((product) => handleAddRef.current(product), []);
+  const closeRef = useRef(close);
+  closeRef.current = close;
+  const onOpenProduct = useCallback((product) => {
+    closeRef.current(false);
+    navigate(`/product/${product.productId}${product.sku ? `/${product.sku}` : ""}`);
+  }, [navigate]);
 
   if (!activePromoId) return null;
   const promo = livePromo || (lastPromoRef.current?.id === activePromoId ? lastPromoRef.current : null);
@@ -639,7 +658,7 @@ const PromotionUnlockSheet = () => {
               <button type="button" onClick={() => close(false)} className="h-11 border border-ink text-sm font-semibold text-ink transition-colors hover:bg-ink hover:text-paper">
                 Keep shopping
               </button>
-              <button type="button" onClick={() => { close(false); navigate("/checkout"); }} className="h-11 bg-brand text-sm font-bold text-paper transition-colors hover:bg-brandHi">
+              <button type="button" onClick={() => { close(false); openCartToReview(); }} className="h-11 bg-brand text-sm font-bold text-paper transition-colors hover:bg-brandHi">
                 Checkout →
               </button>
             </div>
@@ -718,7 +737,7 @@ const PromotionUnlockSheet = () => {
                   </button>
                   <div className="mt-2 grid grid-cols-2 gap-2">
                     <button type="button" onClick={() => close(false)} className="h-11 border border-ink text-sm font-semibold text-ink transition-colors hover:bg-ink hover:text-paper">Keep shopping</button>
-                    <button type="button" onClick={() => { close(false); navigate("/checkout"); }} className="h-11 bg-brand text-sm font-bold text-paper transition-colors hover:bg-brandHi">Checkout →</button>
+                    <button type="button" onClick={() => { close(false); openCartToReview(); }} className="h-11 bg-brand text-sm font-bold text-paper transition-colors hover:bg-brandHi">Checkout →</button>
                   </div>
                 </div>
               );
@@ -821,9 +840,9 @@ const PromotionUnlockSheet = () => {
                       <div key={`${row.id}-${product.productId}-${product.sku || ""}`} className={items.length > 3 || (xm && items.length > 1) ? "shrink-0 snap-start" : "w-full min-w-0"}>
                         <RecommendationCard
                           product={product}
-                          onAdd={handleAdd}
+                          onAdd={onAddStable}
+                          onOpen={onOpenProduct}
                           isAdding={addingProductId === `${product.productId}:${product.sku || ""}`}
-                          isBusy={Boolean(addingProductId)}
                           isSingle={items.length === 1}
                           fill={items.length > 1 && items.length <= 3 && !xm}
                           xm={xm}
@@ -859,7 +878,7 @@ const PromotionUnlockSheet = () => {
                   <div className={`${xm ? "" : "mt-3"} flex gap-3 snap-x snap-mandatory overflow-x-auto overscroll-x-contain px-1 pb-1 scrollbar-hide`} aria-label="Eligible products">
                     {cards.map((product) => (
                       <div key={`${row.id}-${product.sku}`} className="shrink-0 snap-start">
-                        <RecommendationCard product={product} onAdd={handleAdd} isAdding={addingProductId === `${product.productId}:${product.sku || ""}`} isBusy={Boolean(addingProductId)} xm={xm} />
+                        <RecommendationCard product={product} onAdd={onAddStable} onOpen={onOpenProduct} isAdding={addingProductId === `${product.productId}:${product.sku || ""}`} xm={xm} />
                       </div>
                     ))}
                   </div>
@@ -874,7 +893,7 @@ const PromotionUnlockSheet = () => {
         {/* checkout lives OUTSIDE the scrolling list (footer of the sheet), so it never covers products */}
         {checkoutMode && !justUnlocked && (
           <div className="shrink-0 border-t border-hair bg-paper px-5 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:px-7">
-            <button type="button" onClick={() => { close(false); navigate("/checkout"); }} className="h-12 w-full rounded-xl bg-brand text-sm font-bold text-paper transition-colors hover:bg-brandHi">
+            <button type="button" onClick={() => { close(false); openCartToReview(); }} className="h-12 w-full rounded-xl bg-brand text-sm font-bold text-paper transition-colors hover:bg-brandHi">
               Continue to checkout
             </button>
           </div>

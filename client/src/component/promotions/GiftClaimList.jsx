@@ -162,33 +162,75 @@ const GiftClaimList = ({ className = '', readOnly = false, hideClaimed = false }
         );
       })}
 
-      {!readOnly && !christmas && claimable.map((g) => (
-        <div key={g.key} className="relative overflow-hidden border border-star/70 bg-gradient-to-br from-white via-white to-star/20 px-3 py-2 shadow-sm">
-          <span className="absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-brand via-star to-brand" aria-hidden="true" />
-          <p className="gl-lbl text-[9.5px] text-brand" style={{ letterSpacing: '0.2em' }}>✦ Free gift unlocked</p>
-          <div className="mt-1 flex items-center gap-2">
-            <GiftThumb image={g.image} size="h-11 w-11" />
-            <div className="min-w-0 flex-1">
-              <p className="line-clamp-1 text-[12.5px] font-semibold leading-tight text-ink">{String(g.name || "").replace(/^free\s+/i, "").replace(/^./, (c) => c.toUpperCase())}</p>
-              {g.image && g.variantName && <p className="truncate text-[11.5px] text-muted">{g.variantName}</p>}
-              <p className="mt-1 flex items-baseline gap-2">
-                {!g.choice && <span className="text-[12px] tabular-nums text-faint line-through">{inr(g.originalPrice * g.quantity)}</span>}
-                <span className="text-[13px] font-extrabold text-save">₹0</span>
-                {g.choice && <span className="text-[11.5px] text-muted">- choose any one</span>}
-              </p>
-            </div>
-          </div>
-          {g.choice && <VariantChoices options={g.options || []} value={picked[g.key] || ''} onChange={(sku) => setPicked((p) => ({ ...p, [g.key]: sku }))} />}
-          <button
-            type="button"
-            onClick={(e) => { celebrate(['gift'], e); claim(g, g.choice ? picked[g.key] : undefined); }}
-            disabled={!g.available || (g.choice && !picked[g.key])}
-            className="mt-2 flex h-9 w-full items-center justify-center bg-ink text-[12px] font-semibold text-paper transition-colors hover:bg-brand disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {!g.available ? 'Currently out of stock' : g.choice && !picked[g.key] ? 'Choose your free item' : 'Claim Free Gift'}
-          </button>
-        </div>
-      ))}
+      {!readOnly && !christmas && (() => {
+        // plain gifts (in stock, nothing to pick) are shown as ONE compact card with a single button;
+        // pick-one and out-of-stock gifts keep their own card because they need the shopper
+        const simple = claimable.filter((g) => g.available && !g.choice);
+        const special = claimable.filter((g) => !(g.available && !g.choice));
+        const worth = simple.reduce((sum, g) => sum + (Number(g.originalPrice) || 0) * (Number(g.quantity) || 1), 0);
+        const giftName = (g) => String(g.name || '').replace(/^free\s+/i, '').replace(/^./, (c) => c.toUpperCase());
+        return (
+          <>
+            {simple.length > 0 && (
+              <div className="relative overflow-hidden border border-star/70 bg-gradient-to-br from-white via-white to-star/20 shadow-sm">
+                <span className="absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-brand via-star to-brand" aria-hidden="true" />
+                <div className="flex items-center justify-between gap-2 px-3 pt-3">
+                  <p className="gl-lbl text-[9.5px] text-brand" style={{ letterSpacing: '0.2em' }}>
+                    ✦ {simple.length > 1 ? `${simple.length} free gifts unlocked` : 'Free gift unlocked'}
+                  </p>
+                  {worth > 0 && <span className="text-[11px] font-semibold tabular-nums text-save">worth {inr(worth)}</span>}
+                </div>
+                <ul className="mt-1 px-3">
+                  {simple.map((g) => (
+                    <li key={g.key} className="flex items-center gap-2 border-t border-hair/60 py-1.5 first:border-t-0">
+                      <GiftThumb image={g.image} size="h-8 w-8" />
+                      <span className="min-w-0 flex-1 text-[12.5px] font-semibold leading-tight text-ink">{giftName(g)}</span>
+                      <span className="shrink-0 text-[11px] tabular-nums text-faint line-through">{inr(g.originalPrice * g.quantity)}</span>
+                      <span className="shrink-0 text-[12.5px] font-extrabold tabular-nums text-save">₹0</span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="px-3 pb-3 pt-1.5">
+                  <button
+                    type="button"
+                    onClick={(e) => { celebrate(['gift'], e); simple.forEach((g) => claim(g)); }}
+                    className="flex h-9 w-full items-center justify-center bg-ink text-[12px] font-semibold text-paper transition-colors hover:bg-brand"
+                  >
+                    {simple.length > 1 ? `Claim all ${simple.length} gifts` : 'Claim free gift'}
+                  </button>
+                </div>
+              </div>
+            )}
+            {special.map((g) => (
+              <div key={g.key} className="relative overflow-hidden border border-star/70 bg-gradient-to-br from-white via-white to-star/20 px-3 py-2 shadow-sm">
+                <span className="absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-brand via-star to-brand" aria-hidden="true" />
+                <p className="gl-lbl text-[9.5px] text-brand" style={{ letterSpacing: '0.2em' }}>✦ Free gift unlocked</p>
+                <div className="mt-1 flex items-center gap-2">
+                  <GiftThumb image={g.image} size="h-11 w-11" />
+                  <div className="min-w-0 flex-1">
+                    <p className="line-clamp-1 text-[12.5px] font-semibold leading-tight text-ink">{giftName(g)}</p>
+                    {g.image && g.variantName && <p className="truncate text-[11.5px] text-muted">{g.variantName}</p>}
+                    <p className="mt-1 flex items-baseline gap-2">
+                      {!g.choice && <span className="text-[12px] tabular-nums text-faint line-through">{inr(g.originalPrice * g.quantity)}</span>}
+                      <span className="text-[13px] font-extrabold text-save">₹0</span>
+                      {g.choice && <span className="text-[11.5px] text-muted">- choose any one</span>}
+                    </p>
+                  </div>
+                </div>
+                {g.choice && <VariantChoices options={g.options || []} value={picked[g.key] || ''} onChange={(sku) => setPicked((p) => ({ ...p, [g.key]: sku }))} />}
+                <button
+                  type="button"
+                  onClick={(e) => { celebrate(['gift'], e); claim(g, g.choice ? picked[g.key] : undefined); }}
+                  disabled={!g.available || (g.choice && !picked[g.key])}
+                  className="mt-2 flex h-9 w-full items-center justify-center bg-ink text-[12px] font-semibold text-paper transition-colors hover:bg-brand disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {!g.available ? 'Currently out of stock' : g.choice && !picked[g.key] ? 'Choose your free item' : 'Claim Free Gift'}
+                </button>
+              </div>
+            ))}
+          </>
+        );
+      })()}
     </div>
   );
 };
