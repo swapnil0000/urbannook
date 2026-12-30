@@ -43,6 +43,7 @@ const ROUTE_PAGES = [
   [/^\/about-us\/?$/, AboutPage],
   [/^\/contact-us\/?$/, ContactPage],
   [/^\/gurgaon\/?$/, GurgaonStallPage],
+  [/^\/offers\/?$/, OffersPage],
   [/^\/customize\/?$/, CustomizePage],
   [/^\/faqs\/?$/, Faq],
   [/^\/customer-support\/?$/, CustomerSupportPage],
