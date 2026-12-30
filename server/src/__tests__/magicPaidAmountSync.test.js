@@ -69,6 +69,19 @@ describe("Magic order: money synced from Razorpay", () => {
     expect(String(o.deliveryAddress?.pinCode)).toBe("411001");
   });
 
+  it("an order created with only a pin code still gets the address Magic collected", async () => {
+    // the shopper's pin code is sent at order-create (needed for the delivery charge); that is not an address
+    rpOrders.order_pinonly = {
+      shipping_fee: 0, promotions: [],
+      customer_details: { email: "p@example.com", shipping_address: { name: "Sritaj", contact: "+919777777777", line1: "5 Street", city: "Bengaluru", state: "Karnataka", zipcode: "562125", country: "in" } },
+    };
+    const order = await seed("pinonly", { deliveryAddress: { fullName: "Sritaj", mobileNumber: "9777777777", pinCode: 562125 } });
+    await fulfilCapturedPayment(order, pay("pinonly", 1499)).catch(() => {});
+    const o = await Order.findOne({ orderId: "o-pinonly" }).lean();
+    expect(o.deliveryAddress.city).toBe("Bengaluru");
+    expect(o.deliveryAddress.deliveryAddressFull).toContain("5 Street");
+  });
+
   it("does not fetch Razorpay again once the order is PAID", async () => {
     rpOrders.order_paid = { shipping_fee: 14900, promotions: [], customer_details: null };
     const order = await seed("paid", { deliveryAddress: address, status: "PAID", amount: 1648 });

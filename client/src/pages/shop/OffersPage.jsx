@@ -55,7 +55,8 @@ const Chip = ({ on, onClick, children }) => (
  * this is where a shopper can actually compare them.
  */
 const OffersPage = () => {
-  const { data, isLoading } = useGetHomeComboOffersQuery();
+  // the rendered page carries the offers of the last build: always fetch the live list on load, never show a stale one
+  const { data, isLoading } = useGetHomeComboOffersQuery(undefined, { refetchOnMountOrArgChange: true });
   const { active, can, copy } = useSiteCampaign();
   const [group, setGroup] = useState('all'); // product family filter
 

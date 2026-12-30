@@ -45,7 +45,7 @@ const CONCURRENCY = 4;
 const STATIC_PAGES = [
   ['/', 1.0], ['/products', 0.9], ['/about-us', 0.5], ['/contact-us', 0.5], ['/faqs', 0.5],
   ['/customize', 0.5], ['/blog', 0.6], ['/customer-support', 0.3], ['/return-policy', 0.3],
-  ['/terms-conditions', 0.2], ['/privacy-policy', 0.2], ['/gurgaon', 0.7],
+  ['/terms-conditions', 0.2], ['/privacy-policy', 0.2], ['/gurgaon', 0.7], ['/offers', 0.8],
 ];
 const NOT_FOUND_PROBE = '/__ssg-not-found__';
 

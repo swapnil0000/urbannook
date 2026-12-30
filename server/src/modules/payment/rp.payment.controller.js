@@ -374,12 +374,16 @@ const collectMetaTracking = (req) => ({
 // modal — before payment even runs — so this is available on a failed
 // attempt too, not just a captured one. Mutates `order` in place; the caller
 // is responsible for `order.save()`. Returns true if an address was written.
+// "Has an address" means a street address (or at least pin + city + state), NOT just a pin code: a Magic order is created with the pin code the
+// shopper had (it is needed for the delivery charge), so a pin-only order still has to get the address Razorpay collected.
+const hasStreetAddress = (a) => Boolean(a?.formattedAddress || a?.deliveryAddressFull || a?.addressLine || a?.addressLine1 || (a?.city && a?.state && a?.pinCode));
+
 const captureMagicAddressIfMissing = async (order, razorpayOrderId) => {
   if (!order?.isMagicOrder) {
     console.log(`[MAGIC][address-capture] skip ${razorpayOrderId} — not a Magic order`);
     return false;
   }
-  if (order.deliveryAddress?.pinCode) {
+  if (hasStreetAddress(order.deliveryAddress)) {
     console.log(`[MAGIC][address-capture] skip ${razorpayOrderId} — address already on order`);
     return false;
   }
@@ -1440,7 +1444,7 @@ const fulfilCapturedPayment = async (order, payment) => {
     // in our DB (no shipping, no Magic coupon — 21 orders, see
     // urbannook-admin scripts/data/syncMagicAmounts.mjs). Once the order is
     // PAID a second call (webhook + status poll) skips the fetch.
-    const magicNeedsAddress = order.isMagicOrder && !order.deliveryAddress?.pinCode;
+    const magicNeedsAddress = order.isMagicOrder && !hasStreetAddress(order.deliveryAddress);
     if (order.isMagicOrder && (magicNeedsAddress || UNPAID_STATUSES.includes(order.status))) {
       const rpOrder = await razorpayFetchOrderService(razorpayOrderId);
       const magicAddress = magicNeedsAddress ? toOrderDeliveryAddress(rpOrder?.customer_details) : null;
