@@ -242,7 +242,7 @@ There is **no server rendering at request time** and no extra process on the pro
    still uploaded and served for rollbacks.
 3. The Worker (`infra/cloudflare/urbannook-s3-proxy-prod.js`, `resolvePage`) for a page URL (no file
    extension): `ssg/<path>/index.html` → older `product/*` page → SPA `index.html` for any known app route
-   (checkout, account, a product added after the last build…) → otherwise `ssg/__404/index.html` with a
+   (checkout, account, `/orders/<id>`, a product added after the last build…; every route in `AppRoutes.jsx` must match `APP_ROUTES` there, checked by `client/src/store/__tests__/workerRoutes.test.js`) → otherwise `ssg/__404/index.html` with a
    real **HTTP 404**. It serves `/products/<id>` (the variant chooser, canonical to `/product/<id>`) and **301**s
    trailing slashes → no slash, `/product` → `/products`, and old policy URLs (`/terms` → `/terms-conditions`;
    `/cancellation-refund[-policy]`, `/shipping-policy` → `/return-policy`).
