@@ -49,7 +49,7 @@ import { variantOptionGroups, pickVariant, optionVariantTitle } from '../../util
 
 import NcrSameDay from '../../component/support/NcrSameDay';
 import ProductQuestions from '../../component/support/ProductQuestions';
-import { NewYearPdpStrip } from '../../component/festive/newyear/NewYearTags';
+import PdpOfferSlider from '../../component/festive/newyear/PdpOfferSlider';
 
 const MotionDiv = motion.div;
 const inr = (n) => '₹' + Number(n || 0).toLocaleString('en-IN');
@@ -953,10 +953,11 @@ const ProductDetailPage = () => {
         )),
   };
 
+  // the offers themselves now slide under the picture (PdpOfferSlider), so the "Offers for you" chips (offers and coupons) are not repeated here
   const purchaseOffers = <>
     {sections.offers && <SaleDealBox className="mt-4" />}
     <div id="pdp-offers" className="scroll-mt-24" />
-    {(sections.offers || sections.coupons) && <ProductOffers productId={productId} className="mt-3" showOffers={sections.offers} showCoupons={sections.coupons} cartTotal={cartTotal} appliedIds={appliedOfferIds} cartPromotions={cartPromotions} onApply={isOutOfStock ? undefined : handleApplyOffer} disabled={isAdding} />}
+    {(sections.offers || sections.coupons) && <ProductOffers productId={productId} className="mt-3" showOffers={false} showCoupons={false} cartTotal={cartTotal} appliedIds={appliedOfferIds} cartPromotions={cartPromotions} onApply={isOutOfStock ? undefined : handleApplyOffer} disabled={isAdding} />}
   </>;
 
   return (
@@ -983,11 +984,12 @@ const ProductDetailPage = () => {
               </button>
               <WishlistButton productId={product.productId} className="pdp-gallery-wishlist" size="lg" />
             </div>
+            {/* every live offer, sliding, right under the picture */}
+            <PdpOfferSlider productId={product.productId} className="lg:hidden" />
           </div>
 
           {/* INFO */}
           <div className="min-w-0 pdp-purchase-premium pdp-floating-platform">
-            <NewYearPdpStrip />
             {/* ZONE A - IDENTITY: title + share/heart, then price (left) and the reviews pill (right) */}
             <div className="pdp-purchase-heading flex items-start justify-between gap-3">
               <div className="min-w-0">
@@ -1113,6 +1115,9 @@ const ProductDetailPage = () => {
 
               {purchaseOffers}
 
+              {/* wide screens: the offers sit right above the buy buttons (phones keep them under the picture) */}
+              <PdpOfferSlider productId={product.productId} className="hidden lg:block" />
+
               {/* CTA */}
               <div ref={buyBoxRef} className="pdp-buy-actions pdp-purchase-actions flex items-center gap-3 mt-4">
                 {isOutOfStock ? (
@@ -1134,10 +1139,10 @@ const ProductDetailPage = () => {
                 ) : (
                   <>
                     <button onClick={() => handleInitialAddToCart()} disabled={isAdding} className="pdp-purchase-secondary gl-press flex-1 h-12 border border-ink text-ink font-bold text-sm rounded-xl hover:bg-ink hover:text-paper transition-colors disabled:opacity-60 whitespace-nowrap">
-                      Add to Cart
+                      {isAdding ? <span className="inline-flex items-center justify-center gap-2"><span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none" aria-hidden="true" />Adding…</span> : 'Add to Cart'}
                     </button>
                     <button onClick={handleBuyNow} disabled={isAdding} className="pdp-purchase-primary gl-press flex-1 h-12 bg-brand text-paper font-bold text-sm rounded-xl hover:bg-brandHi disabled:opacity-60 whitespace-nowrap">
-                      {isAdding ? 'Please wait…' : 'Buy Now'}
+                      {isAdding ? <span className="inline-flex items-center justify-center gap-2"><span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none" aria-hidden="true" />Please wait…</span> : 'Buy Now'}
                     </button>
                   </>
                 )}
