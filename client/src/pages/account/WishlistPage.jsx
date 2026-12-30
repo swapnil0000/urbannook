@@ -4,6 +4,7 @@ import { useSelector } from 'react-redux';
 import { useGetWishlistQuery, useRemoveFromWishlistMutation, useAddToCartMutation } from '../../store/api/userApi';
 import { useUI } from '../../hooks/useRedux';
 import { trackSelectItem, trackRemoveFromWishlist, trackAddToCart } from '../../utils/analytics';
+import { openCartToReview } from '../../utils/checkoutIntent';
 
 const WishlistPage = () => {
   const navigate = useNavigate();
@@ -46,7 +47,7 @@ const WishlistPage = () => {
   const handleAddToCart = async (item) => {
     if (addingItems.has(item.productId)) return;
     if (isInCart(item.productId)) {
-      navigate('/checkout');
+      openCartToReview();
       return;
     }
 

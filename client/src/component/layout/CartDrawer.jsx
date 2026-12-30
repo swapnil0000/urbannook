@@ -36,6 +36,40 @@ import { useCartPromotions } from '../../hooks/useCartPromotions';
 
 const OptimizedImage = lazy(() => import('../OptimizedImage'));
 
+// The offers that apply to this cart, as ONE summary under the items (instead of a boxed group per offer,
+// which made the cart very long): how many offers are on and how much they save, with the list one tap away.
+const AppliedOffersSummary = ({ groups, getTitle, className = '' }) => {
+  const [open, setOpen] = useState(true);
+  const total = groups.reduce((sum, g) => sum + (Number(g.savings) || 0), 0);
+  return (
+    <section className={`overflow-hidden rounded-xl border border-ink/15 bg-white shadow-sm ${className}`} aria-label="Offers applied">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="flex w-full items-center gap-2 bg-ink px-3 py-2 text-left text-paper"
+      >
+        <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-brand text-[9px] font-bold text-white" aria-hidden="true">✓</span>
+        <p className="min-w-0 flex-1 text-[12.5px] leading-snug">
+          <span className="font-extrabold">{groups.length} {groups.length === 1 ? 'offer' : 'offers'} applied</span>
+          {total > 0 && <span className="font-semibold text-paper/70"> · You saved ₹{total.toLocaleString('en-IN')}</span>}
+        </p>
+        <i className={`fa-solid fa-chevron-down shrink-0 text-[10px] text-paper/70 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+      </button>
+      {open && (
+        <ul className="divide-y divide-hair px-3">
+          {groups.map(({ promo, savings }) => (
+            <li key={promo.id} className="flex items-start justify-between gap-3 py-2 text-[12.5px] leading-snug">
+              <span className="min-w-0 flex-1 font-semibold text-ink">{getTitle(promo)}</span>
+              {savings > 0 && <span className="shrink-0 font-bold tabular-nums text-save">-₹{savings.toLocaleString('en-IN')}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+};
+
 const CartDrawer = ({ isOpen, onClose }) => {
   const navigate = useNavigate();
   const christmasOffers = useChristmasOffers(); // Christmas: applied offers are drawn as the red Christmas offers box
@@ -369,6 +403,19 @@ const CartDrawer = ({ isOpen, onClose }) => {
     return c ? offerName(c, cartNames) : promo.title;
   };
   const offerGroups = groupCartByOffer(cartItems, cartPromotions, promotionPricing);
+
+  // Every line of the cart in one plain list: the items that unlocked an offer, what they unlocked, then the rest.
+  const flatItems = (() => {
+    const seen = new Set();
+    const out = [];
+    const add = (it) => {
+      const k = `${it.mongoId || it.productId || it.id}-${it.selectedVariant || 'N/A'}`;
+      if (!seen.has(k)) { seen.add(k); out.push(it); }
+    };
+    offerGroups.groups.forEach((g) => { g.triggers.forEach(add); g.rewards.forEach(add); });
+    offerGroups.rest.forEach(add);
+    return out;
+  })();
   // Applied offers now live in their groups above; the banner list keeps the
   // ones still in progress ("add 1 more…"), so nothing is shown twice.
   const pendingPromotions = cartPromotions.filter((pr) => !offerGroups.groups.some((g) => g.promo.id === pr.id));
@@ -472,36 +519,14 @@ const CartDrawer = ({ isOpen, onClose }) => {
               <div className="divide-y divide-hair">
                 {/* Offers grouped with what unlocked them: "because you added → you get" */}
                 {christmasOffers && christmasStack && offerGroups.groups.length > 0 && <div className="pb-3">{christmasStack}</div>}
-                {offerGroups.groups.map(({ promo, savings, triggers, rewards }) => (christmasOffers ? null : (
-                  <section key={promo.id} className="mb-3 overflow-hidden rounded-xl border border-ink/15 bg-white shadow-sm" aria-label={`Offer: ${promo.title}`}>
-                    {/* theme colours: ink header, red check + accent */}
-                    {/* one line: label + standard offer name (wraps, never truncated) */}
-                    <header className="flex items-start gap-2 bg-ink px-3 py-2 text-paper">
-                      <span className="mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full bg-brand text-[9px] font-bold text-white" aria-hidden="true">✓</span>
-                      <p className="min-w-0 flex-1 text-[12.5px] leading-snug"><span className="font-semibold text-paper/70">Offer applied · </span><span className="font-extrabold">{offerTitle(promo)}</span></p>
-                    </header>
-                    {/* the saving on its own strip, so it reads as the payoff */}
-                    {savings > 0 && (
-                      <p className="flex items-center gap-2 border-b border-brand/15 bg-brand/[0.07] px-3 py-1.5 text-[12px] font-bold text-brand">
-                        You saved ₹{savings.toLocaleString('en-IN')} with this offer
-                        {promo.prepaidOnly && <span className="font-semibold text-muted">· on online payment</span>}
-                      </p>
-                    )}
-                    <div className="px-3">
-                      {triggers.length > 0 && (
-                        <>
-                          <p className="pt-2 text-[10px] font-semibold uppercase tracking-wide text-muted">Because you added</p>
-                          <div className="divide-y divide-hair">{triggers.map(renderItem)}</div>
-                        </>
-                      )}
-                      <p className="pt-2 text-[10px] font-bold uppercase tracking-wide text-brand">You get</p>
-                      <div className="divide-y divide-hair">{rewards.map(renderItem)}</div>
-                    </div>
-                  </section>
-                )))}
-                {offerGroups.groups.length > 0 && offerGroups.rest.length > 0 && <p className="pt-1 text-[10px] font-semibold uppercase tracking-wide text-muted">Also in your cart</p>}
-                {offerGroups.rest.map(renderItem)}
+                {christmasOffers ? (
+                  <>
+                    {offerGroups.groups.length > 0 && offerGroups.rest.length > 0 && <p className="pt-1 text-[10px] font-semibold uppercase tracking-wide text-muted">Also in your cart</p>}
+                    {offerGroups.rest.map(renderItem)}
+                  </>
+                ) : flatItems.map(renderItem)}
               </div>
+              {!christmasOffers && offerGroups.groups.length > 0 && <AppliedOffersSummary groups={offerGroups.groups} getTitle={offerTitle} className="mt-3" />}
               {/* offers still to finish ("pick a pen stand for ₹150") come AFTER the cart's own items:
                   above them, a 4-option picker pushed the lamp the shopper just added off the screen */}
               {christmasOffers

@@ -12,6 +12,7 @@ import RangoliDivider from '../../component/festive/RangoliDivider';
 import { Reveal, Stagger, StaggerItem, Parallax, TextReveal, useInView, motion, AnimatePresence, MotionRoot } from '../../component/motion';
 import { useGetFeaturedProductsQuery, useGetProductsQuery, useGetHeroBannerQuery } from '../../store/api/productsApi';
 import HeroBanner from '../../component/HeroBanner';
+import NewYearOffers from '../../component/festive/newyear/NewYearOffers';
 import { testimonialsApi, useGetTestimonialsQuery, useGetGoogleReviewsQuery } from '../../store/api/testimonialsApi';
 import { useGetHomeComboOffersQuery } from '../../store/api/userApi';
 import { useGetPublicStatsQuery, useGetPhotoReviewsQuery, ordersShown, shownCount, shownRating } from '../../store/api/statsApi';
@@ -902,7 +903,8 @@ const HomePage = () => {
       />
       )}
 
-
+      {/* New Year sale: every offer in plain words, right under the hero (only inside the sale window) */}
+      <NewYearOffers />
 
       {/* ══ MARQUEE ══ - butted straight against the plate, no gutter: both
           are ink, so the hero runs into the band with no visible seam. */}

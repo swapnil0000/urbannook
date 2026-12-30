@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { inr } from '../utils/productCardData';
 import './ShopProductCard.css';
+import { NewYearRibbon } from './festive/newyear/NewYearTags';
 
 // Portrait studio photos have vertical breathing room; filling the square
 // removes uneven side bars. Wide photos stay contained so long products keep
@@ -27,6 +28,7 @@ const ShopProductCard = ({ href, onClick, title, image, secondaryImage, price, m
       <div className="relative aspect-square w-full overflow-hidden bg-white">
         <img src={image} alt={title} loading="lazy" decoding="async" className={`h-full w-full object-cover ${outOfStock ? 'opacity-50' : ''}`} onLoad={fitCatalogImage} onError={(event) => { event.currentTarget.src = '/assets/logo.webp'; }} />
         {outOfStock && <span className="absolute left-2 top-2 rounded-full bg-ink px-2 py-0.5 text-[10px] font-semibold text-white">Sold out</span>}
+        {!outOfStock && <NewYearRibbon />}
       </div>
       <div className="flex min-w-0 flex-1 flex-col px-2.5 pb-2.5 pt-2">
         <h3 title={title} className="line-clamp-2 break-words text-[13px] font-medium leading-snug text-ink">{title}</h3>
@@ -43,6 +45,7 @@ const ShopProductCard = ({ href, onClick, title, image, secondaryImage, price, m
     <Link to={href} onClick={onClick} className="gl-pcard shop-product-card group flex h-full min-w-0 flex-col overflow-hidden border border-hair bg-white">
       <div className="shop-product-image relative aspect-square w-full overflow-hidden bg-white">
         <img src={image} alt={title} loading="lazy" decoding="async" className="gl-img h-full w-full object-cover" onLoad={fitCatalogImage} onError={(event) => { event.currentTarget.src = '/assets/logo.webp'; }} />
+        {!outOfStock && <NewYearRibbon />}
         {secondaryImage && <img src={secondaryImage} alt="" loading="lazy" decoding="async" className="gl-img2 absolute inset-0 h-full w-full object-cover" onLoad={fitCatalogImage} onError={(event) => { event.currentTarget.style.display = 'none'; }} />}
       </div>
       <div className="shop-product-details flex min-w-0 flex-1 flex-col">

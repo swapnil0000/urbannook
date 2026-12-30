@@ -59,6 +59,7 @@ export const NEW_YEAR_POSTS = [
   { to: '/blog/new-year-eve-lamp-ritual', label: 'The last light of 2026' },
   { to: '/blog/anime-characters-new-beginnings', label: 'Anime characters who started again' },
   { to: '/blog/new-year-gift-for-best-friend', label: 'For your best friend' },
+  { to: '/blog/new-year-gifts-for-friends-india', label: 'Gifts for your friend group' },
   { to: '/blog/new-year-gift-for-yourself', label: 'A gift to yourself' },
   { to: '/blog/new-year-room-makeover-under-2000', label: 'Room glow-up under ₹2,000' },
   { to: '/blog/new-year-gifts-for-him-india', label: 'Gifts for him' },
