@@ -31,8 +31,11 @@ const writeOptOut = (set) => {
 const attempted = new Set();
 
 /** "Pick your free variant": every variant the offer allows; the chosen one is claimed with the button below. */
-const VariantChoices = ({ options, value, onChange }) => (
-  <div className="mt-2.5 grid grid-cols-2 gap-1.5" role="radiogroup" aria-label="Choose your free item">
+const VariantChoices = ({ options, value, onChange }) => {
+  // up to 3 choices sit in ONE row (picture on top); more wrap two per row
+  const row = options.length <= 3;
+  return (
+  <div className={`mt-1.5 grid gap-1.5 ${row ? (options.length === 3 ? 'grid-cols-3' : options.length === 2 ? 'grid-cols-2' : 'grid-cols-1') : 'grid-cols-2'}`} role="radiogroup" aria-label="Choose your free item">
     {options.map((o) => (
       <button
         key={o.sku}
@@ -41,17 +44,18 @@ const VariantChoices = ({ options, value, onChange }) => (
         aria-checked={value === o.sku}
         disabled={!o.available}
         onClick={() => onChange(o.sku)}
-        className={`flex min-w-0 items-center gap-2 border p-1.5 text-left transition-colors ${value === o.sku ? 'border-brand bg-brand/5' : 'border-hair bg-white'} ${o.available ? 'hover:border-brand' : 'cursor-not-allowed opacity-45'}`}
+        className={`flex min-w-0 gap-1.5 border p-1 transition-colors items-center text-left ${value === o.sku ? 'border-brand bg-brand/5' : 'border-hair bg-white'} ${o.available ? 'hover:border-brand' : 'cursor-not-allowed opacity-45'}`}
       >
-        <span className="h-9 w-9 shrink-0 overflow-hidden bg-surface">{o.image && <img src={o.image} alt="" className="h-full w-full object-cover" />}</span>
+        <span className={`shrink-0 overflow-hidden bg-surface ${row ? 'h-8 w-8' : 'h-9 w-9'}`}>{o.image && <img src={o.image} alt="" className="h-full w-full object-cover" />}</span>
         <span className="min-w-0 flex-1">
-          <span className="line-clamp-2 block text-[11px] font-semibold leading-tight text-ink">{o.variantName}</span>
+          <span className="line-clamp-2 block text-[11px] font-semibold leading-tight text-ink">{row ? String(o.variantName || '').replace(/\s*posters?$/i, '') : o.variantName}</span>
           <span className="block text-[10.5px] tabular-nums text-faint">{o.available ? inr(o.price) : 'Sold out'}</span>
         </span>
       </button>
     ))}
   </div>
-);
+  );
+};
 
 /**
  * Free gifts in the cart, straight from the server's evaluation of the cart:
@@ -202,10 +206,12 @@ const GiftClaimList = ({ className = '', readOnly = false, hideClaimed = false }
               </div>
             )}
             {special.map((g) => (
-              <div key={g.key} className="relative overflow-hidden border border-star/70 bg-gradient-to-br from-white via-white to-star/20 px-3 py-2 shadow-sm">
+              <div key={g.key} className="relative overflow-hidden border border-star/70 bg-gradient-to-br from-white via-white to-star/20 px-2.5 py-2 shadow-sm">
                 <span className="absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-brand via-star to-brand" aria-hidden="true" />
-                <p className="gl-lbl text-[9.5px] text-brand" style={{ letterSpacing: '0.2em' }}>✦ Free gift unlocked</p>
-                <div className="mt-1 flex items-center gap-2">
+                {g.choice ? (
+                  <p className="flex items-baseline gap-1.5"><span className="gl-lbl text-[9.5px] text-brand" style={{ letterSpacing: '0.16em' }}>✦ FREE GIFT</span><span className="line-clamp-1 text-[12.5px] font-semibold text-ink">{giftName(g)}</span></p>
+                ) : <p className="gl-lbl text-[9.5px] text-brand" style={{ letterSpacing: '0.2em' }}>✦ Free gift unlocked</p>}
+                {!g.choice && <div className="mt-1 flex items-center gap-2">
                   <GiftThumb image={g.image} size="h-11 w-11" />
                   <div className="min-w-0 flex-1">
                     <p className="line-clamp-1 text-[12.5px] font-semibold leading-tight text-ink">{giftName(g)}</p>
@@ -216,13 +222,13 @@ const GiftClaimList = ({ className = '', readOnly = false, hideClaimed = false }
                       {g.choice && <span className="text-[11.5px] text-muted">- choose any one</span>}
                     </p>
                   </div>
-                </div>
+                </div>}
                 {g.choice && <VariantChoices options={g.options || []} value={picked[g.key] || ''} onChange={(sku) => setPicked((p) => ({ ...p, [g.key]: sku }))} />}
                 <button
                   type="button"
                   onClick={(e) => { celebrate(['gift'], e); claim(g, g.choice ? picked[g.key] : undefined); }}
                   disabled={!g.available || (g.choice && !picked[g.key])}
-                  className="mt-2 flex h-9 w-full items-center justify-center bg-ink text-[12px] font-semibold text-paper transition-colors hover:bg-brand disabled:cursor-not-allowed disabled:opacity-50"
+                  className="mt-1.5 flex h-8 w-full items-center justify-center bg-ink text-[12px] font-semibold text-paper transition-colors hover:bg-brand disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {!g.available ? 'Currently out of stock' : g.choice && !picked[g.key] ? 'Choose your free item' : 'Claim Free Gift'}
                 </button>
