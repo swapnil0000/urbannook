@@ -7,7 +7,6 @@ import confetti from 'canvas-confetti';
 import SEOHead from '../../component/SEOHead';
 import { useSeoContent, faqPageJsonLd } from '../../utils/seoContent';
 import { pdpDisplayFor } from '../../utils/pdpDisplay';
-import { getDeliveryWindowForTransit } from '../../utils/deliveryEstimate';
 import { orderedSelection, reviewPhotos } from '../../utils/mediaCuration';
 import WishlistButton from '../../component/WishlistButton';
 import UnProductCard from '../../component/UnProductCard';
@@ -24,9 +23,9 @@ import { motion, AnimatePresence } from 'motion/react';
 import { ScrollColorBand, MotionRoot } from '../../component/motion';
 import { useGetPhotoReviewsQuery } from '../../store/api/statsApi';
 import { getDeliveryWindow } from '../../utils/deliveryEstimate';
-import { variantSku, trackViewItem, trackAddToCart, trackRemoveFromCart, trackAddToWishlist, trackShare, trackDeliveryCheck } from '../../utils/analytics';
+import { variantSku, trackViewItem, trackAddToCart, trackRemoveFromCart, trackAddToWishlist, trackShare } from '../../utils/analytics';
 import { productsApi, useGetProductByIdQuery, useGetProductsQuery, useGetBlogPostsQuery } from '../../store/api/productsApi';
-import { useAddToCartMutation, useUpdateCartMutation, useCalculateShippingMutation, useGetFreeShippingOfferQuery, useGetHomeComboOffersQuery, useGetProductPromotionsQuery } from '../../store/api/userApi';
+import { useAddToCartMutation, useUpdateCartMutation, useGetFreeShippingOfferQuery, useGetHomeComboOffersQuery, useGetProductPromotionsQuery } from '../../store/api/userApi';
 import { buildOfferLines } from '../../utils/productOfferLines';
 import { shippingDetails, RETURN_POLICY, variantsForPage } from '../../utils/productSchema';
 import { useGetProductReviewsQuery, useSubmitProductReviewMutation, useUpdateProductReviewMutation } from '../../store/api/testimonialsApi';
@@ -49,8 +48,8 @@ import { shortVariantNames } from '../../utils/variantShortName';
 import { variantOptionGroups, pickVariant, optionVariantTitle } from '../../utils/variantOptions';
 
 import NcrSameDay from '../../component/support/NcrSameDay';
-import { getSupportWhatsAppUrl, onSupportWhatsAppClick, WA_SOURCE } from '../../utils/contactHelper';
 import ProductQuestions from '../../component/support/ProductQuestions';
+import PdpOfferSlider from '../../component/festive/newyear/PdpOfferSlider';
 
 const MotionDiv = motion.div;
 const inr = (n) => '₹' + Number(n || 0).toLocaleString('en-IN');
@@ -225,8 +224,6 @@ const ProductDetailPage = () => {
   const { active: festiveOn } = useSiteCampaignState();
   const pageRef = useRef(null); // night-mode scope for the "In the wild" band
   const [buyBoxVisible, setBuyBoxVisible] = useState(true); // controls the sticky mobile CTA
-  const [pinInput, setPinInput] = useState(() => { try { return localStorage.getItem('un_pin') || ''; } catch { return ''; } }); // pincode delivery check (remembers the last one)
-  const [pinStatus, setPinStatus] = useState(null);        // { ok, msg, charge, eta, fromCourier }
   const [showShare, setShowShare] = useState(false);       // desktop share row fallback
   const [showNotifyModal, setShowNotifyModal] = useState(false); // out-of-stock notify-me
 
@@ -238,7 +235,6 @@ const ProductDetailPage = () => {
   const { data: freeShippingRes } = useGetFreeShippingOfferQuery();
   const [addToCartAPI, { isLoading: isAdding }] = useAddToCartMutation();
   const [updateCart] = useUpdateCartMutation();
-  const [checkPincode, { isLoading: isCheckingPin }] = useCalculateShippingMutation();
   const { refetch: refetchCart } = useCartData();
   const cartTotal = useSelector((state) => state.cart.totalAmount);
 
@@ -480,8 +476,6 @@ const ProductDetailPage = () => {
   }, [selectedVariantObj, product]);
 
   useEffect(() => {
-    setPinStatus(null);
-    setPinInput('');
     setShowShare(false);
   }, [product?.productId]);
 
@@ -620,38 +614,6 @@ const ProductDetailPage = () => {
     const t = setTimeout(() => { setPendingGiftId(null); dispatch(setShowCartModal(true)); }, 6000);
     return () => clearTimeout(t);
   }, [pendingGiftId, claimableGifts, claimGiftNow, dispatch, showNotification]);
-
-  // ── Pincode delivery check - same ShipMozo rate API the checkout uses ──
-  // Typed into WhatsApp from the pincode box when delivery could not be confirmed.
-  const pinMessage = `Hi Urban Nook, delivery is not showing for pincode ${pinInput || '___'} on ${product?.productName || 'a product'}${selectedVariantObj?.variantName ? ` (${selectedVariantObj.variantName})` : ''}. How can I order it?`;
-  const handlePinCheck = async () => {
-    const pin = pinInput.trim();
-    if (!/^[1-9][0-9]{5}$/.test(pin)) { setPinStatus({ ok: false, msg: 'Please enter a valid 6-digit pincode' }); return; }
-    try {
-      const res = await checkPincode({
-        deliveryPinCode: parseInt(pin, 10),
-        cartItems: [{ productId: product.productId, quant: 1, price: currentPrice, selectedVariant: selectedVariant || undefined }],
-        paymentType: 'PREPAID',
-      }).unwrap();
-      const charge = Math.ceil(parseFloat(res?.data?.total_charges));
-      // The courier's own estimate for this pincode (days) + our 2 dispatch days; without a usable one, the general window.
-      const win = getDeliveryWindowForTransit(res?.data?.estimatedDays);
-      setPinStatus({ ok: true, msg: `Delivery available to ${pin}`, charge: Number.isFinite(charge) ? charge : null, eta: win.label, fromCourier: win.fromCourier });
-      try { localStorage.setItem('un_pin', pin); } catch { /* storage blocked: only the prefill is lost */ }
-      trackDeliveryCheck({ pincode: pin, serviceable: true, shippingAmount: charge });
-    } catch (err) {
-      const reason = err?.data?.message || err?.message || '';
-      // Only the API's PINCODE_NOT_SERVICEABLE means no courier goes there; anything else (network, timeout) is "could
-      // not check", never "not available". Both offer a WhatsApp chat so the shopper can still order with our help.
-      const notServiceable = err?.data?.data?.code === 'PINCODE_NOT_SERVICEABLE' || /don't deliver|serviceable/i.test(reason);
-      setPinStatus({
-        ok: false,
-        notServiceable,
-        msg: notServiceable ? `Our courier partners don't show ${pin} yet` : 'Could not check this pincode right now. Please try again.',
-      });
-      trackDeliveryCheck({ pincode: pin, serviceable: false, errorReason: reason || (notServiceable ? 'not serviceable' : 'check failed') });
-    }
-  };
 
   // ── Share - native sheet on mobile, social buttons on desktop ──
   // Include the selected variant - without it the link opens the product's
@@ -991,10 +953,11 @@ const ProductDetailPage = () => {
         )),
   };
 
+  // the offers themselves now slide under the picture (PdpOfferSlider), so the "Offers for you" chips (offers and coupons) are not repeated here
   const purchaseOffers = <>
     {sections.offers && <SaleDealBox className="mt-4" />}
     <div id="pdp-offers" className="scroll-mt-24" />
-    {(sections.offers || sections.coupons) && <ProductOffers productId={productId} className="mt-3" showOffers={sections.offers} showCoupons={sections.coupons} cartTotal={cartTotal} appliedIds={appliedOfferIds} cartPromotions={cartPromotions} onApply={isOutOfStock ? undefined : handleApplyOffer} disabled={isAdding} />}
+    {(sections.offers || sections.coupons) && <ProductOffers productId={productId} className="mt-3" showOffers={false} showCoupons={false} cartTotal={cartTotal} appliedIds={appliedOfferIds} cartPromotions={cartPromotions} onApply={isOutOfStock ? undefined : handleApplyOffer} disabled={isAdding} />}
   </>;
 
   return (
@@ -1021,6 +984,8 @@ const ProductDetailPage = () => {
               </button>
               <WishlistButton productId={product.productId} className="pdp-gallery-wishlist" size="lg" />
             </div>
+            {/* every live offer, sliding, right under the picture */}
+            <PdpOfferSlider productId={product.productId} className="lg:hidden" />
           </div>
 
           {/* INFO */}
@@ -1146,9 +1111,12 @@ const ProductDetailPage = () => {
                 </p>
               )}
 
-              {!isOutOfStock && <NcrSameDay productName={product.productName} pincode={/^\d{6}$/.test(pinInput) ? pinInput : undefined} className="mt-2" />}
+              {!isOutOfStock && <NcrSameDay productName={product.productName} className="mt-2" />}
 
               {purchaseOffers}
+
+              {/* wide screens: the offers sit right above the buy buttons (phones keep them under the picture) */}
+              <PdpOfferSlider productId={product.productId} className="hidden lg:block" />
 
               {/* CTA */}
               <div ref={buyBoxRef} className="pdp-buy-actions pdp-purchase-actions flex items-center gap-3 mt-4">
@@ -1171,10 +1139,10 @@ const ProductDetailPage = () => {
                 ) : (
                   <>
                     <button onClick={() => handleInitialAddToCart()} disabled={isAdding} className="pdp-purchase-secondary gl-press flex-1 h-12 border border-ink text-ink font-bold text-sm rounded-xl hover:bg-ink hover:text-paper transition-colors disabled:opacity-60 whitespace-nowrap">
-                      Add to Cart
+                      {isAdding ? <span className="inline-flex items-center justify-center gap-2"><span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none" aria-hidden="true" />Adding…</span> : 'Add to Cart'}
                     </button>
                     <button onClick={handleBuyNow} disabled={isAdding} className="pdp-purchase-primary gl-press flex-1 h-12 bg-brand text-paper font-bold text-sm rounded-xl hover:bg-brandHi disabled:opacity-60 whitespace-nowrap">
-                      {isAdding ? 'Please wait…' : 'Buy Now'}
+                      {isAdding ? <span className="inline-flex items-center justify-center gap-2"><span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none" aria-hidden="true" />Please wait…</span> : 'Buy Now'}
                     </button>
                   </>
                 )}
@@ -1215,68 +1183,18 @@ const ProductDetailPage = () => {
                 </button>
               )}
 
-              {/* pincode delivery check: the shopper sees the delivery window for THEIR pincode before buying */}
-              {!isOutOfStock && (
-                <div className="mt-4 border border-hair bg-white">
-                  <p className="px-3.5 pt-3 text-[11px] font-extrabold uppercase tracking-[0.16em] text-ink">Check delivery</p>
-                  <div className="flex items-center gap-2 px-3.5 py-2.5">
-                    <i className="fa-solid fa-location-dot text-ink/70" aria-hidden="true" />
-                    <input
-                      type="tel"
-                      inputMode="numeric"
-                      maxLength={6}
-                      value={pinInput}
-                      onChange={(e) => { setPinInput(e.target.value.replace(/\D/g, '').slice(0, 6)); if (pinStatus) setPinStatus(null); }}
-                      onKeyDown={(e) => e.key === 'Enter' && !isCheckingPin && pinInput.length === 6 && handlePinCheck()}
-                      placeholder="Enter Pincode"
-                      aria-label="Delivery pincode"
-                      className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none tabular-nums placeholder:text-faint"
-                    />
-                    <button
-                      type="button"
-                      onClick={handlePinCheck}
-                      disabled={isCheckingPin || pinInput.length !== 6}
-                      className="shrink-0 text-xs font-extrabold uppercase tracking-wider text-ink disabled:text-faint"
-                    >
-                      {isCheckingPin ? 'Checking…' : 'Check'}
-                    </button>
+              {/* free-shipping line (the pincode check that used to sit here was removed: it was not reliable) */}
+              {!isOutOfStock && (() => {
+                const fs = freeShippingRes?.data;
+                const t = Number(fs?.thresholdAmount) || 0;
+                return fs?.isActive && t > 0 ? (
+                  <div className="mt-4 border border-hair bg-white">
+                    <p className="bg-paper/60 px-3.5 py-2 text-center text-[13px] text-ink">
+                      <i className="fa-solid fa-truck mr-1.5 text-ink/70" aria-hidden="true" /><b className="text-save">FREE SHIPPING</b> on {inr(t)} and above
+                    </p>
                   </div>
-                  {pinStatus && (
-                    <div className={`border-t border-hair px-3.5 py-2.5 text-sm ${pinStatus.ok ? 'bg-save/5' : 'bg-brand/5'}`} role="status">
-                      {pinStatus.ok ? (
-                        <>
-                          <p className="font-semibold text-ink"><i className="fa-solid fa-truck-fast mr-1.5 text-save" aria-hidden="true" />Delivery by <b>{pinStatus.eta}</b></p>
-                          <p className="mt-0.5 text-xs text-muted">
-                            to {pinInput}{pinStatus.charge != null && <> · Shipping {inr(pinStatus.charge)}</>}
-                          </p>
-                        </>
-                      ) : (
-                        <>
-                          <p className="font-semibold text-brand">{pinStatus.msg}</p>
-                          <p className="mt-0.5 text-xs text-muted">{pinStatus.notServiceable ? 'Message us, we will check other ways to get it to you.' : 'Or message us and we will check it for you.'}</p>
-                          <a
-                            href={getSupportWhatsAppUrl(pinMessage, WA_SOURCE.PIN_PDP)}
-                            onClick={onSupportWhatsAppClick(pinMessage, WA_SOURCE.PIN_PDP)}
-                            rel="noopener noreferrer"
-                            className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#25D366] px-3 text-xs font-bold text-white hover:bg-[#1ebe5b]"
-                          >
-                            <i className="fa-brands fa-whatsapp text-[14px]" aria-hidden="true" /> Ask on WhatsApp
-                          </a>
-                        </>
-                      )}
-                    </div>
-                  )}
-                  {(() => {
-                    const fs = freeShippingRes?.data;
-                    const t = Number(fs?.thresholdAmount) || 0;
-                    return fs?.isActive && t > 0 ? (
-                      <p className="border-t border-hair bg-paper/60 px-3.5 py-2 text-center text-[13px] text-ink">
-                        <i className="fa-solid fa-truck mr-1.5 text-ink/70" aria-hidden="true" /><b className="text-save">FREE SHIPPING</b> on {inr(t)} and above
-                      </p>
-                    ) : null;
-                  })()}
-                </div>
-              )}
+                ) : null;
+              })()}
 
               {/* trust strip inside the card */}
               {sections.trust && <><p className="pdp-trust-heading mt-5 text-sm font-bold text-ink">Shop with peace of mind</p>

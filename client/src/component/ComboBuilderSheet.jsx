@@ -53,6 +53,9 @@ const VariantTile = ({ card, selected, onPick }) => {
   );
 };
 
+// small inline spinner used while the price / the cart is being worked out
+const Spin = ({ className = 'h-4 w-4' }) => <span className={`inline-block shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none ${className}`} aria-hidden="true" />;
+
 /**
  * Combo builder bottom sheet. Slots (how many products, which products) and
  * the variants come from the admin-configured promotions behind the home card
@@ -133,7 +136,10 @@ const ComboBuilderSheetInner = ({ combo, onClose, mode = 'builder', cartItems = 
   }, []);
 
   const selection = slots.map((_, i) => picked[i]).filter(Boolean);
-  const complete = slots.length > 0 && selection.length === slots.length;
+  // the reward product (wall mount / stand) is optional: the offer needs only the slots that trigger it
+  const complete = slots.length > 0 && slots.every((sl, i) => sl.optional || picked[i]);
+  const missing = slots.filter((sl, i) => !sl.optional && !picked[i]).length;
+  const rewardSkipped = slots.some((sl, i) => sl.optional && !picked[i]);
 
   // Switching combination keeps every selection that is still allowed in its slot.
   const switchCombo = (idx) => {
@@ -192,7 +198,9 @@ const ComboBuilderSheetInner = ({ combo, onClose, mode = 'builder', cartItems = 
     { skip: !complete },
   );
   const pricing = complete ? currentData?.data?.pricing : null;
-  const unlocked = Boolean(complete && !isFetching && (currentData?.data?.promotions || []).some((p) => familyIds.has(p.id) && p.applied));
+  const familyPromos = (currentData?.data?.promotions || []).filter((p) => familyIds.has(p.id));
+  // with the optional reward skipped the offer is "ready" (qualifying) rather than applied: it applies when the item is in the cart
+  const unlocked = Boolean(complete && !isFetching && familyPromos.some((p) => p.applied || (rewardSkipped && p.qualifying)));
 
   const sellingTotal = selection.reduce((s, c) => s + (Number(c.price) || 0), 0);
   const mrpTotal = selection.reduce((s, c) => s + (Number(c.mrp ?? c.price) || 0), 0);
@@ -367,14 +375,14 @@ const ComboBuilderSheetInner = ({ combo, onClose, mode = 'builder', cartItems = 
                 </div>
                 {showRewardTile && (
                   <p className="mt-2 text-center text-[10.5px] text-muted" aria-live="polite">
-                    {unlocked ? 'Unlocked - added with your combo' : complete ? 'Checking this combination…' : 'Complete your picks to unlock'}
+                    {unlocked ? (rewardSkipped ? 'Offer ready - pick the free item above, or add it later from your cart' : 'Unlocked - added with your combo') : complete ? 'Checking this combination…' : 'Complete your picks to unlock'}
                   </p>
                 )}
               </div>
 
               {/* C. eligible variants of the slot being edited */}
               <div className="mb-2 mt-4 flex items-center justify-between gap-2">
-                <p className="gl-lbl text-[10px] text-brand" style={{ letterSpacing: '0.2em' }}>Choose item {activeSlot + 1}</p>
+                <p className="gl-lbl text-[10px] text-brand" style={{ letterSpacing: '0.2em' }}>Choose item {activeSlot + 1}{slotDef?.optional ? ' (optional)' : ''}</p>
                 {slotDef && slotDef.options.length > 1 && (
                   <div className="flex gap-1" role="group" aria-label="Product">
                     {slotDef.options.map((o) => (
@@ -395,6 +403,7 @@ const ComboBuilderSheetInner = ({ combo, onClose, mode = 'builder', cartItems = 
             <footer className="shrink-0 border-t border-black/5 bg-white px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 sm:px-5">
               {complete ? (
                 <dl className="mb-2.5 space-y-0.5 text-[12.5px]" aria-live="polite">
+                  {isFetching && <div className="flex items-center gap-2 pb-1 text-[12px] font-semibold text-brand" role="status"><Spin className="h-3.5 w-3.5" /> Checking your offer…</div>}
                   <div className="flex justify-between text-ink/60"><dt>Items (MRP)</dt><dd className={`tabular-nums ${markdown > 0 ? 'line-through' : ''}`}>{inr(mrpTotal)}</dd></div>
                   {markdown > 0 && <div className="flex justify-between text-ink/60"><dt>Product discount</dt><dd className="un-bs-save tabular-nums font-semibold">− {inr(markdown)}</dd></div>}
                   {comboSavings > 0 && <div className="flex justify-between text-ink/60"><dt>Combo discount</dt><dd className="un-bs-save tabular-nums font-semibold">− {inr(comboSavings)}</dd></div>}
@@ -409,14 +418,14 @@ const ComboBuilderSheetInner = ({ combo, onClose, mode = 'builder', cartItems = 
                     <dt className="font-semibold">You pay</dt>
                     <dd className="flex items-baseline gap-2.5">
                       {unlocked && totalSaved > 0 && <span className="bg-save px-2 py-0.5 text-[10.5px] font-bold text-white">You save {inr(totalSaved)}</span>}
-                      <span className="font-archivo text-[22px] font-bold tabular-nums text-sale">{isFetching && !pricing ? '…' : inr(finalPrice)}</span>
+                      <span className="font-archivo text-[22px] font-bold tabular-nums text-sale">{isFetching ? <Spin className="h-5 w-5" /> : inr(finalPrice)}</span>
                     </dd>
                   </div>
                   {!unlocked && !isFetching && <p className="pt-1 text-[11.5px] font-semibold text-brand">This selection does not unlock the offer. Try another combination.</p>}
                 </dl>
               ) : (
                 <p className="mb-2.5 text-center text-[12px] text-ink/60">
-                  Pick {slots.length - selection.length} more {slots.length - selection.length === 1 ? 'item' : 'items'} to unlock{reward?.name ? ` ${reward.kind === 'free' ? `your free ${reward.name}` : reward.name}` : ' this offer'}.
+                  Pick {missing} more {missing === 1 ? 'item' : 'items'} to unlock{reward?.name ? ` ${reward.kind === 'free' ? `your free ${reward.name}` : reward.name}` : ' this offer'}.
                 </p>
               )}
               <button
@@ -425,7 +434,7 @@ const ComboBuilderSheetInner = ({ combo, onClose, mode = 'builder', cartItems = 
                 disabled={!unlocked || busy}
                 className="flex h-12 w-full items-center justify-center bg-brand text-[15px] font-bold tracking-tight text-white transition-colors hover:bg-brandHi disabled:bg-black/10 disabled:text-ink/40"
               >
-                {busy ? 'Adding…' : reminder ? 'Add & Unlock Offer' : 'Add Selected Combo to Cart'}
+                {busy ? <span className="flex items-center gap-2"><Spin /> Adding to cart…</span> : complete && isFetching ? <span className="flex items-center gap-2"><Spin /> Checking offer…</span> : reminder ? 'Add & Unlock Offer' : 'Add Selected Combo to Cart'}
               </button>
               {reminder && (
                 <button type="button" onClick={dismiss} className="mt-2 block w-full py-1 text-center text-[12.5px] text-ink/60 underline underline-offset-2 hover:text-ink">No thanks - continue without offer</button>

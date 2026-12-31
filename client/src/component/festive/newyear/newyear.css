@@ -1,0 +1,14 @@
+/* New Year sale look: night sky, gold, twinkling stars. Pure CSS, no images. */
+@keyframes ny-twinkle { 0%, 100% { opacity: .25; transform: scale(.7); } 50% { opacity: 1; transform: scale(1.15); } }
+@keyframes ny-shine { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+@keyframes ny-rise { 0% { transform: translateY(8px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
+
+.ny-star { position: absolute; width: 3px; height: 3px; border-radius: 9999px; background: #f6d56a; box-shadow: 0 0 6px 1px rgba(246, 213, 106, .7); animation: ny-twinkle 2.8s ease-in-out infinite; pointer-events: none; }
+.ny-gold-text { background: linear-gradient(100deg, #f6d56a 20%, #fff3c4 45%, #f6d56a 70%); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: ny-shine 5s linear infinite; }
+.ny-card { animation: ny-rise .5s ease-out both; }
+.ny-night { background: radial-gradient(120% 90% at 50% 0%, #2a2150 0%, #14121f 55%, #0b0a12 100%); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ny-star, .ny-gold-text, .ny-card { animation: none; }
+  .ny-star { opacity: .6; }
+}

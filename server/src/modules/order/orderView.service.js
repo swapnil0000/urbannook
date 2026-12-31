@@ -483,7 +483,7 @@ const buildDelivery = (order) => {
     pinCode: a.pinCode ? String(a.pinCode) : null,
     serviceName: order.shippingInfo?.serviceName || null,
     // Magic Checkout orders get their address from Razorpay after payment.
-    addressPending: !(a.pinCode || line1),
+    addressPending: !line1, // a pin code alone is not an address
   };
 };
 

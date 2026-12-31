@@ -220,6 +220,7 @@ There is **no server rendering at request time** and no extra process on the pro
    real React app (`client/src/entry-server.jsx`) into `dist-prerender/ssg/<path>/index.html`: home,
    `/products`, `/category/<slug>`, `/product/<id>`, `/product/<id>/<sku>`, `/blog`, `/blog/<slug>` (published posts
    from Admin → Blog; a post with a future `publishedAt` is **scheduled**: `GET /blog` and `GET /blog/<slug>` hide it until that time, so it is rendered and added to the sitemap by the first build after it — schedule for before 21:30 IST to be in that night's build), static pages and `__404`.
+   `/offers` is one of the static pages: it is rendered with the live offers list (`GET /v2/home/offers`) of that build, so Google sees the offers; the browser refetches the list on load (`refetchOnMountOrArgChange`), so a shopper never sees an offer that ended after the build. It is also in the Worker's `APP_ROUTES`, so it still opens (SPA shell, HTTP 200) if the rendered page is missing.
    It also writes `sitemap.xml` (only pages that rendered; non-indexable categories left out) and
    `llms.txt`. The sitemap lists product pages and, for products whose variants are different designs
    (categories Anime and Lamp: one katana per character, one lamp per car), each variant page
