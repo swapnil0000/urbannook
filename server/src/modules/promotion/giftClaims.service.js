@@ -117,7 +117,7 @@ export function describeGiftEntitlements(freeGifts, requestedClaims) {
  * @param {(product:object, variantName:string, qty:number)=>void} p.assertAvailable  throws if not enough stock
  * @param {(gift:object, product:object, qty:number)=>void} [p.onIssued]
  */
-export async function buildGiftOrderLines({ gifts, products, orderItems, claimMode, loadProduct, assertAvailable, onIssued }) {
+export async function buildGiftOrderLines({ gifts, products, orderItems, otherItems = [], claimMode, loadProduct, assertAvailable, onIssued }) {
   const lines = [];
   for (const gift of gifts || []) {
     if (!gift?.targetProductId) continue; // gift_choice (pick one of N) is not claimable yet
@@ -130,7 +130,7 @@ export async function buildGiftOrderLines({ gifts, products, orderItems, claimMo
       if (gift.targetVariantSku && !giftVariant) throw new Error("variant not found");
       const variantName = giftVariant?.variantName || "N/A";
       const qty = Math.max(1, Math.floor(Number(gift.quantity) || 1));
-      const alreadyOrdered = [...orderItems, ...lines]
+      const alreadyOrdered = [...otherItems, ...orderItems, ...lines]
         .filter((oi) => oi.productId === giftProduct.productId && oi.productSnapshot.selectedVariant === variantName)
         .reduce((sum, oi) => sum + (Number(oi.productSnapshot.quantity) || 0), 0);
       assertAvailable(giftProduct, variantName, alreadyOrdered + qty);

@@ -167,4 +167,4 @@ const revealCouponCodeService = async ({ userId, couponId, mobile }) => {
   return { statusCode: 200, message: "Coupon revealed", data: { id: coupon.couponId, code: coupon.code }, success: true };
 };
 
-export { getCouponOffersService, revealCouponCodeService };
+export { getCouponOffersService, revealCouponCodeService, advertisableFilter, headlineFor };

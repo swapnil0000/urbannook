@@ -17,7 +17,10 @@ import { authGuardService } from "../user/index.js";
 import { csrfProtection } from "../../shared/middleware/csrf.middleware.js";
 import { validateRequest } from "../../shared/middleware/validation.middleware.js";
 import { noStore } from "../../shared/middleware/noStore.middleware.js";
-import { guestOrderLimiter, paymentFeedbackLimiter } from "../../shared/middleware/rateLimiter.middleware.js";
+import { guestOrderLimiter, paymentFeedbackLimiter, payLinkLimiter } from "../../shared/middleware/rateLimiter.middleware.js";
+import { getPayPage, startPayment, quote } from "./paymentRequest.service.js";
+import { asyncHandler } from "../../shared/middleware/errorHandler.middleware.js";
+import { sendV2 } from "../../shared/utils/apiV2.js";
 import {
   paymentFeedbackSchema,
   razorpayCreateOrderController,
@@ -62,5 +65,10 @@ paymentV2Router.get("/orders/:orderId/status", getOrderStatus);
 
 // v1 POST /payment-feedback: limiter (shared instance), validation
 paymentV2Router.post("/payment-feedback", paymentFeedbackLimiter, validateRequest(paymentFeedbackSchema), submitPaymentFeedbackController);
+
+// Payment links the team sends (paymentRequest.service.js). Public: the random code is the secret.
+paymentV2Router.get("/pay/:code", payLinkLimiter, noStore, asyncHandler(async (req, res) => sendV2(res, await getPayPage(req.params.code))));
+paymentV2Router.post("/pay/:code/quote", payLinkLimiter, noStore, asyncHandler(async (req, res) => sendV2(res, await quote(req.params.code, req.body))));
+paymentV2Router.post("/pay/:code/checkout", payLinkLimiter, noStore, asyncHandler(async (req, res) => sendV2(res, await startPayment(req.params.code, req.body, { clientIp: req.headers["x-forwarded-for"]?.split(",")[0]?.trim() || req.ip, clientUserAgent: req.get("user-agent") }))));
 
 export default paymentV2Router;

@@ -524,7 +524,7 @@ export function clampOrderDiscountToBudget(amount, winningPromotionId, promoDisc
  * which is where `stackable` actually gets enforced now (decided
  * 2026-10-10 — see that function's header for the full rationale).
  */
-function resolveStacking(matched) {
+export function resolveStacking(matched) {
   const exclusiveOnes = matched.filter((p) => p.exclusive);
   if (exclusiveOnes.length > 0) {
     exclusiveOnes.sort((a, b) => (b.priority || 0) - (a.priority || 0));

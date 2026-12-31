@@ -259,6 +259,10 @@ const orderSchema = new mongoose.Schema(
       default: undefined,
     },
 
+    // "PAYMENT_LINK": placed from a link the team sent (urbannook.in/pay/<code>). Absent on website checkouts.
+    orderSource: { type: String },
+    paymentLinkCode: { type: String },
+
     isGuestOrder: { type: Boolean, default: false },
     isNewGuestAccount: { type: Boolean, default: false },
     // Razorpay Magic Checkout (1CC) order: the address and the final shipping
