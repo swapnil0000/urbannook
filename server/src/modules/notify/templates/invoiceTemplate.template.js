@@ -1,3 +1,4 @@
+import { isPlaceholderEmail } from "../../user/placeholderEmail.js";
 export const generateInvoiceHtmlTemplate = (order) => {
   const discount = order.coupon?.discountAmount || 0;
   const shippingCharge = Number(order.items[0]?.productSnapshot?.shipping) || 0;
@@ -49,7 +50,7 @@ export const generateInvoiceHtmlTemplate = (order) => {
           <div style="text-align: right;">
             <div class="section-title">Billing To</div>
             <p class="info-text"><strong>${order.userName || addr.fullName}</strong></p>
-            <p class="info-text">${order.userEmail}</p>
+            <p class="info-text">${isPlaceholderEmail(order.userEmail) ? "" : order.userEmail}</p>
             <p class="info-text">+91 ${order.userMobile || addr.mobileNumber}</p>
           </div>
         </div>

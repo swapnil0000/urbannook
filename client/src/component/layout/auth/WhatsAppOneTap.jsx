@@ -11,6 +11,7 @@ import {
    or an admin screen is a distraction, not a convenience. */
 const SUPPRESSED_PREFIXES = [
   '/checkout',
+  '/pay/',
   '/admin',
   '/login',
   '/register',

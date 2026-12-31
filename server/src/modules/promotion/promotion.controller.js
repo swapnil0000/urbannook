@@ -314,9 +314,9 @@ function cardAdvancesLeaf(card, leaf, ctx) {
 // product/variant document.
 function toRecommendationCard(product, variant) {
   const v = variant || product.variantDetails?.find((candidate) =>
-    candidate.variantOutOfStock !== true && (candidate.variantQuantity == null || Number(candidate.variantQuantity) > 0));
+    candidate.isActive !== false && candidate.variantOutOfStock !== true && (candidate.variantQuantity == null || Number(candidate.variantQuantity) > 0));
   if (!v) return null;
-  const outOfStock = v.variantOutOfStock === true || (v.variantQuantity != null && Number(v.variantQuantity) <= 0);
+  const outOfStock = v.isActive === false || v.variantOutOfStock === true || (v.variantQuantity != null && Number(v.variantQuantity) <= 0);
   if (outOfStock) return null;
   return {
     productId: product.productId,
@@ -1143,4 +1143,5 @@ export {
   didAddedItemAdvancePromotion,
   toRecommendationCard,
   resolveMissingRewardTargets,
+  attachRecommendations, // also the payment link page (paymentRequest.nextOffers.js)
 };

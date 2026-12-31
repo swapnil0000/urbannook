@@ -1,4 +1,4 @@
-import rateLimit from "express-rate-limit";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 /**
  * Rate limiter for testimonial submissions
  * Limits to 3 submissions per IP address per 60 minutes
@@ -113,5 +113,14 @@ export const productRequestLimiter = rateLimit({
   max: 20,
   standardHeaders: true,
   legacyHeaders: false,
+  message: { statusCode: 429, message: "Too many requests. Please try again in a little while.", data: null, success: false },
+});
+
+/* Payment link pages (urbannook.in/pay/<code>): stops code guessing and checkout spam. */
+export const payLinkLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 200, // every cart change on the page is a call
+  // The API is behind Cloudflare, so req.ip can be Cloudflare's own address, shared by many customers.
+  keyGenerator: (req) => ipKeyGenerator(req.get("cf-connecting-ip") || req.ip),
   message: { statusCode: 429, message: "Too many requests. Please try again in a little while.", data: null, success: false },
 });

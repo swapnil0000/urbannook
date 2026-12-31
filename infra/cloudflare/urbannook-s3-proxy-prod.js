@@ -103,9 +103,9 @@ const IMMUTABLE = "public, max-age=31536000, immutable";
 // build, checkout, account pages…) gets the SPA shell with 200 as before.
 const APP_ROUTES = [
   /^\/$/, /^\/products$/, /^\/products\/[^/]+$/, /^\/product\/[^/]+(\/[^/]+)?$/, /^\/category\/[^/]+(\/[^/]+)?$/, /^\/blog(\/[^/]+)?$/,
-  /^\/(about-us|contact-us|customer-support|customize|faqs|terms-conditions|privacy-policy|return-policy)$/,
+  /^\/(about-us|contact-us|customer-support|customize|faqs|terms-conditions|privacy-policy|return-policy|offers|gurgaon)$/,
   /^\/(checkout|profile|orders|wishlist|settings|payment-failed)$/,
-  /^\/(payment-processing|order-confirm)\/[^/]+$/, /^\/nfc(\/.*)?$/,
+  /^\/(payment-processing|order-confirm|orders)\/[^/]+$/, /^\/pay\/[^/]+$/, /^\/nfc(\/.*)?$/,
 ];
 
 const redirect = (url, pathname) => {

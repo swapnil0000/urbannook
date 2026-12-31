@@ -12,6 +12,7 @@ import Cart from "../cart/user.cart.model.js";
 import env from "../../shared/config/envConfigSetup.js";
 import Coupon from "../promotion/coupon.model.js";
 import CouponUsage from "../promotion/couponUsage.model.js";
+import { resolveGuestCoupon } from "../promotion/guestCoupon.service.js";
 import { couponProductGateOk } from "../promotion/coupon.code.service.js";
 import PromotionUsage from "../promotion/promotionUsage.model.js";
 import Promotion from "../promotion/promotion.model.js";
@@ -2503,98 +2504,11 @@ const guestCreateOrderController = asyncHandler(async (req, res) => {
   const guestEmail = guestInfo?.email?.toLowerCase().trim() || "";
 
   if (rawCouponCode?.trim()) {
-    const cleanCode = rawCouponCode.trim().toUpperCase();
-    const liveCoupon = await Coupon.findOne({ code: cleanCode, isArchived: false }).lean();
-
-    if (!liveCoupon || !liveCoupon.isActive) {
-      throw new ValidationError("Invalid or inactive coupon.");
-    }
-    // Guests cannot use MEMBERS_ONLY coupons
-    if (liveCoupon.audience === "MEMBERS_ONLY") {
-      throw new ValidationError("This coupon is only available for registered members. Please sign in to use it.");
-    }
-    const isValidInternal = liveCoupon.isInternal && liveCoupon.discountType === "INTERNAL_TEST";
-    if (liveCoupon.isTest && !isValidInternal) {
-      throw new ValidationError("Invalid or inactive coupon.");
-    }
-    if (liveCoupon.isInternal && !isValidInternal) {
-      throw new ValidationError("Invalid or inactive coupon.");
-    }
-    // Internal test coupons require a signed-in account so the assigned email is verified —
-    // guests are not allowed to redeem them.
-    if (isValidInternal) {
-      throw new ValidationError("This coupon is only available to signed-in team members. Please sign in to use it.");
-    }
-    const now = new Date();
-    if (liveCoupon.validFrom && now < new Date(liveCoupon.validFrom)) {
-      throw new ValidationError("This coupon is not valid yet.");
-    }
-    if (liveCoupon.validUntil && now > new Date(liveCoupon.validUntil)) {
-      throw new ValidationError("This coupon has expired.");
-    }
-    // Same global floor as the signed-in apply and Magic: no coupons on carts of ₹99 or less.
-    if (subtotal <= 99) {
-      throw new ValidationError("Coupons are not applicable on cart values of ₹99 or less.");
-    }
-    if (subtotal < (liveCoupon.minCartValue || 0)) {
-      throw new ValidationError(`Minimum order of ₹${liveCoupon.minCartValue} required for this coupon.`);
-    }
-    if (liveCoupon.maxTotalUses != null && liveCoupon.usageCount >= liveCoupon.maxTotalUses) {
-      throw new ValidationError("This coupon has reached its maximum number of uses.");
-    }
-    if (!couponProductGateOk(liveCoupon, productIds)) {
-      throw new ValidationError("This coupon requires a specific product in your cart.");
-    }
-
-    // Per-user limit check (by email + mobile)
-    const normMobileCoupon = cleanMobile;
-    const identifiers = [guestEmail, normMobileCoupon].filter(Boolean);
-    if (identifiers.length > 0 && liveCoupon.maxUsesPerUser) {
-      const priorUses = await CouponUsage.countDocuments({
-        couponId: liveCoupon.couponId,
-        reversed: { $ne: true },
-        $or: [
-          { email: guestEmail },
-          { mobile: normMobileCoupon },
-        ],
-      });
-      if (priorUses >= liveCoupon.maxUsesPerUser) {
-        throw new ValidationError(
-          liveCoupon.maxUsesPerUser === 1
-            ? "You have already used this coupon."
-            : `You have already used this coupon ${priorUses} time(s) (limit: ${liveCoupon.maxUsesPerUser}).`
-        );
-      }
-    }
-
-    // TARGETED scope: must be in assignedTo list (internal coupons are already rejected above
-    // for guests, so this path only handles normal targeted coupons here).
-    if (liveCoupon.scope === "TARGETED") {
-      const assignment = (liveCoupon.assignedTo || []).find(a => identifiers.includes(a.identifier));
-      if (!assignment) {
-        throw new ValidationError("This coupon has not been assigned to you.");
-      }
-      if (assignment.usedAt) {
-        throw new ValidationError("Your personal coupon has already been used.");
-      }
-    }
-
-    // Calculate discount
-    if (isValidInternal) {
-      isInternalTestOrder = true;
-      discountAmount = Math.max(subtotal + giftWrapAmount + chargedShippingAmount - 1, 0);
-    } else if (liveCoupon.discountType === "PERCENTAGE") {
-      let d = Math.floor((subtotal * liveCoupon.discountValue) / 100);
-      if (liveCoupon.maxDiscountCap) d = Math.min(d, liveCoupon.maxDiscountCap);
-      discountAmount = Math.min(d, subtotal);
-    } else {
-      discountAmount = Math.min(liveCoupon.discountValue || 0, subtotal);
-    }
-
-    couponCodeId = liveCoupon.couponId;
-    couponCodeName = liveCoupon.code;
+    // Shared with the payment link page (promotion/guestCoupon.service.js).
+    ({ couponCodeId, couponCodeName, discountAmount } = await resolveGuestCoupon(rawCouponCode, {
+      subtotal, productIds, email: guestEmail, mobile: cleanMobile,
+    }));
     isApplied = true;
-    console.log(`[Coupon:Guest] Applied "${cleanCode}" — discount ₹${discountAmount} on subtotal ₹${subtotal}`);
   }
 
   // Same maths as the logged-in checkout above — one shared function so the
@@ -2781,4 +2695,5 @@ export {
   // testing" convention as capDiscountedQuantity above.
   applyCheapestItemAdjustment,
   applyCheapestItemReward,
+  buildPromotionalGiftSummary,
 };

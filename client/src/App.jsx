@@ -155,6 +155,8 @@ const RouteTracker = () => {
     // navigations go everywhere. No double count in GA4 / Meta.
     const landing = firstLoad.current;
     firstLoad.current = false;
+    // A payment link URL carries the customer's key: not recorded anywhere.
+    if (location.pathname.startsWith("/pay/")) return;
     trackPageView({ pagePath: location.pathname + location.search, landing });
   }, [location.pathname, location.search]);
 

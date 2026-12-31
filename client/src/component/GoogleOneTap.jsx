@@ -7,7 +7,7 @@ import { fetchCsrfToken } from '../store/api/apiSlice';
 import { trackLogin } from '../utils/analytics';
 import { isGoogleAuthSupported } from '../utils/browserEnv';
 
-const SUPPRESSED_PREFIXES = ['/checkout', '/admin', '/login', '/register', '/reset-password'];
+const SUPPRESSED_PREFIXES = ['/checkout', '/pay/', '/admin', '/login', '/register', '/reset-password'];
 
 export default function GoogleOneTap() {
   const dispatch = useDispatch();

@@ -13,6 +13,7 @@
  * shipment state is unit-tested with plain fixtures.
  */
 
+import { isPlaceholderEmail } from "../user/placeholderEmail.js";
 import { payOnlineOfferOf } from "../payment/codPayOnlineOffer.js";
 
 const PAID_STATUSES = ["PAID", "CONFIRMED", "SHIPPED", "DELIVERED"];
@@ -474,7 +475,7 @@ const buildDelivery = (order) => {
     name: cleanText(a.fullName || order.userName, 120) || null,
     phone: a.mobileNumber || order.receiverMobile || order.senderMobile || null,
     altPhone: order.senderMobile && order.senderMobile !== (a.mobileNumber || order.receiverMobile) ? order.senderMobile : null,
-    email: order.isGuestOrder ? order.guestInfo?.email || order.userEmail || null : order.userEmail || null,
+    email: [order.isGuestOrder ? order.guestInfo?.email : null, order.userEmail].find((e) => e && !isPlaceholderEmail(e)) || null,
     addressLine: cleanText(line1, 300) || null,
     landmark: cleanText(a.landmark, 120) || null,
     city: a.city || null,
