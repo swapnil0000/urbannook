@@ -7,7 +7,7 @@ const Tick = () => (
 );
 
 const Line = ({ label, children, className = "text-ink" }) => (
-  <div className={`flex items-baseline justify-between gap-4 text-lg ${className}`}>
+  <div className={`flex items-baseline justify-between gap-4 text-[15px] sm:text-lg ${className}`}>
     <span className="min-w-0 break-words">{label}</span><span className="shrink-0 font-bold tabular-nums">{children}</span>
   </div>
 );
@@ -24,7 +24,7 @@ const Bill = ({ price, itemsTotal, cod, busy, children }) => {
 
   return (
     <section aria-label="Price details" className={`space-y-4 rounded-xl border border-gray-200 p-4 transition-opacity motion-reduce:transition-none ${busy ? "opacity-60" : ""}`}>
-      <h2 className="text-xl font-bold text-ink">Price details</h2>
+      <h2 className="text-base sm:text-xl font-bold text-ink">Price details</h2>
       <div className="space-y-3">
         <Line label="Item total">{rupees(itemsTotal)}</Line>
         {offerSaving > 0 && <Line label="Offer discount" className="text-green-700">−{rupees(offerSaving)}</Line>}
@@ -36,18 +36,18 @@ const Bill = ({ price, itemsTotal, cod, busy, children }) => {
       </div>
       <div role="status" className="border-t border-gray-200 pt-4">
         <div className="flex items-baseline justify-between gap-4 text-ink">
-          <span className="text-2xl font-bold">Total</span>
-          <span className="text-4xl font-bold tabular-nums">{rupees(amount)}</span>
+          <span className="text-base sm:text-2xl font-bold">Total</span>
+          <span className="text-2xl sm:text-4xl font-bold tabular-nums">{rupees(amount)}</span>
         </div>
-        {saved > 0 && <p className="mt-3 rounded-lg bg-green-700 px-3 py-2 text-center text-lg font-bold text-white">You save {rupees(saved)} on this order</p>}
+        {saved > 0 && <p className="mt-3 rounded-lg bg-green-700 px-3 py-2 text-center text-[15px] sm:text-lg font-bold text-white">You save {rupees(saved)} on this order</p>}
       </div>
       {cod && (
-        <p className="text-base text-ink">Cash on delivery: pay <b>{rupees(payNow)}</b> now and <b>{rupees(amount - payNow)}</b> when it arrives.</p>
+        <p className="text-sm sm:text-base text-ink">Cash on delivery: pay <b>{rupees(payNow)}</b> now and <b>{rupees(amount - payNow)}</b> when it arrives.</p>
       )}
       {offers.length > 0 && (
         <div className="rounded-xl bg-green-50 px-3 py-2 text-green-800">
-          <h3 className="text-base font-bold">Offers applied</h3>
-          <ul className="mt-1 space-y-1 text-sm">
+          <h3 className="text-sm sm:text-base font-bold">Offers applied</h3>
+          <ul className="mt-1 space-y-1 text-[13px] sm:text-sm">
             {offers.map((o) => (
               <li key={o.name} className="flex items-center gap-1.5">
                 <Tick />
