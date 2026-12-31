@@ -13,8 +13,9 @@ import { getApiV2Url } from "../config/appUrls";
 // urbannook.in/pay/<code>: the link the team sends a customer. Name and mobile come filled in (editable).
 // They check or change the items (the server prices every change), add the address and pay with Razorpay.
 
-const FIELD = "w-full rounded-xl border border-gray-300 px-4 py-3 text-base text-ink focus:outline-none focus:border-ink focus-visible:ring-2 focus-visible:ring-ink/30";
-const HEADING = "text-xl font-bold text-ink";
+// Inputs stay 16px on phones: iPhone zooms into smaller ones.
+const FIELD = "w-full rounded-xl border border-gray-300 px-3 py-2.5 sm:px-4 sm:py-3 text-base text-ink focus:outline-none focus:border-ink focus-visible:ring-2 focus-visible:ring-ink/30";
+const HEADING = "text-base sm:text-xl font-bold text-ink";
 const EMPTY = { name: "", mobile: "", email: "", line1: "", line2: "", pincode: "", city: "", state: "" };
 
 // What was typed is kept on this phone until paid: a UPI app switch or a reload must not lose the address.
@@ -25,7 +26,7 @@ const dropDraft = (code) => { try { localStorage.removeItem(draftKey(code)); } c
 
 const Field = ({ label, ...props }) => (
   <label className="block">
-    <span className="mb-1 block text-sm font-medium text-gray-700">{label}</span>
+    <span className="mb-1 block text-[13px] sm:text-sm font-medium text-gray-700">{label}</span>
     <input className={FIELD} {...props} />
   </label>
 );
@@ -60,7 +61,7 @@ const loadRazorpay = () =>
 const Card = ({ title, wide, children }) => (
   <div className="min-h-screen flex items-start justify-center px-4 pt-6 pb-16 lg:pt-10 bg-surface">
     <div className={`bg-white shadow-xl rounded-2xl w-full max-w-md px-5 sm:px-6 py-7 space-y-5 ${wide ? "lg:max-w-5xl lg:px-8" : ""}`}>
-      <h1 className="text-2xl font-bold text-ink">{title}</h1>
+      <h1 className="text-lg sm:text-2xl font-bold text-ink">{title}</h1>
       {children}
     </div>
   </div>
@@ -230,7 +231,7 @@ const PayLink = () => {
   if (paid || link?.status === "PAID") {
     return (
       <Card title="Your transaction is completed">
-        <p className="text-sm text-gray-600">
+        <p className="text-[13px] sm:text-sm text-gray-600">
           Thank you. We have your payment{link?.orderId ? ` for order ${link.orderId}` : ""} and will share the tracking details once it ships.
         </p>
       </Card>
@@ -239,7 +240,7 @@ const PayLink = () => {
   if (confirming) {
     return (
       <Card title="Confirming your payment">
-        <p className="text-sm text-gray-600" role="status">
+        <p className="text-[13px] sm:text-sm text-gray-600" role="status">
           {busy ? "Please wait a moment." : "Your bank has not confirmed it yet. Open this link again in a few minutes; do not pay twice."}
         </p>
       </Card>
@@ -250,7 +251,7 @@ const PayLink = () => {
     const offline = error.startsWith("We could not reach");
     return (
       <Card title={!error ? "Loading…" : offline ? "Could not load your order" : "Link not available"}>
-        {error && <p className="text-sm text-gray-600">{error}</p>}
+        {error && <p className="text-[13px] sm:text-sm text-gray-600">{error}</p>}
         {offline && (
           <button type="button" onClick={() => { setError(""); load(); }} className="w-full min-h-11 border border-ink rounded-xl text-xs font-bold uppercase tracking-widest text-ink">
             Try again
@@ -262,7 +263,7 @@ const PayLink = () => {
   if (link.status !== "PENDING") {
     return (
       <Card title="Link not available">
-        <p className="text-sm text-gray-600">
+        <p className="text-[13px] sm:text-sm text-gray-600">
           Your transaction is not completed. This payment link {link.status === "EXPIRED" ? "has expired" : "was cancelled"}; please message us for a new one.
         </p>
       </Card>
@@ -331,11 +332,11 @@ const PayLink = () => {
                     <button type="button" onClick={applyCoupon} disabled={!couponInput.trim() || working} className={addButton}>Apply</button>
                   </div>
                 )}
-                {couponError && <p role="alert" className="text-sm text-red-600">{couponError}</p>}
+                {couponError && <p role="alert" className="text-[13px] sm:text-sm text-red-600">{couponError}</p>}
               </LinkCoupons>
             )}
           </Bill>
-          <p className="text-sm text-gray-700">
+          <p className="text-[13px] sm:text-sm text-gray-700">
         This link works until {new Date(link.expiresAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}.
             {link.lastPaymentFailed ? " The last payment did not go through; you can try again." : ""}
           </p>
@@ -360,16 +361,16 @@ const PayLink = () => {
             <Field label="City" name="city" autoComplete="address-level2" required value={form.city} onChange={set("city")} />
             <Field label="State" name="state" autoComplete="address-level1" required value={form.state} onChange={set("state")} />
           </div>
-          {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+          {error && <p role="alert" className="text-[13px] sm:text-sm text-red-600">{error}</p>}
           {/* On a phone the bill is far above by now. */}
-          <p className="flex items-baseline justify-between pt-2 text-ink lg:hidden"><span className="text-2xl font-bold">Total</span><span className="text-4xl font-bold tabular-nums">₹{price.amount.toLocaleString("en-IN")}</span></p>
-          <button type="submit" disabled={working} className="w-full min-h-12 py-3 bg-ink text-white rounded-xl font-bold uppercase tracking-wider text-base hover:bg-ink/90 transition-all disabled:opacity-60">
+          <p className="flex items-baseline justify-between pt-2 text-ink lg:hidden"><span className="text-base sm:text-2xl font-bold">Total</span><span className="text-2xl sm:text-4xl font-bold tabular-nums">₹{price.amount.toLocaleString("en-IN")}</span></p>
+          <button type="submit" disabled={working} className="w-full min-h-12 py-3 bg-ink text-white rounded-xl font-bold uppercase tracking-wider text-sm sm:text-base hover:bg-ink/90 transition-all disabled:opacity-60">
             {busy ? "Please wait…" : `Pay ₹${price.payNow.toLocaleString("en-IN")}`}
           </button>
         </form>
       </div>
       {/* Stays in view: the button pressed can be far above. */}
-      {itemsError && <p role="alert" className="sticky bottom-20 md:bottom-4 z-10 rounded-lg border border-red-200 bg-white px-3 py-2 text-sm text-red-600 shadow-lg">{itemsError}</p>}
+      {itemsError && <p role="alert" className="sticky bottom-20 md:bottom-4 z-10 rounded-lg border border-red-200 bg-white px-3 py-2 text-[13px] sm:text-sm text-red-600 shadow-lg">{itemsError}</p>}
     </Card>
   );
 };
