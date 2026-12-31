@@ -515,6 +515,11 @@ admin rights for 1–2 people only.
   not publicly cached.
 - **Compression.** The API compresses responses (`compression`); Cloudflare also compresses at the edge.
 
+**Payment links** (`/pay/<code>`, collection `paymentrequests`): public routes `GET /api/v2/pay/:code` and
+`POST /api/v2/pay/:code/quote`, `POST /api/v2/pay/:code/checkout`, and `/pay/` in the Worker's `APP_ROUTES`. Ships as two PRs as above:
+server first, then the website with the Worker (**until the Worker knows `/pay/`, a link opened directly answers 404**, as happened to `/offers`; every route in `AppRoutes.jsx` must match `APP_ROUTES`, checked by `client/src/store/__tests__/workerRoutes.test.js`; do not send links before `curl -I https://www.urbannook.in/pay/test` says 200), then the admin panel, then the app. The page and `quote` answers list the offers on the cart
+(`offers`, `gifts`) and the ones still to get with the products that complete them (`nextOffers`, `payment/paymentRequest.nextOffers.js`), and the public coupons for it (`coupons`, `payment/paymentRequest.coupons.js`).
+
 ## 9. Rollout status
 
 | Step | What | Status |

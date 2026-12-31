@@ -105,7 +105,7 @@ const APP_ROUTES = [
   /^\/$/, /^\/products$/, /^\/products\/[^/]+$/, /^\/product\/[^/]+(\/[^/]+)?$/, /^\/category\/[^/]+(\/[^/]+)?$/, /^\/blog(\/[^/]+)?$/,
   /^\/(about-us|contact-us|customer-support|customize|faqs|terms-conditions|privacy-policy|return-policy|offers|gurgaon)$/,
   /^\/(checkout|profile|orders|wishlist|settings|payment-failed)$/,
-  /^\/(payment-processing|order-confirm)\/[^/]+$/, /^\/nfc(\/.*)?$/,
+  /^\/(payment-processing|order-confirm|orders)\/[^/]+$/, /^\/pay\/[^/]+$/, /^\/nfc(\/.*)?$/,
 ];
 
 const redirect = (url, pathname) => {

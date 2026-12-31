@@ -41,6 +41,8 @@ const rupees = (v) => Math.round(Number(v) * 100) / 100;
 /** What the link charges: the COD balance minus the waived COD fee. 0 = nothing to offer. */
 export const codLinkAmount = (order) => {
   if (order?.paymentMethod !== "COD" || order?.isMagicOrder || order?.isInternalTestOrder) return 0;
+  // Payment link orders: the team agreed the COD terms with the customer.
+  if (order.orderSource === "PAYMENT_LINK") return 0;
   const remaining = Number(order.codDetails?.remainingAmount) || 0;
   const fee = Number(order.codDetails?.codFee) || 0;
   return Math.max(0, Math.ceil(remaining - fee));

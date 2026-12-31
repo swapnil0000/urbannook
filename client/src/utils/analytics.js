@@ -265,6 +265,7 @@ function scheduleFlush() {
 
 /** Queue one event for our own backend (batched). Called by the 3 choke points. */
 function recordEvent(eventName, properties = {}, dedupeKey) {
+  if (window.location.pathname.startsWith('/pay/')) return; // private payment link page
   if (!enabled() || typeof window === 'undefined') return;
   try {
     _eventQueue.push({
@@ -374,7 +375,7 @@ export function setMetaAdvancedMatching({ email, phone, firstName, lastName, use
  */
 let _touchRecorded = false;
 function recordVisitTouch() {
-  if (_touchRecorded || typeof window === 'undefined') return;
+  if (_touchRecorded || typeof window === 'undefined' || window.location.pathname.startsWith('/pay/')) return;
   _touchRecorded = true;
   try {
     const touch = visitTouch({
@@ -420,6 +421,7 @@ export function getOrderAttribution() {
  */
 export function captureAttribution() {
   if (typeof window === 'undefined') return null;
+  if (window.location.pathname.startsWith('/pay/')) return null; // the link code is private
   recordVisitTouch();
   try {
     const stored = localStorage.getItem(ATTRIBUTION_KEY);
