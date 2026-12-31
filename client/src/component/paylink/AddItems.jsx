@@ -26,7 +26,7 @@ const Products = ({ products, onAdd, busy }) => {
   const [chosen, setChosen] = useState("");
   const shown = products.map(read).filter(Boolean);
   const designs = shown.find((s) => s.product.productId === chosen && s.variants.length > 1);
-  if (!shown.length) return <p className="text-sm text-gray-500 mt-2">No products found.</p>;
+  if (!shown.length) return <p className="text-[13px] sm:text-sm text-gray-500 mt-2">No products found.</p>;
 
   return (
     <>
@@ -93,11 +93,11 @@ const AddItems = ({ api, onAdd, busy, open, setOpen, offerNote }) => {
         <div className="mt-2">
           <input type="search" aria-label="Search products" name="search" autoComplete="off" placeholder="Search a full word, e.g. katana…" value={search}
             onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
-            className="w-full min-h-11 px-4 border border-gray-200 rounded-xl text-base focus:outline-none focus-visible:ring-2 focus-visible:ring-ink/50" />
-          {offerNote && <p className="mt-2 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800 break-words">{offerNote}</p>}
-          {!products && !failed && <p className="text-sm text-gray-500 mt-2">Loading…</p>}
+            className="w-full min-h-11 px-4 border border-gray-200 rounded-xl text-sm sm:text-base focus:outline-none focus-visible:ring-2 focus-visible:ring-ink/50" />
+          {offerNote && <p className="mt-2 rounded-lg bg-green-50 px-3 py-2 text-[13px] sm:text-sm text-green-800 break-words">{offerNote}</p>}
+          {!products && !failed && <p className="text-[13px] sm:text-sm text-gray-500 mt-2">Loading…</p>}
           {!products && failed && (
-            <p className="text-sm text-gray-600 mt-2">
+            <p className="text-[13px] sm:text-sm text-gray-600 mt-2">
               Products did not load. <button type="button" onClick={() => setRetry((n) => n + 1)} className="min-h-11 font-semibold underline">Try again</button>
             </p>
           )}

@@ -13,7 +13,7 @@ export const Tile = ({ sources, name, price, children }) => (
   <li className="w-36 shrink-0 snap-start flex flex-col gap-2 border border-gray-100 rounded-xl p-2">
     <Picture sources={sources} />
     <p className="text-xs text-ink line-clamp-2 flex-1">{name}</p>
-    <p className="text-sm font-semibold text-ink">{price}</p>
+    <p className="text-[13px] sm:text-sm font-semibold text-ink">{price}</p>
     {children}
   </li>
 );
