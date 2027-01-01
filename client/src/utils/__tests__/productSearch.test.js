@@ -3,24 +3,24 @@ import { searchItems } from '../productSearch';
 import { expandQuery, editWithin, typoBudget, norm } from '../searchQuery';
 
 // Cards shaped like toItems() output, using real catalogue wording.
-const card = (productName, variantName, category, subCategory, group) => ({
+const card = (productName, variantName, category, subCategory, series) => ({
   key: `${productName}-${variantName}`,
-  p: { productName, productCategory: category, productSubCategory: subCategory, variantDetails: [{ variantName }] },
-  group: group || productName,
+  p: { productName, productCategory: category, productSubCategory: subCategory, variantDetails: [{ variantName, series }] },
+  group: productName,
 });
 
-const ZORO = card('Anime Wooden Katana', 'Zoro Shusui Wooden Katana', 'Anime', 'katana');
-const ZENITSU = card('Anime Wooden Katana', 'Zenitsu Wooden Katana', 'Anime', 'katana');
-const TANJIRO = card('Anime LED Katana Collection', 'Tanjiro LED (Red) Katana', 'Anime', 'LedKatana');
-const NARUTO_FIGURE = card('Anime Action Figures & Statues', 'Naruto Uzumaki Action Figure with Scroll of Seals', 'Anime', 'Figures');
-const SASUKE = card('Anime Wooden Katana', 'Sasuke Kusanagi Wooden Katana', 'Anime', 'katana');
+const ZORO = card('Anime Wooden Katana', 'Zoro Shusui Wooden Katana', 'Anime', 'katana', 'One Piece');
+const ZENITSU = card('Anime Wooden Katana', 'Zenitsu Wooden Katana', 'Anime', 'katana', 'Demon Slayer');
+const TANJIRO = card('Anime LED Katana Collection', 'Tanjiro LED (Red) Katana', 'Anime', 'LedKatana', 'Demon Slayer');
+const NARUTO_FIGURE = card('Anime Action Figures & Statues', 'Naruto Uzumaki Action Figure with Scroll of Seals', 'Anime', 'Figures', 'Naruto');
+const SASUKE = card('Anime Wooden Katana', 'Sasuke Kusanagi Wooden Katana', 'Anime', 'katana', 'Naruto');
 const JINWOO = card('Anime Wooden Katana', 'Sung Jinwoo Knight Killer Dagger', 'Anime', 'katana');
 const PEN = card('Puffer Jacket Pen Stand', 'Red Suit Pen Stand', 'Decor', 'Desk Decors');
 const CALIPER = card('Brake Caliper Lamp', 'BMW-Inspired Brake Caliper Lamp', 'Lamp', 'Desk Lamps');
 // Devil May Cry and Ghost of Tsushima share ONE series bucket in series.js,
 // so these two guard against a franchise term leaking across that bucket.
-const VERGIL = card('Anime Wooden Katana', 'Vergil Yamato Wooden Katana', 'Anime', 'katana');
-const JIN = card('Anime Wooden Katana', 'Jin Sakai Wooden Katana', 'Anime', 'katana');
+const VERGIL = card('Anime Wooden Katana', 'Vergil Yamato Wooden Katana', 'Anime', 'katana', 'Video Game Swords');
+const JIN = card('Anime Wooden Katana', 'Jin Sakai Wooden Katana', 'Anime', 'katana', 'Video Game Swords');
 const VORONOI = card('Voronoi Pencil & Pen Holder', 'Voronoi Pencil & Pen Holder \u2013 Beige', 'Decor', 'Desk Decors');
 const WAND = card('Harry Potter Inspired Magic Wand Replica', 'Lord Voldemort Magic Wand Replica \u2013 Ivory White', 'Superheroes', 'Wand');
 

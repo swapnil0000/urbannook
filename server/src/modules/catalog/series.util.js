@@ -1,15 +1,11 @@
-// Which franchise an item belongs to, from its variant / product name. Powers
-// the series collection pages (/category/demon-slayer, /category/one-piece,
-// /category/video-game-swords …), built next to the productCategory pages in
-// category.util.js.
+// The known franchises: slug, name and kind of their series pages
+// (/category/demon-slayer, /category/one-piece …), built in category.util.js
+// from the Series saved on each variant in Admin. Anime and video games are
+// kept apart (`kind`): a game sword (Vergil's Yamato) is not an anime katana.
 //
-// Shoppers search three ways: by series ("demon slayer katana"), by character
-// ("zenitsu sword") and by sword name ("enma", "kusanagi"), so each series
-// lists its characters AND its named swords. Anime and video games are kept
-// apart (`kind`): a game sword (Vergil's Yamato) is not an anime katana.
-//
-// Adding a character = one keyword here; unmatched items simply stay out of
-// every series page. Page copy (titles, intros) per slug lives in
+// The keywords are only for blog posts (blog.service.js), which have no Series
+// field: a post is filed under the franchise its title or tags name.
+// Page copy (titles, intros) per slug lives in
 // client/src/pages/shop/CategoryPage.jsx and Admin → SEO Pages.
 
 export const SERIES = [
@@ -56,19 +52,3 @@ const hits = (...texts) => {
 
 /** The series an item belongs to (first match wins), or null. Whole words only. */
 export const seriesOf = (...texts) => hits(...texts)[0] || null;
-
-/**
- * The series a text names, but ONLY when it names exactly one.
- *
- * For a product name this is the rule to use. Some products are umbrellas -
- * "Anime Action Figures & Statues - One Piece, Naruto & Dragon Ball Z" - and
- * with "first match wins" every variant under them inherited whichever series
- * the title mentioned first, which is how a Marvel figure ended up filed under
- * One Piece. Naming none is honest; the item stays out of every series page.
- *
- * Keep in step with client/src/utils/series.js.
- */
-export const soleSeriesOf = (...texts) => {
-  const found = hits(...texts);
-  return found.length === 1 ? found[0] : null;
-};

@@ -32,6 +32,8 @@ import PaymentFailed from "../pages/PaymentFailed.jsx";
 import OrderConfirm from "../pages/OrderConfirm.jsx";
 import NotFound from "../pages/NotFound.jsx";
 import ProtectedRoute from "../component/ProtectedRoute.jsx";
+// Payment links the team sends customers; never linked from the site.
+const PayLink = lazy(() => import("../pages/PayLink.jsx"));
 // Dev-only preview page (the route below is only rendered by `vite dev`).
 const DevPaymentRescue = import.meta.env.DEV ? lazy(() => import("../pages/DevPaymentRescue.jsx")) : null;
 
@@ -181,6 +183,7 @@ const AppRoutes = () => {
           </ProtectedRoute>
         }
       />
+      <Route path="/pay/:code" element={<Suspense fallback={<MinimalLoader />}><SEOHead title="Complete your order" noIndex /><PayLink /></Suspense>} />
       <Route path="/payment-processing/:orderId" element={<><SEOHead noIndex /><PaymentProcessing /></>} />
       <Route path="/order-confirm/:orderId" element={<><SEOHead noIndex /><OrderConfirm /></>} />
       <Route path="/payment-failed" element={<><SEOHead noIndex /><PaymentFailed /></>} />

@@ -48,10 +48,10 @@ describe("collection pages (series / anime katana)", () => {
   beforeEach(async () => {
     await Product.collection.insertMany([
       { uiProductId: "ui-wood", productId: "wood", productName: "Anime Wooden Katana", productDes: "d", productCategory: "Anime", productSubCategory: "katana", isPublished: true,
-        variantDetails: [variant("TAN", { variantName: "Tanjiro Wooden Katana" }), variant("ZEN", { variantName: "Zenitsu Wooden Katana" }),
-          variant("ENM", { variantName: "Zoro Enma Wooden Katana" }), variant("VER", { variantName: "Vergil Yamato Wooden Katana" })] },
+        variantDetails: [variant("TAN", { variantName: "Tanjiro Wooden Katana", series: "Demon Slayer" }), variant("ZEN", { variantName: "Zenitsu Wooden Katana", series: "Demon Slayer" }),
+          variant("ENM", { variantName: "Zoro Enma Wooden Katana", series: "One Piece" }), variant("VER", { variantName: "Vergil Yamato Wooden Katana", series: "Video Game Swords" })] },
       { uiProductId: "ui-led", productId: "led", productName: "Anime LED Katana", productDes: "d", productCategory: "Anime", productSubCategory: "LedKatana", isPublished: true,
-        variantDetails: [variant("LTAN", { variantName: "Tanjiro LED Katana" }), variant("LGIY", { variantName: "Giyu Tomioka LED Katana", isActive: false })] },
+        variantDetails: [variant("LTAN", { variantName: "Tanjiro LED Katana", series: "Demon Slayer" }), variant("LGIY", { variantName: "Giyu Tomioka LED Katana", series: "Demon Slayer", isActive: false })] },
       { uiProductId: "ui-stand", productId: "stand", productName: "Katana Display Stand", productDes: "d", productCategory: "Anime", productSubCategory: "katana", isPublished: true,
         variantDetails: [variant("STD", { variantName: "Single Katana Sword Display Stand" })] },
     ]);

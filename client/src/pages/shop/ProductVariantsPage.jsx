@@ -1,12 +1,14 @@
 import { useEffect, useMemo } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { Link, useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useGetProductByIdQuery } from "../../store/api/productsApi";
 import SEOHead from "../../component/SEOHead";
 import RevealCard from "../../component/RevealCard";
 import VariantCard from "../../component/VariantCard";
+import ScrollRow from "../../component/ScrollRow";
 import { useSiteCampaign } from "../../hooks/useSiteCampaign";
 import { trackViewItemList } from "../../utils/analytics";
 import { variantOptionGroups } from "../../utils/variantOptions";
+import { variantSeries, variantSeriesSlug } from "../../utils/variantSeries";
 
 const EMPTY_VARIANTS = [];
 
@@ -35,6 +37,11 @@ const ProductVariantsPage = () => {
     const g = variantOptionGroups(variants.filter((v) => v && v.isActive !== false));
     return g ? new Map(g.choices.map((c) => [c.variant.variantName, c.values.join(' · ')])) : null;
   }, [variants]);
+  // ?series=marvel narrows the designs to one Series (saved on the variant in Admin).
+  const [searchParams] = useSearchParams();
+  const seriesChips = useMemo(() => variantSeries(variants), [variants]);
+  const series = seriesChips.find((s) => s.slug === searchParams.get("series"))?.slug || null;
+  const shown = series ? variants.filter((v) => variantSeriesSlug(v) === series) : variants;
   // Share/search image: the product's own photo, not the site logo (Google showed the
   // logo as this URL's thumbnail). First active variant's first image; an admin SEO override still wins.
   const seoImage = (variants.find((v) => v.isActive !== false && v.variantImage?.length) || variants.find((v) => v.variantImage?.length))?.variantImage?.[0]
@@ -86,6 +93,16 @@ const ProductVariantsPage = () => {
               {/* <p className="text-sm md:text-base text-green-50/70 font-light">
                 Choose a variant below.
               </p> */}
+              {seriesChips.length > 1 && (
+                <nav aria-label="Series">
+                  <ScrollRow className="mt-2" activeKey={series || "all"} hideControls>
+                    {[{ slug: null, name: "All series" }, ...seriesChips].map((s) => (
+                      <Link key={s.slug || "all"} to={s.slug ? `?series=${s.slug}` : "?"} replace aria-current={series === s.slug ? "true" : undefined}
+                        className={`shop-category-pill gl-press flex min-h-11 shrink-0 items-center justify-center px-3 py-2 text-center text-[13px] font-medium leading-tight whitespace-nowrap border ${series === s.slug ? "bg-ink text-white border-ink" : "bg-white border-hair hover:border-ink"}`}>{s.name}</Link>
+                    ))}
+                  </ScrollRow>
+                </nav>
+              )}
             </>
           )}
         </div>
@@ -118,7 +135,7 @@ const ProductVariantsPage = () => {
             <>
             {/* same density as the shop grid: 2 per row on phones, 4 on desktop */}
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 md:gap-4">
-              {variants.map((variant, index) => (
+              {shown.map((variant, index) => (
                 <RevealCard key={variant._id || variant.sku || index} index={index}>
                   <VariantCard
                     productId={product.productId}

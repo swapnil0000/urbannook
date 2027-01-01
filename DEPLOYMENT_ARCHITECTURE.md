@@ -229,7 +229,7 @@ There is **no server rendering at request time** and no extra process on the pro
    `/category/<slug>` covers the product categories and the collection pages the API builds from variants
    (`server/src/modules/catalog/category.util.js` → `buildCollections`, franchise table in `modules/catalog/series.util.js`):
    `anime-katana` and one page per series: the variant's **Series** field set in Admin (`variantDetails.series`),
-   else the franchise read from its name (`demon-slayer`, `one-piece`, `naruto`, … `video-game-swords`);
+   never guessed from its name (known slugs: `demon-slayer`, `one-piece`, `naruto`, … `video-game-swords`);
    under 3 items they render but are noindex and stay out of the sitemap. Sub-category pages
    `/category/<cat>/<sub>` (only for categories with Admin → Categories → *Show subcategories on the website*
    on; `GET /categories` lists them under `subcategories`) are prerendered and listed the same way (3+ items).
@@ -514,6 +514,11 @@ admin rights for 1–2 people only.
   (`shared/middleware/publicCache.middleware.js`). Offers, coupons, campaigns, signed-in data and errors are
   not publicly cached.
 - **Compression.** The API compresses responses (`compression`); Cloudflare also compresses at the edge.
+
+**Payment links** (`/pay/<code>`, collection `paymentrequests`): public routes `GET /api/v2/pay/:code` and
+`POST /api/v2/pay/:code/quote`, `POST /api/v2/pay/:code/checkout`, and `/pay/` in the Worker's `APP_ROUTES`. Ships as two PRs as above:
+server first, then the website with the Worker (**until the Worker knows `/pay/`, a link opened directly answers 404**, as happened to `/offers`; every route in `AppRoutes.jsx` must match `APP_ROUTES`, checked by `client/src/store/__tests__/workerRoutes.test.js`; do not send links before `curl -I https://www.urbannook.in/pay/test` says 200), then the admin panel, then the app. The page and `quote` answers list the offers on the cart
+(`offers`, `gifts`) and the ones still to get with the products that complete them (`nextOffers`, `payment/paymentRequest.nextOffers.js`), and the public coupons for it (`coupons`, `payment/paymentRequest.coupons.js`).
 
 ## 9. Rollout status
 
