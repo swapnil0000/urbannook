@@ -38,9 +38,9 @@ const NewYearOffers = () => {
     <section className="ny-night relative overflow-hidden" aria-label="New Year sale offers">
       {STARS.map(([left, top, delay]) => <span key={left} className="ny-star" style={{ left, top, animationDelay: delay }} aria-hidden="true" />)}
       <div className="relative mx-auto max-w-[1280px] px-5 py-9 md:py-12">
-        <p className="text-center font-archivo text-[11px] font-extrabold uppercase tracking-[0.3em] text-star">30 Dec – 1 Jan</p>
+        <p className="text-center font-archivo text-[11px] font-extrabold uppercase tracking-[0.3em] text-star">Back by popular demand · Till 4 Jan</p>
         <h2 className="ny-gold-text mt-1 text-center font-archivo text-[30px] font-black uppercase leading-none tracking-tight md:text-[44px]">New Year Sale</h2>
-        <p className="mx-auto mt-2 max-w-[520px] text-center text-[13.5px] leading-relaxed text-paper/75">Start the year with free stands, free posters and free delivery. Offers apply on their own in your cart.</p>
+        <p className="mx-auto mt-2 max-w-[520px] text-center text-[13.5px] leading-relaxed text-paper/75">You asked, we brought it back: free stands, free posters and big combo savings. Offers apply on their own in your cart.</p>
         <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {OFFERS.map((o, i) => <Card key={o.title} o={o} i={i} />)}
         </div>

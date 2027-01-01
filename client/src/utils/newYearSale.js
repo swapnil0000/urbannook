@@ -4,7 +4,10 @@ import { useSyncExternalStore } from 'react';
 // disappear by themselves after the end - nothing to switch off. The offers themselves live in the admin
 // (Promotions); this is only the look.
 export const NEW_YEAR_START_MS = Date.parse('2026-12-30T00:00:00+05:30');
-export const NEW_YEAR_END_MS = Date.parse('2027-01-01T23:59:59+05:30');
+// Brought back on 2 Jan 2027 after the first run ended on 1 Jan: now runs to 4 Jan 2027 23:59 IST.
+export const NEW_YEAR_END_MS = Date.parse('2027-01-04T23:59:59+05:30');
+// From this moment the bar says "back by popular demand" (the sale ended once and returned).
+export const NEW_YEAR_BACK_FROM_MS = Date.parse('2027-01-02T00:00:00+05:30');
 
 // ONE clock for the whole page (a product list has dozens of cards, each must not run its own timer).
 // It ticks every second only while something is subscribed.

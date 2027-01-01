@@ -62,7 +62,7 @@ const PdpOfferSlider = ({ productId, className = '' }) => {
     <div className={`mt-3 overflow-hidden rounded-2xl border border-brand/20 bg-white shadow-[0_6px_18px_rgba(143,27,39,0.14)] ${className}`} aria-label="Live offers"
       onPointerEnter={hold(true)} onPointerLeave={hold(false)} onTouchStart={hold(true)} onTouchEnd={() => setTimeout(hold(false), 4000)}>
       <div className="flex items-center justify-between gap-2 bg-gradient-to-r from-brand to-[#8f1b27] px-3 py-2">
-        <span className="flex items-center gap-2 whitespace-nowrap font-archivo text-[12px] font-extrabold uppercase leading-none tracking-[0.1em] text-white"><span className="text-star">✦</span>New Year Sale</span>
+        <span className="flex items-center gap-2 whitespace-nowrap font-archivo text-[12px] font-extrabold uppercase leading-none tracking-[0.1em] text-white"><span className="text-star">✦</span>New Year Sale is back</span>
         <Countdown />
       </div>
       <div ref={track} onScroll={onScroll} className="flex snap-x snap-mandatory overflow-x-auto scrollbar-hide">

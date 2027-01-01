@@ -726,6 +726,16 @@ const ProductDetailPage = () => {
   const handleRemoveReviewImage = (idx) => { setReviewImages((p) => p.filter((_, i) => i !== idx)); setReviewImagePreviews((p) => p.filter((_, i) => i !== idx)); };
 
   if (isLoading && !previewDraft) return <div className="min-h-[70vh] grid place-items-center bg-paper"><div className="w-12 h-12 border-2 border-brand border-t-transparent rounded-full animate-spin" /></div>;
+  // A passing API error (network, 5xx, timeout) is not a missing product: no
+  // noindex and no 404, or Google drops a live product page while it renders.
+  // 503 tells crawlers to come back. Only a real 404 / empty answer is "not found".
+  if (error && !previewDraft && error.status !== 404) return (
+    <div className="min-h-[70vh] grid place-items-center bg-paper font-inter text-center px-5">
+      <SEOHead title="Unable to load" />
+      <SsrStatus code={503} />
+      <div><h1 className="text-2xl font-extrabold">Unable to load this product</h1><button onClick={() => window.location.reload()} className="gl-press mt-5 bg-brand text-white font-bold px-7 py-3 rounded-xl hover:bg-brandHi">Retry</button></div>
+    </div>
+  );
   if ((error && !previewDraft) || !product) return (
     <div className="min-h-[70vh] grid place-items-center bg-paper font-inter text-center px-5">
       <SEOHead title="Product not found" noIndex />

@@ -5,9 +5,11 @@ import { addItem } from "../../store/slices/cartSlice";
 import { useAddToCartMutation } from "../../store/api/userApi";
 import { trackAddToCart } from "../../utils/analytics";
 import { ChristmasOfferBox, OfferCard } from "../festive/christmas/ChristmasOffers";
+import { shortOptionLabels } from "../../utils/optionLabels";
 import { useChristmasOffers } from "../festive/christmas/useChristmasOffers";
 
 const inr = (n) => `₹${Math.round(Number(n) || 0).toLocaleString("en-IN")}`;
+
 
 /**
  * "Your cart qualifies - add the discounted item": a matched offer whose discounted product (e.g. the
@@ -54,6 +56,7 @@ export const PendingRewardRow = ({ promo, defaultOpen = true }) => {
   };
 
   const label = (c) => c.variantName || c.productName;
+  const shortLabels = shortOptionLabels(cards.map(label));
   const price = (c) => (c.offerPrice != null
     ? <><span className="font-extrabold text-brand">{c.offerPrice === 0 ? "FREE" : inr(c.offerPrice)}</span>{c.offerPrice < c.price && <span className="ml-1.5 text-muted line-through">{inr(c.price)}</span>}</>
     : promo.subtitle);
@@ -71,7 +74,7 @@ export const PendingRewardRow = ({ promo, defaultOpen = true }) => {
         <div className="xmo-row" role="radiogroup" aria-label="Pick one">
           {cards.map((c, i) => (
             <div key={c.sku || c.productId || i} className="xmo-cell">
-              <OfferCard title={label(c)} image={c.image} on={c === card} onClick={() => setPick(i)} />
+              <OfferCard title={shortLabels[i]} image={c.image} on={c === card} onClick={() => setPick(i)} />
               {!onePrice && <span className="xmo-price">{c.offerPrice === 0 ? "FREE" : c.offerPrice != null ? inr(c.offerPrice) : ""}</span>}
             </div>
           ))}
@@ -126,13 +129,13 @@ export const PendingRewardRow = ({ promo, defaultOpen = true }) => {
                   role="radio"
                   aria-checked={on}
                   onClick={() => setPick(i)}
-                  className={`relative w-[68px] shrink-0 text-left ${on ? "" : "opacity-80 hover:opacity-100"}`}
+                  className={`relative w-[84px] shrink-0 text-left ${on ? "" : "opacity-80 hover:opacity-100"}`}
                 >
                   <span className={`block aspect-square overflow-hidden rounded-md bg-surface ${on ? "ring-2 ring-brand ring-offset-1" : "border border-hair"}`}>
                     {c.image && <img src={c.image} alt="" loading="lazy" className="h-full w-full object-cover" />}
                   </span>
                   {on && <span className="absolute right-1 top-1 grid h-4 w-4 place-items-center rounded-full bg-brand text-[9px] font-bold text-white" aria-hidden="true">✓</span>}
-                  <span className={`mt-1 block line-clamp-2 text-[10.5px] leading-tight ${on ? "font-bold" : "text-muted"}`}>{label(c)}</span>
+                  <span className={`mt-1 block text-[11px] leading-tight ${on ? "font-bold" : "text-muted"}`} title={label(c)}>{shortLabels[i]}</span>
                   {!onePrice && <span className="block text-[10.5px]">{price(c)}</span>}
                 </button>
               );
