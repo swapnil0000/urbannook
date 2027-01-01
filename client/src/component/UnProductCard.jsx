@@ -4,7 +4,7 @@ import ShopProductCard from './ShopProductCard';
 
 // Used by Shop All, category/collection pages, PDP recommendations and blog
 // product links. Each caller keeps its existing href and analytics context.
-const UnProductCard = ({ p, index = 0, listId = 'grid', listName = 'Grid', placement, href, showStock = false, outOfStock = false, compact = false }) => {
+const UnProductCard = ({ p, index = 0, listId = 'grid', listName = 'Grid', placement, href, showStock = false, outOfStock = false, compact = false, priority = false }) => {
   const variant = firstVariant(p);
   const track = () => trackSelectItem?.({
     itemId: p.productId,
@@ -28,6 +28,7 @@ const UnProductCard = ({ p, index = 0, listId = 'grid', listName = 'Grid', place
     showStock={showStock}
     outOfStock={outOfStock}
     compact={compact}
+    priority={priority}
   />;
 };
 

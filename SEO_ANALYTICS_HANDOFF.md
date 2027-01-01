@@ -639,3 +639,12 @@ The support number (+91 91240 81005) is not reachable right now, so it is no lon
 - Original note: `/gurgaon` was not in `STATIC_PAGES` in `client/scripts/ssg.mjs`, so it is neither prerendered nor in `sitemap.xml`. Add `['/gurgaon', 0.7]` (the page already works as a client-rendered route, but crawlers and link previews do better with the prerendered HTML).
 - After the event (1 Jan 2027): keep the page (the countdown switches to "wrapped up" by itself) or 301 it to `/products`; the `Event` JSON-LD should be removed or updated when the next date is known.
 - Starting prices in the "loot table" are written in the page file (as of 27 Dec 2026); update them if prices change.
+
+## 2027-01-01 - Product page errors, order pages, image alt text, first-card images (storefront)
+
+- **Product page on an API error:** only a real missing product (API 404, or an empty answer) shows "Product not found" with `noindex` and HTTP 404. A passing API error (network, 5xx, timeout) now shows "Unable to load this product" with a Retry button, **no** `noindex`, and HTTP **503** from the renderer, so Google retries instead of dropping a live product (same rule as blog posts since Dec 2026). `client/src/pages/shop/ProductDetailPage.jsx`.
+- **`/orders/<id>`** is now in the Worker's `APP_ROUTES` (`infra/cloudflare/urbannook-s3-proxy-prod.js`): it gets the SPA shell with HTTP 200 instead of the rendered 404 page and a "Page not found" flash. The page stays `noindex` (account page).
+- **Product gallery thumbnails** now carry the same alt text as the main photos ("<product or variant> - photo N") instead of an empty alt (`client/src/component/ImageCarousel.jsx`).
+- **First product cards load first:** the first 2 cards on category pages, the Shop All grid and the first Shop All row on phones use `loading="eager"` + `fetchpriority="high"` (they are usually the LCP image); the rest stay lazy.
+- **Google sign-in script loaded once:** `client/index.html` no longer injects `accounts.google.com/gsi/client` on window load; `GoogleOAuthProvider` (`@react-oauth/google`) already loads it, so it was downloaded and run twice. One Tap is unchanged.
+- **Not changed, for the SEO owner:** `/products/<id>` is the variant chooser (shop grid, nav menu, "View all"), canonical to `/product/<id>`. Google indexes it separately anyway (seen for the cigarette lamp). A 301 to `/product/<id>` would remove that page for shoppers, so it needs a product decision first.

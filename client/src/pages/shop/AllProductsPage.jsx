@@ -138,6 +138,8 @@ const AllProductsPage = () => {
   const chip = (c) => `shop-category-pill gl-press flex min-h-10 shrink-0 items-center justify-center px-3 py-2 text-center text-[13px] font-medium leading-tight whitespace-nowrap transition-colors ${activeCat === c ? 'bg-brand text-white' : 'bg-white border border-hair hover:border-ink'}`;
 
 
+  // First row on phones (row mode): its first two cards are above the fold.
+  const firstRowId = groups[0]?.rows?.[0]?.id;
   const row = ({ id, title, more, items }, H = 'h2') => (
     <section key={id} aria-label={title}>
       {/* header: title left, "View more" on the same line at the right */}
@@ -152,7 +154,7 @@ const AllProductsPage = () => {
       <div data-row-scroll className="-mx-2 grid grid-flow-col auto-cols-[calc(50%-5px)] gap-2.5 overflow-x-auto gl-hscroll snap-x snap-mandatory">
         {items.map(({ key, p, href, soldOut }, i) => (
           <div key={key} className="min-w-0 snap-start">
-            <UnProductCard p={p} href={href} index={i} listId="all_products" listName="All Products" compact outOfStock={soldOut} />
+            <UnProductCard p={p} href={href} index={i} listId="all_products" listName="All Products" compact outOfStock={soldOut} priority={id === firstRowId && i < 2} />
           </div>
         ))}
       </div>
@@ -245,7 +247,7 @@ const AllProductsPage = () => {
           <div className={`${rowMode ? 'hidden md:grid' : 'grid'} grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2.5 md:gap-4`}>
             {displayProducts.map(({ key, p, href, soldOut }, i) => (
               <RevealCard key={key} index={i}>
-              <UnProductCard p={p} href={href} index={i} listId="all_products" listName="All Products" showStock outOfStock={soldOut} />
+              <UnProductCard p={p} href={href} index={i} listId="all_products" listName="All Products" showStock outOfStock={soldOut} priority={i < 2} />
               </RevealCard>
             ))}
           </div>

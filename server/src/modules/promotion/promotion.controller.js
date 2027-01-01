@@ -843,7 +843,11 @@ function buildComboBuilder(promos, productMap, shortNameOf, hiddenRewardLabel) {
     const rw = (promo.rewards || [])[0] || {};
     const tp = rw.targetProductId ? productMap.get(String(rw.targetProductId)) : null;
     const tv = tp?.variantDetails?.find((v) => v.sku === rw.targetVariantSku) || tp?.variantDetails?.[0];
-    const tImage = tv?.variantImage?.[0] || tp?.productImg || null;
+    // reward with no fixed variant on a product that has several prices (Kunai 15 cm Rs 249 / 22 cm Rs 549): the card
+    // must not show the FIRST variant (always the small one). Use the product photo and no single "worth".
+    const anySize = Boolean(tp) && !rw.targetVariantSku
+      && new Set((tp.variantDetails || []).map((v) => Number(v.variantPrice))).size > 1;
+    const tImage = (anySize ? tp?.productImg : null) || tv?.variantImage?.[0] || tp?.productImg || null;
     const strip = (t) => String(t || "").replace(/\s*[—-]\s*FREE\s*$/i, "").trim();
     // What the customer unlocks, straight from the promotion's own reward:
     // `badge` is the real badge text ("FREE", "₹79 OFF", "5% OFF"), `image` the reward product.
@@ -851,7 +855,7 @@ function buildComboBuilder(promos, productMap, shortNameOf, hiddenRewardLabel) {
     if (rw.type === "free_product" && rw.targetProductId) {
       reward = hiddenRewardLabel
         ? { kind: "free", name: "Mystery Gift", worth: hiddenRewardLabel, image: null, badge: "FREE" }
-        : { kind: "free", name: strip(rw.label) || tp?.productName || "Free gift", worth: tv?.variantPrice != null ? Number(tv.variantPrice) : null, image: tImage, badge: "FREE" };
+        : { kind: "free", name: strip(rw.label) || tp?.productName || "Free gift", worth: !anySize && tv?.variantPrice != null ? Number(tv.variantPrice) : null, image: tImage, badge: "FREE" };
     } else if (rw.type === "free_shipping") {
       reward = { kind: "shipping", name: rw.label || "Free shipping", worth: null, image: null, badge: "FREE" };
     } else if (rw.type === "cheapest_item_free") {

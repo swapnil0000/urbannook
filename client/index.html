@@ -190,15 +190,9 @@
 <body>
   <div id="root"></div>
   <script type="module" src="/src/main.jsx"></script>
-  
-  <script>
-    window.addEventListener('load', function() {
-      var script = document.createElement('script');
-      script.src = 'https://accounts.google.com/gsi/client';
-      script.async = true;
-      document.body.appendChild(script);
-    });
-  </script>
+  <!-- Google Identity Services (accounts.google.com/gsi/client) is loaded once by
+       GoogleOAuthProvider (@react-oauth/google, main.jsx). A second copy used to be
+       injected here on window load: it downloaded and ran GSI twice on every page. -->
 </body>
 
 </html>
