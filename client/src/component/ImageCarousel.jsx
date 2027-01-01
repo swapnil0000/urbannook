@@ -282,7 +282,7 @@ export default function ImageCarousel({
                   aria-current={i === index ? 'true' : undefined}
                   className={`pdp-gallery-thumb relative aspect-square w-full shrink-0 overflow-hidden border bg-surface transition-colors ${i === index ? 'border-ink' : 'border-hair opacity-70 hover:opacity-100 hover:border-ink'}`}
                 >
-                  <img src={isVideoSrc(src) ? poster : src} alt="" loading="lazy" decoding="async" draggable={false} className="absolute inset-0 h-full w-full object-cover" onError={onImgErr} />
+                  <img src={isVideoSrc(src) ? poster : src} alt={typeof alt === 'function' ? alt(i) : (alt || '')} loading="lazy" decoding="async" draggable={false} className="absolute inset-0 h-full w-full object-cover" onError={onImgErr} />
                   {isVideoSrc(src) && <span aria-hidden="true" className="absolute inset-0 grid place-items-center bg-ink/25"><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z" /></svg></span>}
                 </button>
               ))}

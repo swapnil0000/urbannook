@@ -259,6 +259,7 @@ const CategoryPage = () => {
                 listName={`Category: ${name}`}
                 showStock
                 outOfStock={soldOut}
+                priority={i < 2}
               />
             </RevealCard>
           ))}

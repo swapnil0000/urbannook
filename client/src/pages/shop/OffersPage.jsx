@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import SEOHead from '../../component/SEOHead';
 import { OfferCard } from '../../component/ComboOfferSection';
+import FreeGiftOffers from '../../component/offers/FreeGiftOffers';
+import { useFreeGiftCards } from '../../hooks/useFreeGiftCards';
 import CouponOffersSection from '../../component/offers/CouponOffersSection';
 import FestiveCountdown from '../../component/festive/FestiveCountdown';
 import SantaGreeting from '../../component/festive/christmas/SantaGreeting';
@@ -59,6 +61,7 @@ const OffersPage = () => {
   const { data, isLoading } = useGetHomeComboOffersQuery(undefined, { refetchOnMountOrArgChange: true });
   const { active, can, copy } = useSiteCampaign();
   const [group, setGroup] = useState('all'); // product family filter
+  const gifts = useFreeGiftCards(); // free pick-one gifts (poster size) the cart has unlocked
 
   useEffect(() => { window.scrollTo(0, 0); }, []);
   // Every offer here ends at checkout: fetch that page's code while the
@@ -70,7 +73,9 @@ const OffersPage = () => {
 
   const all = useMemo(() => (data?.data?.combos || []).map((c) => ({ c, groups: groupsOf(c), group: groupsOf(c)[0], qty: triggerCount(c) })), [data]);
   // chips only for families that really have a live offer; fixed, easy-to-scan order
-  const groups = GROUPS.filter((g) => all.some((o) => o.groups.includes(g.key)));
+  const groups = GROUPS.filter((g) => all.some((o) => o.groups.includes(g.key)) || (g.key === 'posters' && gifts.length > 0));
+  const countOf = (k) => all.filter((o) => o.groups.includes(k)).length + (k === 'posters' ? gifts.length : 0);
+  const showGifts = gifts.length > 0 && (group === 'all' || group === 'posters');
   const shown = all.filter((o) => group === 'all' || o.group === group)
     .sort((a, b) => GROUPS.findIndex((g) => g.key === a.group) - GROUPS.findIndex((g) => g.key === b.group) || a.qty - b.qty);
 
@@ -107,8 +112,8 @@ const OffersPage = () => {
         {/* optional filter: tap a family to see only its offers (the number is how many are live) */}
         {!isLoading && groups.length > 1 && (
           <div className="mb-4 flex gap-2 overflow-x-auto pb-0.5 scrollbar-hide" role="group" aria-label="Filter offers">
-            <Chip on={group === 'all'} onClick={() => setGroup('all')}>All offers · {all.length}</Chip>
-            {groups.map((g) => <Chip key={g.key} on={group === g.key} onClick={() => setGroup(g.key)}>{g.label} · {all.filter((o) => o.groups.includes(g.key)).length}</Chip>)}
+            <Chip on={group === 'all'} onClick={() => setGroup('all')}>All offers · {all.length + gifts.length}</Chip>
+            {groups.map((g) => <Chip key={g.key} on={group === g.key} onClick={() => setGroup(g.key)}>{g.label} · {countOf(g.key)}</Chip>)}
           </div>
         )}
 
@@ -121,13 +126,14 @@ const OffersPage = () => {
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{[...Array(6)].map((_, i) => <div key={i} className="h-[132px] animate-pulse bg-black/5 motion-reduce:animate-none" />)}</div>
           </div>
-        ) : all.length === 0 ? (
+        ) : all.length === 0 && !gifts.length ? (
           <div className="bg-white py-16 text-center shadow-sm">
             <p className="text-lg font-extrabold">No combo offers right now</p>
             <p className="mt-1 text-sm text-ink/60">Coupons above still apply at checkout.</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {showGifts && <FreeGiftOffers gifts={gifts} />}
             {shown.map(({ c }) => (
               <OfferCard key={c.id} variant="row" combo={c} festive={festive} priceLabel={copy.priceLabel} onAdded={goCheckout} />
             ))}
