@@ -1,11 +1,17 @@
 import env from "../config/envConfigSetup.js";
 
+// An entry read in the last 20% of its life is refreshed in the background, so a
+// busy key never makes a shopper wait for the database. Nothing older than the
+// TTL is ever served.
+const REFRESH_AT = 0.8;
+
 class CacheManager {
   constructor(ttl = 600, maxMemoryMB = 4) {
     this.cache = new Map();
     this.ttl = ttl * 1000;
     this.maxMemoryBytes = maxMemoryMB * 1024 * 1024;
     this.currentMemoryUsage = 0;
+    this.inFlight = new Map();
     this.isDev = env.NODE_ENV !== "production";
   }
 
@@ -15,6 +21,22 @@ class CacheManager {
 
   generateKey(key) {
     return JSON.stringify(key);
+  }
+
+  // Concurrent misses on one key share one fetch. A result that was being read
+  // when clear() ran is returned but not stored: it may predate the change.
+  load(key, fetcher) {
+    const cacheKey = this.generateKey(key);
+    const running = this.inFlight.get(cacheKey);
+    if (running) return running;
+    const run = Promise.resolve().then(fetcher).then((data) => {
+      if (this.inFlight.get(cacheKey) === run) this.set(key, data);
+      return data;
+    }).finally(() => {
+      if (this.inFlight.get(cacheKey) === run) this.inFlight.delete(cacheKey);
+    });
+    this.inFlight.set(cacheKey, run);
+    return run;
   }
 
   async handle(key, fetcher) {
@@ -31,13 +53,16 @@ class CacheManager {
       this.cache.delete(cacheKey);
       this.cache.set(cacheKey, { data, expiresAt, size });
 
+      if (Date.now() > expiresAt - this.ttl * (1 - REFRESH_AT)) {
+        this.load(key, fetcher).catch((err) => console.error("[WARN] Cache refresh failed:", err.message));
+      }
+
       if (this.isDev) console.timeEnd(label);
       return data;
     }
 
     if (this.isDev) console.log("--- 🐢 MISS: Fetching from DB ---");
-    const freshData = await fetcher();
-    this.set(key, freshData);
+    const freshData = await this.load(key, fetcher);
 
     if (this.isDev) console.timeEnd(label);
     return freshData;
@@ -84,6 +109,7 @@ class CacheManager {
   clear() {
     if (this.isDev) console.log("--- 🔥 Manual Cache Flush ---");
     this.cache.clear();
+    this.inFlight.clear();
     this.currentMemoryUsage = 0;
   }
   

@@ -15,6 +15,13 @@ import { LIST_SELECT, FULL_SELECT } from "./productListFields.util.js";
 
 const PRODUCT_FIELDS = "-_id -createdAt -updatedAt -__v";
 
+// Display reads go to a secondary when there is one: on 2 Jan 2027 the primary
+// sent ~85 KB/s (the 254 KB catalog took ~2.8 s, a secondary 0.05 s). The data is
+// cached 10 min anyway, so replica lag does not matter here (after a sale the payment
+// code clears the cache twice for it). Never use this for cart, checkout, stock or
+// payments: those must read the primary.
+const DISPLAY_READ = "secondaryPreferred";
+
 /**
  * Paginated product grid. Params: page, perPage, search, category,
  * subCategory, status, featured (boolean), full (boolean: never slim).
@@ -64,8 +71,9 @@ export const listProducts = ({
         .sort(sort)
         // createdAt stays in: the "New arrivals" sort reads it. Page-only fields: see productListFields.util.js.
         .select(slimList ? LIST_SELECT : FULL_SELECT)
+        .read(DISPLAY_READ)
         .lean(),
-      Product.countDocuments(query),
+      Product.countDocuments(query).read(DISPLAY_READ),
     ]);
     // Real units sold per product/variant power "Most bought" (all time),
     // "Trending" (30 days), and the 7-day product-card sales badge.
@@ -89,6 +97,7 @@ export const getProductDetails = (productId) =>
   apiCache.handle({ route: "products:detail", productId }, async () => {
     const productDetails = await Product.findOne({ productId, isPublished: true })
       .select(PRODUCT_FIELDS)
+      .read(DISPLAY_READ)
       .lean();
 
     if (!productDetails) {
@@ -104,6 +113,7 @@ export const getProductDetails = (productId) =>
     if (recIds.length) {
       const recs = await Product.find({ productId: { $in: recIds }, isPublished: true })
         .select(PRODUCT_FIELDS)
+        .read(DISPLAY_READ)
         .lean();
       const byId = new Map(recs.map((p) => [String(p.productId), p]));
       recommendedProductsDetails = recIds.map((id) => byId.get(id)).filter(Boolean);
@@ -120,6 +130,7 @@ export const getProductDetails = (productId) =>
     if (comboIds.length) {
       const combos = await Product.find({ productId: { $in: comboIds }, isPublished: true })
         .select(PRODUCT_FIELDS)
+        .read(DISPLAY_READ)
         .lean();
       const comboById = new Map(combos.map((p) => [String(p.productId), p]));
       comboProductsDetails = comboIds.map((id) => comboById.get(id)).filter(Boolean);
@@ -138,7 +149,7 @@ export const getProductDetails = (productId) =>
       const peers = await Product.find(
         { isPublished: true, "variantDetails.variantGroup": { $in: groups } },
         { _id: 0, productId: 1, variantDetails: 1 },
-      ).lean();
+      ).read(DISPLAY_READ).lean();
       const byGroup = new Map();
       for (const p of peers) {
         for (const pv of p.variantDetails || []) {
@@ -192,8 +203,9 @@ export const loadCatalog = () =>
       Product.find({ isPublished: true, isAddon: { $ne: true } })
         .sort({ priority: -1, createdAt: -1 })
         .select(PRODUCT_FIELDS)
+        .read(DISPLAY_READ)
         .lean(),
-      Category.find({}).select("-_id name slug categoryId image displayOrder isActive showSubcategories subcategories.name subcategories.slug subcategories.displayOrder subcategories.previousUrlSlugs").lean(),
+      Category.find({}).select("-_id name slug categoryId image displayOrder isActive showSubcategories subcategories.name subcategories.slug subcategories.displayOrder subcategories.previousUrlSlugs").read(DISPLAY_READ).lean(),
     ]);
     const sales = await recentSalesByProduct(catalogProducts.map((p) => p.productId));
     const products = withRecentSales(catalogProducts, sales);
