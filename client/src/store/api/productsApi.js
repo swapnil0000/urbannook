@@ -162,7 +162,7 @@ export const productsApi = apiSlice.injectEndpoints({
 
     // One category page: name, indexable flag, products
     getCategoryBySlug: builder.query({
-      query: (slug) => `category/${encodeURIComponent(slug)}`,
+      query: (slug) => `${getApiV2Url()}/categories/${encodeURIComponent(slug)}`,
       providesTags: (result, error, slug) => [{ type: 'Category', id: slug }],
     }),
     
@@ -183,6 +183,7 @@ export const productsApi = apiSlice.injectEndpoints({
 });
 
 export const {
+  usePrefetch,
   useGetProductsQuery,
   useGetProductByIdQuery,
   useGetProductsByCategoryQuery,

@@ -27,7 +27,7 @@ The PDP places compact 22px wishlist and share visuals over the gallery with 28Ã
 
 The PDP type picker displays compact LED/Non-LED labels without visible stock text; unavailable types remain disabled and stock handling on the destination product is unchanged. The design selector uses compact content-width buttons and exposes scroll arrows on mobile and desktop when more designs lie offscreen. This is client presentation only, with no cache, API, or SEO change.
 
-Ordinary Shop All, category/collection, variant-list, related-product, blog-product, and homepage product cards share `ShopProductCard` presentation: a fixed square image frame with ratio-aware fit, title, selling price, and applicable MRP/discount. Portrait and square studio photos fill the frame; wide images stay contained so long products keep both ends visible. Image fit is chosen from the already-loaded image's intrinsic dimensions with no extra request or React render. Listing badges, wishlist controls and offer copy are absent from these cards; Shop All, category and variant-list cards show a compact stock pill in the title/details area, never over the image; the PDP wishlist, promotions, and stock restrictions remain. Listing pages use compact spacing and a single horizontally scrollable category row without arrows. Since card offer badges were removed, Shop All/category and variant-list views no longer fetch promotion data solely for card decoration; product, category, filters, sort, URLs, analytics and SEO data are unchanged. The floating Help button is hidden on listing pages where it covered product photos; footer support links remain available. No new endpoint, cache tier, TTL, secret, or deploy rule is introduced.
+Ordinary Shop All, category/collection, variant-list, related-product, blog-product, and homepage product cards share `ShopProductCard` presentation: a fixed square image frame with ratio-aware fit, title, selling price, and applicable MRP/discount. Portrait and square studio photos fill the frame; wide images stay contained so long products keep both ends visible. Image fit is chosen from the already-loaded image's intrinsic dimensions with no extra request or React render. Listing badges, wishlist controls and offer copy are absent from these cards; Shop All, category and variant-list cards show a compact stock pill in the title/details area, never over the image; the PDP wishlist, promotions, and stock restrictions remain. Listing pages use compact spacing and one wrapped *Category | Type | Series* switch (`ShopBrowse.jsx`). Since card offer badges were removed, Shop All/category and variant-list views no longer fetch promotion data solely for card decoration; product, category, filters, sort, URLs, analytics and SEO data are unchanged. The floating Help button is hidden on listing pages where it covered product photos; footer support links remain available. No new endpoint, cache tier, TTL, secret, or deploy rule is introduced.
 The shared header uses its compact navigation below 1024px to prevent tablet-width overflow; its routes and menu content are unchanged.
 Category and variant listing headings no longer show a visible design-count line; Shop All also omits its visible subtitle. Category controls and listing filter chips use the same restrained 4px corners and Inter type as the PDP. Category item counts remain in the existing data, filters and SEO copy. The visible Shop All subtitle is absent from prerendered HTML; its SEO metadata remains unchanged.
 
@@ -513,6 +513,15 @@ admin rights for 1â€“2 people only.
 - **Browser caching.** Public v2 reads send `Cache-Control: public, max-age=60, stale-while-revalidate=600`
   (`shared/middleware/publicCache.middleware.js`). Offers, coupons, campaigns, signed-in data and errors are
   not publicly cached.
+- **Catalog speed** (measured 2 Jan 2027). A cached answer takes 0.03-0.06 s; a cache miss took ~2.3 s, because
+  the database primary sent ~85 KB/s (254 KB of products: ~2.8 s; 0.05 s from a secondary). So: product list,
+  product page, categories and sales counts are read with `secondaryPreferred` (`modules/catalog/catalog.service.js`,
+  display only, never cart / checkout / stock); `apiCache` refreshes a key in the background in the last 20% of its
+  10 min and lets simultaneous misses share one read. **Cause:** the cluster is Atlas M0 (free), which slows the network after
+  10 GB in 7 days; the primary sends ~28 GB. Admin and checkout still read the primary, so only a bigger plan or
+  fewer reads fixes those.
+- **Preflights.** `Access-Control-Max-Age` is 2 h, and the website sends public reads without its own headers
+  (`PUBLIC_READS` in `client/src/store/api/apiSlice.js`), so the browser sends no OPTIONS request before them.
 - **Compression.** The API compresses responses (`compression`); Cloudflare also compresses at the edge.
 
 **Payment links** (`/pay/<code>`, collection `paymentrequests`): public routes `GET /api/v2/pay/:code` and

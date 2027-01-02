@@ -52,10 +52,18 @@ export const clearCsrfToken = () => {
  */
 export const getCsrfToken = () => csrfToken;
 
+// Public reads: the same answer for everyone. Sent without our own headers, so the
+// browser skips the OPTIONS request that would otherwise go before each of them.
+const PUBLIC_READS = new Set([
+  'getProducts', 'getProductById', 'getFeaturedProducts', 'getCategories', 'getCategoryBySlug',
+  'getTopSearchTerms', 'getHeroBanner', 'getSeoData', 'getBlogPosts', 'getBlogPost',
+]);
+
 const baseQuery = fetchBaseQuery({
   baseUrl: getApiUrl(),
   credentials: 'include', // Send cookies with requests (httpOnly cookies go automatically)
-  prepareHeaders: (headers, { getState }) => {
+  prepareHeaders: (headers, { getState, endpoint }) => {
+    if (PUBLIC_READS.has(endpoint)) return headers;
     // Get token from Redux state (sourced from localStorage)
     const token = getState().auth.token;
     

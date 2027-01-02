@@ -38,7 +38,7 @@ export const recentSalesByProduct = async (productIds = [], now = new Date()) =>
         last7Days: { $sum: { $cond: [{ $gte: ["$createdAt", since7Days] }, "$items.productSnapshot.quantity", 0] } },
       },
     },
-  ]);
+  ]).read("secondaryPreferred"); // display only, cached 10 min (see catalog.service.js)
   const out = new Map();
   for (const { _id, all, recent, last7Days } of rows) {
     if (!out.has(_id.productId)) out.set(_id.productId, { recent: 0, last7Days: 0, all: 0, byVariantSku: new Map(), byVariantName: new Map() });

@@ -263,6 +263,8 @@ const decrementStockForOrder = async (order) => {
   // the new stock (and any freshly out-of-stock variant) right away.
   if (anyChanged) {
     try { apiCache.clear(); } catch { /* best-effort */ }
+    // Again once the secondaries have the new stock: the catalog is read from them.
+    setTimeout(() => apiCache.clear(), 5000).unref();
   }
 };
 
