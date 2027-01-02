@@ -12,6 +12,7 @@
  */
 const KEYS = [
   "channel", "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content",
+  "campaign_id", "adset_id", "ad_id", "placement", // Meta Ads ids (stable when an ad is renamed)
   "gclid", "fbclid", "srsltid", "referrer", "landing_referrer", "landing_page", "at", "landed_at",
 ];
 const LONG = new Set(["gclid", "fbclid", "landing_referrer"]);

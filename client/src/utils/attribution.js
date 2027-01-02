@@ -72,6 +72,8 @@ export function classifyChannel({ utmSource, utmMedium, gclid, fbclid, srsltid, 
 }
 
 const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'];
+// Meta Ads URL parameters ({{campaign.id}} etc.): ids survive a campaign/ad rename, names do not.
+const AD_ID_KEYS = ['campaign_id', 'adset_id', 'ad_id', 'placement'];
 // Payment pages and couriers send people back to us; that return is not a new source.
 const NOT_A_SOURCE = /(^|\.)(razorpay\.com|rzp\.io|paytm\.com|phonepe\.com|cashfree\.com|payu\.in|shipmozo\.com)$/;
 export const MAX_TOUCHES = 10;
@@ -85,7 +87,7 @@ const SAME_VISIT_MS = 30 * 60 * 1000;
 export function visitTouch({ search = '', referrer = '', hostname = '', path = '/', now = Date.now() } = {}) {
   const p = new URLSearchParams(search);
   const touch = {};
-  UTM_KEYS.forEach((k) => {
+  [...UTM_KEYS, ...AD_ID_KEYS].forEach((k) => {
     const v = p.get(k);
     if (v) touch[k] = v.slice(0, 100);
   });

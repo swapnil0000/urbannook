@@ -258,7 +258,7 @@ export const OfferCard = ({ combo, festive, priceLabel, onAdded, variant = 'card
                   <div className="mt-2 flex items-center justify-between gap-1.5">
                     <p className="flex min-w-0 items-baseline gap-1.5 whitespace-nowrap">
                       <span className="text-[12.5px] font-medium text-sale">Reward</span>
-                      <span className="font-archivo text-[21px] font-bold leading-none text-sale">FREE</span>
+                      <span className="font-archivo text-[21px] font-bold leading-none text-sale">{combo.builder?.combos?.[0]?.reward?.badge || 'FREE'}</span>
                     </p>
                     {(savingsPill || combo.rewardValue) && (
                       <span className="un-r-save max-w-[50%] shrink-0 truncate bg-save px-2.5 py-1.5 text-[11.5px] font-semibold leading-none text-white">{savingsPill || `Worth ${inr(combo.rewardValue)}`}</span>

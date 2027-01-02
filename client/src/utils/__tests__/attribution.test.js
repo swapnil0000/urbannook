@@ -5,6 +5,14 @@ const at = (iso) => Date.parse(iso);
 const host = 'www.urbannook.in';
 
 describe('visitTouch: one arrival on the site', () => {
+  it('a Meta ad keeps its campaign / ad set / ad ids and placement next to the names', () => {
+    const t = visitTouch({
+      search: '?utm_source=meta&utm_medium=paid_social&utm_campaign=katana-scaling-winners&utm_term=adset-a&utm_content=katana-posters-price1599&campaign_id=120001&adset_id=120002&ad_id=120003&placement=Instagram_Reels&site_source=ig&fbclid=IwAR1',
+      path: '/', hostname: host, now: at('2026-12-04T10:00:00Z'),
+    });
+    expect(t).toMatchObject({ channel: 'meta_ads', utm_campaign: 'katana-scaling-winners', utm_content: 'katana-posters-price1599', campaign_id: '120001', adset_id: '120002', ad_id: '120003', placement: 'Instagram_Reels' });
+  });
+
   it('a Google search is google_organic, with the referrer host and landing page', () => {
     const t = visitTouch({ referrer: 'https://www.google.com/', hostname: host, path: '/blog/enma-zoro-sword-wano', now: at('2026-12-04T10:00:00Z') });
     expect(t).toMatchObject({ channel: 'google_organic', referrer: 'google.com', landing_page: '/blog/enma-zoro-sword-wano', at: '2026-12-04T10:00:00.000Z' });

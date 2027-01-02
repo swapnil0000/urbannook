@@ -2,6 +2,7 @@ import {
   razorpayCreateOrderService,
   razorpayFetchOrderService,
 } from "./rp.payement.service.js";
+import { fetchOrderWithAddress } from "./magicOrderFetch.js";
 import { ApiRes } from "../../shared/utils/index.js";
 import User from "../user/user.model.js";
 import Order from "../order/order.model.js";
@@ -379,7 +380,7 @@ const collectMetaTracking = (req) => ({
 // shopper had (it is needed for the delivery charge), so a pin-only order still has to get the address Razorpay collected.
 const hasStreetAddress = (a) => Boolean(a?.formattedAddress || a?.deliveryAddressFull || a?.addressLine || a?.addressLine1 || (a?.city && a?.state && a?.pinCode));
 
-const captureMagicAddressIfMissing = async (order, razorpayOrderId) => {
+const captureMagicAddressIfMissing = async (order, razorpayOrderId, { attempts = 1 } = {}) => {
   if (!order?.isMagicOrder) {
     console.log(`[MAGIC][address-capture] skip ${razorpayOrderId} — not a Magic order`);
     return false;
@@ -390,7 +391,7 @@ const captureMagicAddressIfMissing = async (order, razorpayOrderId) => {
   }
 
   console.log(`[MAGIC][address-capture] fetching Razorpay order ${razorpayOrderId} for customer_details`);
-  const rpOrder = await razorpayFetchOrderService(razorpayOrderId);
+  const rpOrder = await fetchOrderWithAddress(razorpayFetchOrderService, razorpayOrderId, { attempts });
   const magicAddress = toOrderDeliveryAddress(rpOrder?.customer_details);
   if (!magicAddress) {
     console.error(`[MAGIC][address-capture] no customer_details on ${razorpayOrderId} — order still has NO address`);
@@ -1447,7 +1448,10 @@ const fulfilCapturedPayment = async (order, payment) => {
     // PAID a second call (webhook + status poll) skips the fetch.
     const magicNeedsAddress = order.isMagicOrder && !hasStreetAddress(order.deliveryAddress);
     if (order.isMagicOrder && (magicNeedsAddress || UNPAID_STATUSES.includes(order.status))) {
-      const rpOrder = await razorpayFetchOrderService(razorpayOrderId);
+      // Needing the address: retry a few times (Razorpay may not have attached customer_details yet, or the fetch failed once).
+      const rpOrder = magicNeedsAddress
+        ? await fetchOrderWithAddress(razorpayFetchOrderService, razorpayOrderId, { attempts: 3 })
+        : await razorpayFetchOrderService(razorpayOrderId);
       const magicAddress = magicNeedsAddress ? toOrderDeliveryAddress(rpOrder?.customer_details) : null;
 
       if (magicAddress) {
@@ -2159,6 +2163,19 @@ const razorpayWebHookController = async (req, res) => {
       case "order.paid": {
         const orderEntity = payload.payload.order.entity;
         console.log("📦 Order Paid Event:", orderEntity.id);
+        // Second chance for a Magic order that was paid but still has no address (payment.captured fired before
+        // Razorpay had attached customer_details, or its fetch failed). Never fails the webhook.
+        try {
+          const order = await Order.findOne({ "payment.razorpayOrderId": orderEntity.id });
+          if (order?.isMagicOrder && !UNPAID_STATUSES.includes(order.status) && !hasStreetAddress(order.deliveryAddress)) {
+            if (await captureMagicAddressIfMissing(order, orderEntity.id, { attempts: 3 })) {
+              await order.save();
+              console.log(`[MAGIC][order.paid] address filled late for ${order.orderId}`);
+            }
+          }
+        } catch (err) {
+          console.error(`[MAGIC][order.paid] late address capture failed: ${err.message}`);
+        }
         break;
       }
 

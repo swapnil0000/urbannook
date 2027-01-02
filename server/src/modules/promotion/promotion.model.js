@@ -182,6 +182,9 @@ const promotionSchema = new mongoose.Schema(
     applyMode: { type: String, enum: ["auto", "manual"], default: "auto" },
     priority: { type: Number, default: 0 }, // conflict tie-break, higher wins
     promotionGroup: { type: String, default: "", trim: true }, // same-group = mutually exclusive with each other
+    // Promotions with the same non-empty exclusivePool share ONE pool of discounted units: e.g. "Buy 3 LEDs: desk stand FREE" and
+    // "Buy 3 LEDs: wall mount FREE" give one free stand between them, not two. Unlike promotionGroup both stay active (the shopper picks).
+    exclusivePool: { type: String, default: "", trim: true },
     maxPromotionsPerOrder: { type: Number, default: null },
     combinesWithCoupons: { type: Boolean, default: true },
 

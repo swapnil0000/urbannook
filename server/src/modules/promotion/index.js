@@ -21,3 +21,4 @@ export * from "./promotionEngine.util.js";
 export * from "./promotionPresentation.service.js";
 export * from "./promotionPricePreview.service.js";
 export { default as promotionUsageModel } from "./promotionUsage.model.js";
+export * from "./variantOffer.util.js";

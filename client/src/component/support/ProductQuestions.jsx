@@ -27,4 +27,22 @@ const ProductQuestions = ({ productName, variantName, url, className = '' }) => 
   );
 };
 
+/** Icon-only WhatsApp button for beside Add to Cart: same message and source as the "Questions?" line above. */
+export const WhatsAppEnquiryButton = ({ productName, variantName, url, className = '' }) => {
+  const subject = `${productName}${variantName && variantName !== productName ? ` (${variantName})` : ''}`;
+  const message = `Hi Urban Nook! I have a question about ${subject}:\n\n${url}`;
+  return (
+    <a
+      href={getSupportWhatsAppUrl(message, WA_SOURCE.PRODUCT_QUESTION)}
+      onClick={onSupportWhatsAppClick(message, WA_SOURCE.PRODUCT_QUESTION)}
+      rel="noopener noreferrer"
+      aria-label="Ask a question on WhatsApp"
+      title="Ask on WhatsApp"
+      className={`gl-press grid shrink-0 place-items-center rounded-xl border border-ink/20 bg-white text-[#25D366] transition-colors hover:border-[#25D366] ${className}`}
+    >
+      <i className="fa-brands fa-whatsapp text-[24px]" aria-hidden="true" />
+    </a>
+  );
+};
+
 export default ProductQuestions;
