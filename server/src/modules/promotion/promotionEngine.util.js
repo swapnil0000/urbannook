@@ -403,6 +403,13 @@ export const applyBestPromotionDiscount = (unitPrice, candidates = []) => {
 // remaining engine now.) ────────────────────────────────────────────────
 
 /**
+ * The pool a candidate's units are counted in: its own promotion (ruleId), or, when the promotion has an `exclusivePool`,
+ * the pool it shares with OTHER promotions of the same name. Two offers in one pool hand out ONE set of units between them
+ * ("Buy 3 LEDs: a desk stand free" and "Buy 3 LEDs: a wall mount free": the shopper gets one of the two free, not both).
+ */
+const budgetKeyOf = (c) => c.poolKey || c.ruleId;
+
+/**
  * Tracks, for one evaluation (a real checkout OR a client-facing preview —
  * both must agree), how many units each RULE still has left to discount,
  * SHARED across every sibling candidate of that rule — e.g. "Exciting
@@ -419,7 +426,8 @@ export function createRuleBudgetTracker(discountCandidatesByProduct) {
   const budgets = new Map();
   for (const candidates of discountCandidatesByProduct.values()) {
     for (const c of candidates) {
-      if (c.ruleId && !budgets.has(c.ruleId)) budgets.set(c.ruleId, c.cap);
+      const key = budgetKeyOf(c);
+      if (key && !budgets.has(key)) budgets.set(key, c.cap);
     }
   }
   return budgets;
@@ -437,7 +445,8 @@ export function withRuleBudget(candidates, budgets) {
   return candidates
     .map((c) => {
       if (!c.ruleId) return c;
-      const remaining = budgets.has(c.ruleId) ? budgets.get(c.ruleId) : c.cap;
+      const key = budgetKeyOf(c);
+      const remaining = budgets.has(key) ? budgets.get(key) : c.cap;
       return remaining > 0 ? { ...c, cap: Math.min(c.cap, remaining) } : null;
     })
     .filter(Boolean);
@@ -456,8 +465,9 @@ export function withRuleBudget(candidates, budgets) {
  */
 export function spendRuleBudget(candidates, budgets, unitsUsed) {
   for (const c of candidates) {
-    if (!c.ruleId || !budgets.has(c.ruleId)) continue;
-    budgets.set(c.ruleId, Math.max(0, budgets.get(c.ruleId) - unitsUsed));
+    const key = budgetKeyOf(c);
+    if (!c.ruleId || !budgets.has(key)) continue;
+    budgets.set(key, Math.max(0, budgets.get(key) - unitsUsed));
   }
 }
 
@@ -882,7 +892,7 @@ export const evaluatePromotions = (cartItems, ctx, activePromotions) => {
             // share one cap instead of each independently getting its own —
             // see createRuleBudgetTracker in rp.payment.controller.js and the
             // matching comment in cartRule.util.js's evaluateCartRules.
-            list.push({ type: reward.type, value: effectiveValue, cap: rewardCap, ruleId: String(promo._id), ...(!isScoped && reward.targetVariantSku ? { variantSku: reward.targetVariantSku } : {}) });
+            list.push({ type: reward.type, value: effectiveValue, cap: rewardCap, ruleId: String(promo._id), ...(promo.exclusivePool ? { poolKey: `pool:${String(promo.exclusivePool).trim()}` } : {}), ...(!isScoped && reward.targetVariantSku ? { variantSku: reward.targetVariantSku } : {}) });
             discountCandidatesByProduct.set(productId, list);
           }
           break;

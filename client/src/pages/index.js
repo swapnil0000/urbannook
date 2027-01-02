@@ -3,7 +3,7 @@ import { lazyWithPreload } from '../utils/lazyWithPreload';
 // Lazy too: it carries the `motion` library, which used to make the main bundle
 // heavy for every page. On "/" main.jsx preloads it before hydrating, and the
 // SSG HTML is already on screen, so the home page doesn't wait on it.
-export const HomePage = lazyWithPreload(() => import("./home/HomePage.jsx"));
+export const HomePage = lazyWithPreload(() => import("./home/HomePageV2.jsx"));
 
 // Keep other pages lazy loaded
 export const CheckoutPage = lazyWithPreload(() => import("../pages/CheckoutPage"));

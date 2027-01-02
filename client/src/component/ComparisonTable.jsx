@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, memo, Fragment } from "react";
+import { useEffect, useRef, useState, memo } from "react";
 
 /**
  * Product comparison section — "UrbanNook vs Others".
@@ -99,7 +99,7 @@ const ComparisonTable = ({ data, heading }) => {
           margin: "0 auto",
         }}
       >
-        <div style={{ textAlign: "center", marginBottom: 48 }}>
+        <div style={{ textAlign: "center", marginBottom: 28 }}>
           <div
             style={{
               fontSize: 12,
@@ -135,15 +135,18 @@ const ComparisonTable = ({ data, heading }) => {
           nothing depends on the auto-placement algorithm.
         */}
         <div
+          role="table"
+          aria-label={`${heading || "Why choose UrbanNook?"}: UrbanNook compared with other brands`}
           style={{
             display: "grid",
-            gridTemplateColumns: "1.3fr 1fr 1fr",
+            gridTemplateColumns: "minmax(0,2fr) minmax(0,0.75fr) minmax(0,0.75fr)",
             gridTemplateRows: `repeat(${data.rows.length + 1}, auto)`,
           }}
         >
           {/* Accent box — plain rectangle, squared corners (site-wide — every
               card/panel elsewhere uses rounded-none), no overlap, no border. */}
           <div
+            aria-hidden="true"
             style={{
               gridColumn: "2",
               gridRow: `1 / -1`,
@@ -201,6 +204,7 @@ const ComparisonTable = ({ data, heading }) => {
             no longer a fragile fixed-px guess.
           */}
           <div
+            aria-hidden="true"
             style={{
               gridColumn: "1 / 3",
               gridRow: `1 / -1`,
@@ -214,6 +218,7 @@ const ComparisonTable = ({ data, heading }) => {
 
           {/* Column 3 box — mirrored: spans "2 / 4", meeting column 1's box under the accent column. */}
           <div
+            aria-hidden="true"
             style={{
               gridColumn: "2 / 4",
               gridRow: `1 / -1`,
@@ -226,7 +231,9 @@ const ComparisonTable = ({ data, heading }) => {
           />
 
           {/* ── Header row (grid row 1) ── */}
+          <div role="row" style={{ display: "contents" }}>
           <div
+            role="columnheader"
             style={{
               gridColumn: "1",
               gridRow: "1",
@@ -234,9 +241,12 @@ const ComparisonTable = ({ data, heading }) => {
               position: "relative",
               zIndex: 2,
             }}
-          />
+          >
+            <span className="sr-only">Feature</span>
+          </div>
 
           <div
+            role="columnheader"
             style={{
               gridColumn: "2",
               gridRow: "1",
@@ -270,8 +280,8 @@ const ComparisonTable = ({ data, heading }) => {
               src="/assets/logo_only.webp"
               alt="UrbanNook"
               style={{
-                width: 90,
-                height: 90,
+                width: 64,
+                height: 64,
                 objectFit: "contain",
                 display: "block",
               }}
@@ -279,10 +289,11 @@ const ComparisonTable = ({ data, heading }) => {
           </div>
 
           <div
+            role="columnheader"
             style={{
               gridColumn: "3",
               gridRow: "1",
-              padding: "24px 24px 2px",
+              padding: "16px 4px 6px",
               textAlign: "center",
               position: "relative",
               zIndex: 2,
@@ -298,6 +309,8 @@ const ComparisonTable = ({ data, heading }) => {
             >
               Others
             </div>
+          </div>
+
           </div>
 
           {/* ── Data rows (grid rows 2..N+1) ── */}
@@ -326,8 +339,9 @@ const ComparisonTable = ({ data, heading }) => {
             const glowSpread = 4 * GLOW_INTENSITY + 2;
 
             return (
-              <Fragment key={i}>
+              <div key={i} role="row" style={{ display: "contents" }}>
                 <div
+                  role="rowheader"
                   {...rowHandlers}
                   style={{
                     gridColumn: "1",
@@ -336,7 +350,7 @@ const ComparisonTable = ({ data, heading }) => {
                     zIndex: 2,
                     display: "flex",
                     alignItems: "center",
-                    padding: "18px 24px",
+                    padding: "13px 14px 13px 18px",
                     borderTop: borderTopLight,
                     background: rowBg,
                     cursor: "default",
@@ -350,7 +364,8 @@ const ComparisonTable = ({ data, heading }) => {
                 >
                   <span
                     style={{
-                      fontSize: 15,
+                      fontSize: 14,
+                      lineHeight: 1.35,
                       fontWeight: 500,
                       color: isHovered
                         ? "rgb(var(--gl-brand))"
@@ -376,6 +391,7 @@ const ComparisonTable = ({ data, heading }) => {
                 </div>
 
                 <div
+                  role="cell"
                   {...rowHandlers}
                   style={{
                     gridColumn: "2",
@@ -385,7 +401,7 @@ const ComparisonTable = ({ data, heading }) => {
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    padding: "18px 12px",
+                    padding: "13px 4px",
                     cursor: "default",
                     ...enter,
                   }}
@@ -422,10 +438,12 @@ const ComparisonTable = ({ data, heading }) => {
                     }}
                   >
                     <CheckIcon />
+                    <span className="sr-only">Yes</span>
                   </div>
                 </div>
 
                 <div
+                  role="cell"
                   {...rowHandlers}
                   style={{
                     gridColumn: "3",
@@ -435,7 +453,7 @@ const ComparisonTable = ({ data, heading }) => {
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    padding: "18px 24px",
+                    padding: "13px 4px",
                     borderTop: borderTopLight,
                     background: rowBg,
                     cursor: "default",
@@ -448,8 +466,9 @@ const ComparisonTable = ({ data, heading }) => {
                   }}
                 >
                   {row.other === "dash" ? <DashIcon /> : <CrossIcon />}
+                  <span className="sr-only">{row.other === "dash" ? "Not listed" : "No"}</span>
                 </div>
-              </Fragment>
+              </div>
             );
           })}
         </div>
