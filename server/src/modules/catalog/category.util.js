@@ -23,6 +23,8 @@ export const MIN_INDEXABLE_ITEMS = 3;
 export const activeVariants = (p) =>
   (p?.variantDetails || []).filter((v) => v && v.isActive !== false);
 
+const hasSeries = (v) => toCategorySlug(v.series) !== "";
+
 /**
  * @param {object[]} products  published, non-addon products
  * @param {object[]} categoryDocs  admin Category documents
@@ -52,6 +54,8 @@ export const buildCategories = (products, categoryDocs = []) => {
     const entry = out.get(slug);
     entry.productIds.push(p.productId);
     entry.itemCount += activeVariants(p).length || 1;
+    // The website shows a Series tab on this category only when something in it has one.
+    if (activeVariants(p).some(hasSeries)) entry.hasSeries = true;
   }
 
   const categories = [...out.values()]
@@ -156,6 +160,7 @@ export const buildCollections = (products) => {
     if (!c.productIds.includes(p.productId)) c.productIds.push(p.productId);
     c.variantSkus.push(v.sku);
     c.itemCount += 1;
+    if (hasSeries(v)) c.hasSeries = true;
   };
   for (const p of products) {
     for (const v of activeVariants(p)) {

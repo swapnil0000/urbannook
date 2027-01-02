@@ -48,6 +48,8 @@ export const corsOptions = {
     "X-Auth-Token"
   ],
   exposedHeaders: ["Set-Cookie", "X-CSRF-Token", "x-csrf-token", "X-Server-Version"],
+  // Browsers remember the OPTIONS answer for 2 h (Chrome's cap) instead of 5 s.
+  maxAge: 7200,
   optionsSuccessStatus: 204,
   preflightContinue: false
 };

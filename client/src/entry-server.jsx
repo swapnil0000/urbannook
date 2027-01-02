@@ -24,7 +24,7 @@ import { SsrContext } from './utils/ssrContext';
 // the cache and the browser doesn't fetch it again.
 const PREFETCH = [
   { path: '/', load: () => [['getFeaturedProducts', { limit: 1 }], ['getTestimonials', undefined], ['getHeroBanner', undefined]] },
-  { path: '/products', load: () => [] },
+  { path: '/products', load: () => [['getCategories', undefined]] },
   { path: '/category/:slug', load: ({ slug }) => [['getCategoryBySlug', slug], ['getCategories', undefined], ['getBlogPosts', { series: slug, limit: 6 }]] },
   { path: '/category/:slug/:sub', load: ({ slug }) => [['getCategoryBySlug', slug], ['getCategories', undefined], ['getBlogPosts', { series: slug, limit: 6 }]] },
   { path: '/product/:productId', load: ({ productId }) => productPage(productId) },
