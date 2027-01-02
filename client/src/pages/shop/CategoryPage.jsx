@@ -1,16 +1,16 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { useGetCategoryBySlugQuery, useGetCategoriesQuery, useGetBlogPostsQuery } from '../../store/api/productsApi';
 import SEOHead from '../../component/SEOHead';
 import UnProductCard from '../../component/UnProductCard';
 import RevealCard from '../../component/RevealCard';
-import ScrollRow from '../../component/ScrollRow';
+import ShopBrowse from '../../component/ShopBrowse';
 import SaleBanner from '../../component/festive/SaleBanner';
 import { ShopFilterSidebar, ShopFilterButton, ShopSort, ActiveFilterChips } from '../../component/ShopFilters';
 import { useSessionState } from '../../hooks/useSessionState';
 import { EMPTY_FILTERS, applyShopFilters, sortShopItems } from '../../utils/shopFilters';
 import { toItems } from '../../utils/shopItems';
-import { shopPills } from '../../utils/shopPills';
+import { browseTabs } from '../../utils/shopPills';
 import { CATEGORY_LABEL, toCategorySlug } from '../../utils/categoryUrl';
 import NotFound from '../NotFound';
 import { trackViewItemList } from '../../utils/analytics';
@@ -46,12 +46,16 @@ const pageCopy = ({ kind, slug, name, itemCount }) => {
   return { h1: name, title: `${name} - Buy Online in India`, description: `Shop ${itemCount} ${name} designs at UrbanNook. ${tail}` };
 };
 const PER_PAGE = 24;
+// Pages that narrow to a series in place; a series page (Naruto …) is one already.
+const narrowsBySeries = (c) => c?.kind === 'category' || c?.kind === 'collection';
+const hasAnimeTypes = (c) => c?.name === 'Anime' || c?.slug === 'anime-katana';
+const query = (parts) => { const q = new URLSearchParams(Object.entries(parts).filter(([, v]) => v)).toString(); return q ? `?${q}` : ''; };
 
 const CategoryPage = () => {
   // :sub = a sub-category page (/category/lamp/desk-lamps), subs from Admin → Categories
   const { slug, sub: subParam } = useParams();
   const [searchParams] = useSearchParams();
-  const { data, isLoading, error } = useGetCategoryBySlugQuery(slug);
+  const { data, currentData, isLoading, isFetching, error } = useGetCategoryBySlugQuery(slug);
   const { data: allRes } = useGetCategoriesQuery();
   // A franchise page (/category/demon-slayer …) ends with that franchise's journal
   // posts; the API returns none for other slugs. Same args as entry-server.jsx.
@@ -59,6 +63,11 @@ const CategoryPage = () => {
   const stories = storiesRes?.data || [];
 
   const category = data?.data;
+  // Another category was picked and is still loading: the old cards stay, dimmed,
+  // instead of a blank page, while the chips already show the new pick.
+  const switching = isFetching && !currentData && !!category;
+  // what GET /categories already knows about the page being opened
+  const listed = useMemo(() => (allRes?.data || []).find((c) => c.slug === slug), [allRes, slug]);
   // DB sub-categories (server buildSubcategories; empty unless the admin turned them on for this category)
   const subs = category?.subcategories || [];
   const dbSub = subParam ? subs.find((x) => x.slug === subParam) : null;
@@ -74,21 +83,20 @@ const CategoryPage = () => {
   const asked = subParam ? null : subRow(searchParams.get('sub'));
   const row = asked && (category?.products || []).some((p) => asked.match(p)) ? asked : null;
   const sub = row?.key || null;
-  // Anime is browsed by type (LED Katanas, Action Figures …), not by a row mixing
-  // categories and series. Only types that have a product; series stay in the header menu.
-  const types = useMemo(() => (category?.name === 'Anime' ? ANIME_ROWS.filter((r) => (category.products || []).some(r.match)) : []), [category]);
-  // ?series=dragon-ball narrows the Anime page (or one type of it) to a franchise.
+  // Anime and Anime Katana are browsed by type (LED Katanas, Action Figures …).
+  // Only types that have a product.
+  const types = useMemo(() => (hasAnimeTypes(category) ? ANIME_ROWS.filter((r) => (category.products || []).some(r.match)) : []), [category]);
+  // ?series=dragon-ball narrows a category page (or one type of it) to a franchise.
   const askedSeries = searchParams.get('series');
   const { seriesChips, series, allItems } = useMemo(() => {
     const only = subRow(sub);
     const typeItems = toItems((category?.products || []).filter((p) => (!only || only.match(p)) && (!subIds || subIds.has(p.productId))));
     // Known series keep their order; ones typed in Admin follow.
-    const found = new Map(category?.name === 'Anime' ? typeItems.map(seriesOfItem).filter(Boolean).map((s) => [s.slug, s]) : []);
+    const found = new Map(narrowsBySeries(category) ? typeItems.map(seriesOfItem).filter(Boolean).map((s) => [s.slug, s]) : []);
     const chips = [...SERIES.filter((s) => found.has(s.slug)), ...[...found.values()].filter((s) => !SERIES.some((k) => k.slug === s.slug))];
     const active = chips.find((s) => s.slug === askedSeries)?.slug || null;
     return { seriesChips: chips, series: active, allItems: active ? typeItems.filter((x) => seriesOfItem(x)?.slug === active) : typeItems };
   }, [category, sub, subIds, askedSeries]);
-  const query = (parts) => { const q = new URLSearchParams(Object.entries(parts).filter(([, v]) => v)).toString(); return q ? `?${q}` : ''; };
   // Availability / price filters: client state only (see ShopFilters), reset per category.
   const [filters, setFilters] = useSessionState(`shop:${slug}${subParam ? `/${subParam}` : ''}:filters`, EMPTY_FILTERS);
   const [sort, setSort] = useSessionState(`shop:${slug}${subParam ? `/${subParam}` : ''}:sort`, 'featured');
@@ -97,25 +105,76 @@ const CategoryPage = () => {
   const totalPages = Math.max(1, Math.ceil(items.length / PER_PAGE));
   const page = Math.min(Math.max(1, parseInt(searchParams.get('page'), 10) || 1), totalPages);
   const pageItems = useMemo(() => items.slice((page - 1) * PER_PAGE, page * PER_PAGE), [items, page]);
-  // Chips: every other page that is worth a visit (indexable), categories first.
-  const pills = useMemo(() => shopPills(allRes?.data || [], slug), [allRes, slug]);
+  // Browse chips: Category, Type (this category's own kinds) and Series.
+  const tabs = useMemo(() => {
+    const [cats, allSeries] = browseTabs(allRes?.data || [], slug);
+    const open = switching || !category ? listed : category;
+    const openSubs = open?.subcategories || [];
+    const path = `/category/${slug}`;
+    const all = `All ${CATEGORY_LABEL[open?.name] || open?.name}`;
+    const anime = hasAnimeTypes(open) && !openSubs.length;
+    const kinds = openSubs.length
+      ? [{ key: 'all', label: all, to: path, active: !subParam }, ...openSubs.map((x) => ({ key: x.slug, label: x.name, to: `${path}/${x.slug}`, active: x.slug === subParam }))]
+      // ANIME_ROWS until the products are in, then only the types that have one
+      : anime ? [{ key: 'all', label: all, to: path, active: !sub }, ...(types.length && !switching ? types : ANIME_ROWS.filter((r) => slug === 'anime' || /katana/.test(r.key))).map((r) => ({ key: r.key, label: r.title, to: `${path}?sub=${r.key}`, active: r.key === sub }))]
+      : [];
+    // A category lists only the series its own products have (Lamps: none, so no tab);
+    // a series page lists every series.
+    const inPage = narrowsBySeries(open);
+    // while the products load, GET /categories says whether there will be one
+    const loaded = category && !switching;
+    const pageSeries = inPage && (loaded ? seriesChips.length > 0 : open.hasSeries) && {
+      key: 'series', label: 'Series', navLabel: `${CATEGORY_LABEL[open.name] || open.name} series`, value: loaded ? seriesChips.find((s) => s.slug === series)?.name : undefined,
+      chips: [{ slug: null, name: 'All series' }, ...(loaded ? seriesChips : [])].map((s) => ({ key: s.slug || 'all', label: s.name, replace: true, active: series === s.slug, to: `${subParam ? `${path}/${subParam}` : path}${query({ sub, series: s.slug })}` })),
+    };
+    return [cats, kinds.length > 1 && { key: 'type', label: 'Type', navLabel: `${CATEGORY_LABEL[open.name] || open.name} types`, chips: kinds }, inPage ? pageSeries : allSeries].filter(Boolean);
+  }, [allRes, slug, subParam, category, listed, switching, types, sub, series, seriesChips]);
+  const has = (key) => tabs.some((t) => t.key === key);
+  const isSeriesPage = tabs.find((t) => t.key === 'series')?.chips.some((c) => c.slug === slug);
+  const openTab = series || isSeriesPage ? 'series' : has('type') ? 'type' : 'category';
+  const browse = <ShopBrowse className="mt-4" tabs={tabs} initial={openTab} pageKey={`${slug}:${has('type')}`} />;
+
+  // New cards fade in over the dimmed ones.
+  const gridRef = useRef(null);
+  const view = `${category?.slug}/${subParam || ''}/${sub || ''}/${series || ''}/${page}`;
+  const shownView = useRef(view);
+  useEffect(() => {
+    if (shownView.current === view) return;
+    shownView.current = view;
+    if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) gridRef.current?.animate?.([{ opacity: 0.4 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
+  }, [view]);
 
   useEffect(() => { window.scrollTo(0, 0); }, [slug, subParam, page]);
   useEffect(() => {
-    if (!category || !pageItems.length) return;
+    if (!category || switching || error || !pageItems.length) return;
     trackViewItemList?.({
       listName: `Category: ${category.name}${dbSub ? ` > ${dbSub.name}` : ''}`,
       listId: `category_${category.slug}${dbSub ? `_${dbSub.slug}` : ''}`,
       items: pageItems.map(({ p }, i) => ({ itemId: p.productId, itemName: p.productName, price: p.variantDetails?.[0]?.variantPrice || 0, index: i })),
     });
-  }, [category, dbSub, pageItems]);
+  }, [category, dbSub, pageItems, switching, error]);
 
   if (isLoading) {
-    return <div className="min-h-[70vh] grid place-items-center bg-surface"><div className="w-12 h-12 border-2 border-brand border-t-transparent rounded-full animate-spin" /></div>;
+    return (
+      <div className="shop-listing-page font-inter bg-paper text-ink min-h-screen">
+        <div className="max-w-[1280px] mx-auto px-5 pt-5 md:pt-8">
+          <nav aria-label="Breadcrumb" className="text-[12px] md:text-[13px] text-faint mb-3">
+            <Link to="/" className="hover:text-brand">Home</Link> / <Link to="/products" className="hover:text-brand">Shop</Link>{listed && <> / <span className="text-ink">{listed.name}</span></>}
+          </nav>
+          <SaleBanner className="mb-4" />
+          <p role="status" className="font-inter text-[32px] md:text-[44px] font-semibold leading-tight tracking-tight">{listed ? pageCopy(listed).h1 : 'Loading…'}</p>
+          {listed && browse}
+        </div>
+        <div aria-hidden="true" className="max-w-[1280px] mx-auto px-5 pt-5 pb-28 flex gap-8">
+          <div className="hidden w-64 shrink-0 lg:block" />
+          <div className="flex-1 min-w-0 pt-[52px] grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2.5 md:gap-4">{[...Array(8)].map((_, i) => <div key={i} className="aspect-[4/5] bg-hair animate-pulse border border-hair" />)}</div>
+        </div>
+      </div>
+    );
   }
-  if (category && movedSub) return <Navigate replace to={`/category/${category.slug}/${movedSub.slug}`} />;
-  if (category && legacyDbSub) return <Navigate replace to={`/category/${category.slug}/${legacyDbSub.slug}`} />;
-  if (error?.status === 404 || (!error && !category) || (subParam && !dbSub)) return <NotFound />;
+  if (!switching && movedSub) return <Navigate replace to={`/category/${category.slug}/${movedSub.slug}`} />;
+  if (!switching && legacyDbSub) return <Navigate replace to={`/category/${category.slug}/${legacyDbSub.slug}`} />;
+  if (error?.status === 404 || (!error && !category) || (subParam && !dbSub && !switching)) return <NotFound />;
   if (error) {
     return (
       <div className="min-h-[70vh] grid place-items-center bg-surface font-inter text-center px-5">
@@ -185,57 +244,12 @@ const CategoryPage = () => {
         {/* the sale, announced once per page (no longer repeated on every card) */}
         <SaleBanner className="mb-4" />
         <h1 className="font-inter text-[32px] md:text-[44px] font-semibold leading-tight tracking-tight">{row ? row.title : copy.h1}</h1>
-        {/* sub-categories of this category (Admin → Categories), on every screen size: All · Desk Lamps · Floor Lamps */}
-        {subs.length > 0 && (
-          <nav aria-label={`${CATEGORY_LABEL[catName] || catName} types`}>
-            <ScrollRow className="mt-4" activeKey={dbSub?.slug || 'all'} hideControls>
-              <Link to={catPath} aria-current={!dbSub ? 'page' : undefined}
-                className={`shop-category-pill gl-press flex min-h-10 shrink-0 items-center justify-center px-3 py-2 text-center text-[13px] font-medium leading-tight whitespace-nowrap border ${!dbSub ? 'bg-brand text-white border-brand' : 'bg-white border-hair hover:border-ink'}`}>All {CATEGORY_LABEL[catName] || catName}</Link>
-              {subs.map((x) => (
-                <Link key={x.slug} to={`${catPath}/${x.slug}`} aria-current={dbSub?.slug === x.slug ? 'page' : undefined}
-                  className={`shop-category-pill gl-press flex min-h-10 shrink-0 items-center justify-center px-3 py-2 text-center text-[13px] font-medium leading-tight whitespace-nowrap border ${dbSub?.slug === x.slug ? 'bg-brand text-white border-brand' : 'bg-white border-hair hover:border-ink'}`}>{x.name}</Link>
-              ))}
-            </ScrollRow>
-          </nav>
-        )}
-        {types.length > 0 && subs.length === 0 && (
-          <nav aria-label="Anime types">
-            <ScrollRow className="mt-4" activeKey={sub || 'all'} hideControls>
-              {[{ key: null, title: 'All Anime' }, ...types].map((r) => (
-                <Link key={r.key || 'all'} to={`${catPath}${query({ sub: r.key })}`} aria-current={sub === r.key ? 'page' : undefined}
-                  className={`shop-category-pill gl-press flex min-h-10 shrink-0 items-center justify-center px-3 py-2 text-center text-[13px] font-medium leading-tight whitespace-nowrap border ${sub === r.key ? 'bg-brand text-white border-brand' : 'bg-white border-hair hover:border-ink'}`}>{r.title}</Link>
-              ))}
-            </ScrollRow>
-          </nav>
-        )}
-        {seriesChips.length > 1 && subs.length === 0 && (
-          <nav aria-label="Anime series">
-            <ScrollRow className="mt-2" activeKey={series || 'all'} hideControls>
-              {[{ slug: null, name: 'All series' }, ...seriesChips].map((s) => (
-                <Link key={s.slug || 'all'} to={`${catPath}${query({ sub, series: s.slug })}`} replace aria-current={series === s.slug ? 'true' : undefined}
-                  className={`shop-category-pill gl-press flex min-h-10 shrink-0 items-center justify-center px-3 py-2 text-center text-[13px] font-medium leading-tight whitespace-nowrap border ${series === s.slug ? 'bg-ink text-white border-ink' : 'bg-white border-hair hover:border-ink'}`}>{s.name}</Link>
-              ))}
-            </ScrollRow>
-          </nav>
-        )}
-        {/* phones: no pills (same as Shop All); desktop keeps them */}
-        {pills.length > 0 && types.length === 0 && (
-          <nav aria-label="Shop categories" className="hidden md:block">
-            <ScrollRow className="mt-4" activeKey={slug} hideControls>
-              <Link to="/products" className="shop-category-pill gl-press flex min-h-10 shrink-0 items-center justify-center px-3 py-2 text-center text-[13px] font-medium leading-tight whitespace-nowrap bg-white border border-hair hover:border-ink">All</Link>
-              {/* same fixed order as Shop All; the current one is highlighted in place */}
-              {pills.map((c) => (
-                <Link key={c.slug} to={`/category/${c.slug}`} aria-current={c.slug === slug ? 'page' : undefined}
-                  className={`shop-category-pill gl-press flex min-h-10 shrink-0 items-center justify-center px-3 py-2 text-center text-[13px] font-medium leading-tight whitespace-nowrap border ${c.slug === slug ? 'bg-brand text-white border-brand' : 'bg-white border-hair hover:border-ink'}`}>{CATEGORY_LABEL[c.name] || c.name}</Link>
-              ))}
-            </ScrollRow>
-          </nav>
-        )}
+        {browse}
       </div>
 
       <section className="max-w-[1280px] mx-auto px-5 pt-5 pb-28 flex gap-8 [overflow-anchor:none]">
         <ShopFilterSidebar items={allItems} filters={filters} setFilters={setFilters} />
-        <div className="flex-1 min-w-0">
+        <div ref={gridRef} aria-busy={switching} className={`flex-1 min-w-0 transition-opacity duration-200 motion-reduce:transition-none ${switching ? 'opacity-40' : ''}`}>
         <div className="mb-3 flex items-center justify-between gap-2 sm:gap-3">
           <ShopFilterButton items={allItems} filters={filters} setFilters={setFilters} resultCount={items.length} />
           <p className="ml-auto whitespace-nowrap text-xs text-muted sm:text-sm">{items.length} of {allItems.length} items</p>

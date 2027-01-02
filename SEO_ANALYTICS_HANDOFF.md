@@ -646,3 +646,13 @@ The support number (+91 91240 81005) is not reachable right now, so it is no lon
 - **First product cards load first:** the first 2 cards on category pages, the Shop All grid and the first Shop All row on phones use `loading="eager"` + `fetchpriority="high"` (they are usually the LCP image); the rest stay lazy.
 - **Google sign-in script loaded once:** `client/index.html` no longer injects `accounts.google.com/gsi/client` on window load; `GoogleOAuthProvider` (`@react-oauth/google`) already loads it, so it was downloaded and run twice. One Tap is unchanged.
 - **Not changed, for the SEO owner:** `/products/<id>` is the variant chooser (shop grid, nav menu, "View all"), canonical to `/product/<id>`. Google indexes it separately anyway (seen for the cigarette lamp). A 301 to `/product/<id>` would remove that page for shoppers, so it needs a product decision first.
+
+## 2027-01-02 - Shop pages: one "Category | Type | Series" switch (branch `feature/shop-browse-tabs`)
+
+- **What changed:** Shop All and every `/category/*` page use one component (`client/src/component/ShopBrowse.jsx`) instead of different sideways-scrolling pill rows. Chips wrap; phones show the first 6, then "+N more".
+- **Links:** all of them are still `<Link>`s in the HTML, including the tabs that are closed and the chips behind "+N more". Category, sub-category and series pages now link to each other on phones too; before, phones hid these links and the Anime page had none to other categories.
+- **New links to a noindex page:** `/category/gaming` (2 items, still `noindex`) is now a chip, because the header already links to it.
+- **Which tabs show:** Shop All: Category, Series. A category: Category, Type (its sub-categories), and Series only when its own products have one (Lamps, Gaming: none). There the Series tab narrows the page with `?series=` (before: Anime only). A series page: Category, Series.
+- **Shop All opened from inside the site** draws the first cards and adds the rest on scroll; the prerendered HTML and a direct load still carry every card.
+- **Category pages read `GET /api/v2/categories/<slug>`** instead of v1 (same products, fewer fields).
+- **Not changed:** URLs, canonicals, titles, `noindex` on `?sub=` / `?series=` views, structured data, events. The open tab is client state, never a URL param.

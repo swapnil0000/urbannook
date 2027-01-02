@@ -1,15 +1,15 @@
-import { useMemo, useEffect, useRef } from 'react';
-import { useSearchParams, Link } from 'react-router-dom';
+import { useMemo, useEffect, useRef, useState, useSyncExternalStore, startTransition } from 'react';
+import { useSearchParams, useLocation, Link } from 'react-router-dom';
 import { categoryPath, CATEGORY_LABEL, toCategorySlug, sortByCategoryPriority } from '../../utils/categoryUrl';
 import { useGetProductsQuery, useGetCategoriesQuery } from '../../store/api/productsApi';
 import SEOHead from '../../component/SEOHead';
 import UnProductCard from '../../component/UnProductCard';
 import { firstVariant } from '../../utils/productCardData';
 import { toItems } from '../../utils/shopItems';
-import { shopPills, splitPills } from '../../utils/shopPills';
+import { browseTabs } from '../../utils/shopPills';
 import { trackViewItemList } from '../../utils/analytics';
 import RevealCard from '../../component/RevealCard';
-import ScrollRow from '../../component/ScrollRow';
+import ShopBrowse from '../../component/ShopBrowse';
 import SaleBanner from '../../component/festive/SaleBanner';
 import { ShopFilterSidebar, ShopFilterButton, ShopSort, ActiveFilterChips } from '../../component/ShopFilters';
 import { useSessionState } from '../../hooks/useSessionState';
@@ -19,8 +19,47 @@ import { animeRowOf, ANIME_ROWS } from '../../utils/shopRows';
 
 const productList = (res) => res?.data?.products || res?.data?.listofPublishedProducts || [];
 
+// Opened from inside the site, the page draws the first cards and adds the rest as
+// the shopper gets near them: ~140 cards at once held the old page for seconds on a
+// phone. A page load (and the prerendered HTML) still carries every card and link.
+const noSubscribe = () => () => {};
+const FIRST_CARDS = 12;
+const MORE_CARDS = 24;
+const ROW_CARDS = 6;
+const WIDE = '(min-width: 768px)';
+// How many cards each visit had drawn: Back needs the same page height to land where the shopper was.
+const shownAt = new Map();
+
+/** One sideways row; cards past the first few are added on first touch, scroll or focus. */
+const CardRow = ({ items, full, children }) => {
+  const [all, setAll] = useState(full);
+  const open = all ? undefined : () => startTransition(() => setAll(true));
+  return (
+    <div data-row-scroll onPointerDown={open} onPointerEnter={open} onScroll={open} onFocus={open}
+      className="-mx-2 grid grid-flow-col auto-cols-[calc(50%-5px)] gap-2.5 overflow-x-auto gl-hscroll snap-x snap-mandatory">
+      {(all ? items : items.slice(0, ROW_CARDS)).map(children)}
+    </div>
+  );
+};
+
 const AllProductsPage = () => {
-  const [searchParams, setSearchParams] = useSearchParams();
+  // true on the server and while hydrating its HTML (direct load, reload), false when opened from inside the site
+  const hydrating = useSyncExternalStore(noSubscribe, () => false, () => true);
+  const [startedFull] = useState(hydrating);
+  // null = draw both layouts (server HTML); the browser then keeps the one it shows
+  const [wide, setWide] = useState(() => (startedFull ? null : window.matchMedia(WIDE).matches));
+  useEffect(() => {
+    const mq = window.matchMedia(WIDE);
+    const set = () => startTransition(() => setWide(mq.matches));
+    set();
+    mq.addEventListener('change', set);
+    return () => mq.removeEventListener('change', set);
+  }, []);
+  const { key } = useLocation();
+  const [shown, setShown] = useState(() => (startedFull ? Infinity : shownAt.get(key) || FIRST_CARDS));
+  useEffect(() => { shownAt.set(key, shown); }, [key, shown]);
+  const moreRef = useRef(null);
+  const [searchParams] = useSearchParams();
   const activeCat = searchParams.get('category') || 'All';
 
   const { data: productsResponse, isLoading, error } = useGetProductsQuery({ page: 1, limit: 24 });
@@ -31,13 +70,11 @@ const AllProductsPage = () => {
   const activeTag = searchParams.get('tag');
 
   const products = useMemo(() => productList(productsResponse), [productsResponse]);
-  // Pills = the store's real category pages (GET /categories, same list the
-  // category pages use): product categories first, then collections, series
-  // and games. Only indexable ones (enough items to be worth a visit).
+  // Browse chips = the store's real category pages (GET /categories, same list the
+  // category pages use), by category or by series.
   const { data: catRes } = useGetCategoriesQuery();
-  const pills = useMemo(() => shopPills(catRes?.data || []).map((c) => ({ slug: c.slug, kind: c.kind, label: CATEGORY_LABEL[c.name] || c.name })), [catRes]);
-  // Two rows, the same shape as a category page: where you are, then what narrows it.
-  const { categories: catPills, collections: collectionPills } = useMemo(() => splitPills(pills), [pills]);
+  // ?category=Lamp (old links) marks that category's chip.
+  const tabs = useMemo(() => browseTabs(catRes?.data || [], activeCat === 'All' ? null : toCategorySlug(activeCat)), [catRes, activeCat]);
 
   // Price sorting is gone with its control: with a catalogue this size the
   // whole category fits on one screen, so sorting solved a problem nobody had
@@ -128,15 +165,15 @@ const AllProductsPage = () => {
     if (displayProducts.length) trackViewItemList?.({ listName: 'All Products', listId: 'all_products', items: displayProducts.map(({ p }, i) => ({ itemId: p.productId, itemName: p.productName, price: firstVariant(p)?.variantPrice || 0, index: i })) });
   }, [displayProducts]);
 
-  const selectCat = (c) => {
-    // Picking a chip leaves the bestseller view - chips are the way back out of it.
-    searchParams.delete('tag');
-    if (c === 'All') { searchParams.delete('category'); setSearchParams(searchParams, { replace: true }); }
-    else setSearchParams({ category: c }, { replace: true });
-  };
-
-  const chip = (c) => `shop-category-pill gl-press flex min-h-10 shrink-0 items-center justify-center px-3 py-2 text-center text-[13px] font-medium leading-tight whitespace-nowrap transition-colors ${activeCat === c ? 'bg-brand text-white' : 'bg-white border border-hair hover:border-ink'}`;
-
+  const gridItems = shown < displayProducts.length ? displayProducts.slice(0, shown) : displayProducts;
+  const hasMore = gridItems.length < displayProducts.length;
+  useEffect(() => {
+    const el = moreRef.current;
+    if (!hasMore || !el) return undefined;
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) startTransition(() => setShown((n) => n + MORE_CARDS)); }, { rootMargin: '1200px 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [hasMore, shown, wide, rowMode]);
 
   // First row on phones (row mode): its first two cards are above the fold.
   const firstRowId = groups[0]?.rows?.[0]?.id;
@@ -151,13 +188,13 @@ const AllProductsPage = () => {
       </div>
       {/* columns sized off the row itself (not 100vw) and the row stays nearly inside the
           page padding (-mx-2: a little wider cards), so exactly two cards show and no sliver of a third */}
-      <div data-row-scroll className="-mx-2 grid grid-flow-col auto-cols-[calc(50%-5px)] gap-2.5 overflow-x-auto gl-hscroll snap-x snap-mandatory">
-        {items.map(({ key, p, href, soldOut }, i) => (
+      <CardRow items={items} full={startedFull}>
+        {({ key, p, href, soldOut }, i) => (
           <div key={key} className="min-w-0 snap-start">
             <UnProductCard p={p} href={href} index={i} listId="all_products" listName="All Products" compact outOfStock={soldOut} priority={id === firstRowId && i < 2} />
           </div>
-        ))}
-      </div>
+        )}
+      </CardRow>
     </section>
   );
 
@@ -174,28 +211,7 @@ const AllProductsPage = () => {
         {/* the sale, announced once per page (no longer repeated on every card) */}
         <SaleBanner className="mb-4" />
         <h1 className="font-inter text-[32px] md:text-[44px] font-semibold leading-tight tracking-tight">{activeTag === 'best_seller' ? 'Bestsellers' : 'Shop All'}</h1>
-        {/* Row 1: the shop's categories. On phones too - the rows below are the
-            catalogue, these are how you leave it. */}
-        <nav aria-label="Shop categories">
-          <ScrollRow className="mt-4" activeKey={activeCat} hideControls>
-            <button onClick={() => selectCat('All')} aria-current={activeCat === 'All' ? 'page' : undefined} className={chip('All')}>All</button>
-            {/* Each pill opens that category's own page (real, indexable URL). */}
-            {catPills.map((c) => (
-              <Link key={c.slug} to={`/category/${c.slug}`} className={chip(c.slug)}>{c.label}</Link>
-            ))}
-          </ScrollRow>
-        </nav>
-        {/* Row 2: collections and series, kept apart from the categories so the
-            row does not read as one flat jumble of unrelated things. */}
-        {collectionPills.length > 0 && (
-          <nav aria-label="Shop collections and series">
-            <ScrollRow className="mt-2" activeKey={activeCat} hideControls>
-              {collectionPills.map((c) => (
-                <Link key={c.slug} to={`/category/${c.slug}`} className={chip(c.slug)}>{c.label}</Link>
-              ))}
-            </ScrollRow>
-          </nav>
-        )}
+        <ShopBrowse className="mt-4" tabs={tabs} initial="category" pageKey="all" />
       </div>
 
       <section className="max-w-[1280px] mx-auto px-5 pt-5 pb-28 flex gap-8 [overflow-anchor:none]">
@@ -233,7 +249,7 @@ const AllProductsPage = () => {
           </div>
         ) : (
           <>
-          {rowMode && (
+          {rowMode && wide !== true && (
             <div ref={rowsRef} className="md:hidden space-y-6">
               {groups.map((gr) => (gr.split ? (
                 // split category: just its name, then one row per sub (each with its own "View more")
@@ -244,13 +260,14 @@ const AllProductsPage = () => {
               ) : gr.rows.map((r) => row(r))))}
             </div>
           )}
-          <div className={`${rowMode ? 'hidden md:grid' : 'grid'} grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2.5 md:gap-4`}>
-            {displayProducts.map(({ key, p, href, soldOut }, i) => (
+          {(!rowMode || wide !== false) && <div className={`${rowMode ? 'hidden md:grid' : 'grid'} grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2.5 md:gap-4`}>
+            {gridItems.map(({ key, p, href, soldOut }, i) => (
               <RevealCard key={key} index={i}>
               <UnProductCard p={p} href={href} index={i} listId="all_products" listName="All Products" showStock outOfStock={soldOut} priority={i < 2} />
               </RevealCard>
             ))}
-          </div>
+          </div>}
+          {hasMore && (!rowMode || wide) && <div ref={moreRef} aria-hidden="true" className="h-px" />}
           </>
         )}
         </div>
