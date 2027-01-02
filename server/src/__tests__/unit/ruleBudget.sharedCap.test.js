@@ -149,3 +149,57 @@ describe("Shared rule budget — sibling reward lines of the same promotion", ()
     expect(result.find((i) => i.variantSku === DOUBLE_SKU).productSnapshot.priceAtPurchase).toBe(449);
   });
 });
+
+// ── Two DIFFERENT offers that must hand out ONE free item between them (exclusivePool) ─────────────────────────
+// Live case (2 Jan 2027): "Buy 3 LEDs: Any Desk Stand FREE" and "Buy 3 LEDs: Any Wall Mount FREE" are two promotions,
+// so a cart of 3 LEDs got the triple desk stand AND the triple wall mount free. Same `exclusivePool` → one free stand.
+describe("exclusivePool — two offers, one free item", () => {
+  const LED = "0893c4fd-3020-4fa0-9529-9c12044931fb";
+  const DESK = "85fefd4b-4312-48ac-bf81-5662504db252";
+  const WALL = "600af1a9-6653-4bc6-9b11-b8b122dd077d";
+  const threeLeds = { field: "product", productId: LED, minQuantity: 3 };
+  const promo = (id, target, sku, extra = {}) => ({
+    _id: id, name: id, isActive: true, priority: 3, stackable: true, conditionTree: threeLeds,
+    rewards: [{ type: "percent_off_product", value: 100, targetProductId: target, targetVariantSku: sku }], ...extra,
+  });
+  const desk = (extra) => promo("desk-3", DESK, "ANIKSTTRIS", { promotionGroup: "led-stand", ...extra });
+  const wall = (extra) => promo("wall-3", WALL, "ANIKATTRIS", { promotionGroup: "led-wallmount", ...extra });
+  const cart = (first, second) => [orderItem(LED, "", 1999, 3), first, second];
+  const price = (result, sku) => result.find((i) => i.variantSku === sku).productSnapshot.priceAtPurchase;
+
+  test("without a pool both stands are free (the bug)", () => {
+    const r = applyDiscounts(cart(orderItem(DESK, "ANIKSTTRIS", 599), orderItem(WALL, "ANIKATTRIS", 499)), [desk(), wall()]);
+    expect(price(r, "ANIKSTTRIS")).toBe(0);
+    expect(price(r, "ANIKATTRIS")).toBe(0);
+  });
+
+  test("same pool: the stand added first is free, the other pays full price", () => {
+    const pool = { exclusivePool: "led-free-3" };
+    const a = applyDiscounts(cart(orderItem(DESK, "ANIKSTTRIS", 599), orderItem(WALL, "ANIKATTRIS", 499)), [desk(pool), wall(pool)]);
+    expect(price(a, "ANIKSTTRIS")).toBe(0);
+    expect(price(a, "ANIKATTRIS")).toBe(499);
+    const b = applyDiscounts(cart(orderItem(WALL, "ANIKATTRIS", 499), orderItem(DESK, "ANIKSTTRIS", 599)), [desk(pool), wall(pool)]);
+    expect(price(b, "ANIKATTRIS")).toBe(0);
+    expect(price(b, "ANIKSTTRIS")).toBe(599);
+  });
+
+  test("same pool, only ONE of the two stands in the cart: it is still free", () => {
+    const pool = { exclusivePool: "led-free-3" };
+    const items = [orderItem(LED, "", 1999, 3), orderItem(WALL, "ANIKATTRIS", 499)];
+    expect(price(applyDiscounts(items, [desk(pool), wall(pool)]), "ANIKATTRIS")).toBe(0);
+  });
+
+  test("6 LEDs earn two free stands, one of each", () => {
+    const pool = { exclusivePool: "led-free-3" };
+    const items = [orderItem(LED, "", 1999, 6), orderItem(DESK, "ANIKSTTRIS", 599), orderItem(WALL, "ANIKATTRIS", 499)];
+    const r = applyDiscounts(items, [desk(pool), wall(pool)]);
+    expect(price(r, "ANIKSTTRIS")).toBe(0);
+    expect(price(r, "ANIKATTRIS")).toBe(0);
+  });
+
+  test("different pools do not share units", () => {
+    const r = applyDiscounts(cart(orderItem(DESK, "ANIKSTTRIS", 599), orderItem(WALL, "ANIKATTRIS", 499)), [desk({ exclusivePool: "a" }), wall({ exclusivePool: "b" })]);
+    expect(price(r, "ANIKSTTRIS")).toBe(0);
+    expect(price(r, "ANIKATTRIS")).toBe(0);
+  });
+});

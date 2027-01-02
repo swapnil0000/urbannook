@@ -17,6 +17,7 @@ import {
   normalizePaymentMethod,
 } from "./promotionEngine.util.js";
 import { buildPromotionDisplayList } from "./promotionPresentation.service.js";
+import { withVariantOffers } from "./variantOffer.util.js";
 import { buildPromotionPricePreview } from "./promotionPricePreview.service.js";
 import { describeGiftEntitlements } from "./giftClaims.service.js";
 
@@ -525,7 +526,8 @@ const getProductDisplayController = asyncHandler(async (req, res) => {
     (p) => (p.placements || []).includes("pdp")
       && (promotionReferencesProduct(p, productId, ctx.productMeta.get(String(productId))) || isSiteWideCondition(p.conditionTree)),
   );
-  const display = buildPromotionDisplayList(relevant, ctx, { placement: "pdp" });
+  // variantOffer: which variants get a flat ₹ off (the page shows it next to that variant's price)
+  const display = withVariantOffers(buildPromotionDisplayList(relevant, ctx, { placement: "pdp" }), relevant, productId);
   return res.status(200).json(new ApiRes(200, "OK", { promotions: display }, true));
 });
 

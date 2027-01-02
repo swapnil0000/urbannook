@@ -23,10 +23,12 @@ import { motion, AnimatePresence } from 'motion/react';
 import { ScrollColorBand, MotionRoot } from '../../component/motion';
 import { useGetPhotoReviewsQuery } from '../../store/api/statsApi';
 import { getDeliveryWindow } from '../../utils/deliveryEstimate';
+import { rememberViewed } from '../../utils/recentlyViewed';
 import { variantSku, trackViewItem, trackAddToCart, trackRemoveFromCart, trackAddToWishlist, trackShare } from '../../utils/analytics';
 import { productsApi, useGetProductByIdQuery, useGetProductsQuery, useGetBlogPostsQuery } from '../../store/api/productsApi';
 import { useAddToCartMutation, useUpdateCartMutation, useGetFreeShippingOfferQuery, useGetHomeComboOffersQuery, useGetProductPromotionsQuery } from '../../store/api/userApi';
 import { buildOfferLines } from '../../utils/productOfferLines';
+import { pickVariantOffer } from '../../utils/variantOffer';
 import { shippingDetails, RETURN_POLICY, variantsForPage } from '../../utils/productSchema';
 import { useGetProductReviewsQuery, useSubmitProductReviewMutation, useUpdateProductReviewMutation } from '../../store/api/testimonialsApi';
 import { addItem, updateQuantity, removeItem, updateSelection, applyOffer } from '../../store/slices/cartSlice';
@@ -48,7 +50,7 @@ import { shortVariantNames } from '../../utils/variantShortName';
 import { variantOptionGroups, pickVariant, optionVariantTitle } from '../../utils/variantOptions';
 
 import NcrSameDay from '../../component/support/NcrSameDay';
-import ProductQuestions from '../../component/support/ProductQuestions';
+import ProductQuestions, { WhatsAppEnquiryButton } from '../../component/support/ProductQuestions';
 import PdpOfferSlider from '../../component/festive/newyear/PdpOfferSlider';
 
 const MotionDiv = motion.div;
@@ -397,6 +399,8 @@ const ProductDetailPage = () => {
     [product, selectedVariant, availableVariants],
   );
   const selectedVariantOOS = useMemo(() => isVariantOutOfStock(selectedVariantObj), [selectedVariantObj]);
+  // "₹200 OFF" that only some variants get (e.g. LED katanas): shown next to the price, the cart applies it
+  const variantOffer = selectedVariantOOS ? null : pickVariantOffer(pdpPromos, selectedVariantObj?.sku, currentPrice);
 
   // Warm the cache for this variant's other versions (Wooden ↔ LED) so a
   // switch renders instantly instead of swapping content after a fetch.
@@ -492,6 +496,7 @@ const ProductDetailPage = () => {
   useEffect(() => {
     if (!previewMode && product && selectedVariant && viewedProductRef.current !== product.productId) {
       viewedProductRef.current = product.productId;
+      rememberViewed(product.productId);
       trackViewItem({ itemId: product.productId, sku: variantSku(product, selectedVariant), itemName: product.productName, itemVariant: selectedVariant, price: currentPrice, quantity: 1 });
     }
   }, [product, selectedVariant, currentPrice, previewMode]);
@@ -995,7 +1000,7 @@ const ProductDetailPage = () => {
               <WishlistButton productId={product.productId} className="pdp-gallery-wishlist" size="lg" />
             </div>
             {/* every live offer, sliding, right under the picture */}
-            <PdpOfferSlider productId={product.productId} className="lg:hidden" />
+            <PdpOfferSlider productId={product.productId} pinId={variantOffer?.id} className="lg:hidden" />
           </div>
 
           {/* INFO */}
@@ -1046,6 +1051,11 @@ const ProductDetailPage = () => {
                   )}
                 </div>
                 <PdpSaleTag side="under" />
+                {variantOffer && (
+                  <p className="mt-2 inline-block rounded-md bg-sale/10 px-2.5 py-1.5 text-[13.5px] font-extrabold leading-snug text-sale">
+                    {inr(variantOffer.flatOff)} OFF with offer · <span className="tabular-nums">{inr(variantOffer.offerPrice)}</span> at checkout
+                  </p>
+                )}
               </div>
               <PdpSaleTag side="right" />
             </div>
@@ -1126,7 +1136,7 @@ const ProductDetailPage = () => {
               {purchaseOffers}
 
               {/* wide screens: the offers sit right above the buy buttons (phones keep them under the picture) */}
-              <PdpOfferSlider productId={product.productId} className="hidden lg:block" />
+              <PdpOfferSlider productId={product.productId} pinId={variantOffer?.id} className="hidden lg:block" />
 
               {/* CTA */}
               <div ref={buyBoxRef} className="pdp-buy-actions pdp-purchase-actions flex items-center gap-3 mt-4">
@@ -1154,6 +1164,7 @@ const ProductDetailPage = () => {
                     <button onClick={handleBuyNow} disabled={isAdding} className="pdp-purchase-primary gl-press flex-1 h-12 bg-brand text-paper font-bold text-sm rounded-xl hover:bg-brandHi disabled:opacity-60 whitespace-nowrap">
                       {isAdding ? <span className="inline-flex items-center justify-center gap-2"><span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none" aria-hidden="true" />Please wait…</span> : 'Buy Now'}
                     </button>
+                    <WhatsAppEnquiryButton productName={product.productName} variantName={selectedVariant} url={shareUrl} className="h-12 w-12" />
                   </>
                 )}
               </div>
@@ -1396,6 +1407,7 @@ const ProductDetailPage = () => {
               </>
             ) : (
               <>
+                <WhatsAppEnquiryButton productName={product.productName} variantName={selectedVariant} url={shareUrl} className="h-11 w-11 md:hidden" />
                 {/* desktop has the room for both buttons, like the main buy box */}
                 <button onClick={() => handleInitialAddToCart()} disabled={isAdding} className="hidden md:block gl-press border border-ink text-ink font-bold text-sm px-6 h-11 rounded-xl shrink-0 hover:bg-ink hover:text-paper transition-colors disabled:opacity-60">Add to Cart</button>
                 <button onClick={handleBuyNow} disabled={isAdding} className="gl-press bg-brand text-white font-bold text-sm px-6 h-11 rounded-xl shrink-0 hover:bg-brandHi disabled:opacity-60">{isAdding ? 'Please wait…' : 'Buy Now'}</button>

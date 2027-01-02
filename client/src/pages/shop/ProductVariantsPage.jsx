@@ -7,6 +7,7 @@ import VariantCard from "../../component/VariantCard";
 import ScrollRow from "../../component/ScrollRow";
 import { useSiteCampaign } from "../../hooks/useSiteCampaign";
 import { trackViewItemList } from "../../utils/analytics";
+import { rememberViewed } from "../../utils/recentlyViewed";
 import { variantOptionGroups } from "../../utils/variantOptions";
 import { variantSeries, variantSeriesSlug } from "../../utils/variantSeries";
 
@@ -47,6 +48,8 @@ const ProductVariantsPage = () => {
   const seoImage = (variants.find((v) => v.isActive !== false && v.variantImage?.length) || variants.find((v) => v.variantImage?.length))?.variantImage?.[0]
     || product?.productImg || undefined;
 
+
+  useEffect(() => { if (product?.productId) rememberViewed(product.productId); }, [product?.productId]);
 
   useEffect(() => {
     if (product && variants.length > 0) {

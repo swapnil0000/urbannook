@@ -22,7 +22,7 @@ const GIFT_SLIDE = { id: 'gift-poster-set', title: 'Free poster set on every ord
  * Offers that involve THIS product come first. Reads the same live list as the Offers page, so it needs no upkeep.
  * Stops sliding while touched/hovered, and never slides for people who asked for reduced motion.
  */
-const PdpOfferSlider = ({ productId, className = '' }) => {
+const PdpOfferSlider = ({ productId, pinId = null, className = '' }) => {
   const { data } = useGetHomeComboOffersQuery();
   const { isAuthenticated, user } = useSelector((st) => st.auth);
   const { data: couponRes } = useGetCouponOffersQuery(isAuthenticated ? user?.userId || 'user' : 'guest');
@@ -30,14 +30,16 @@ const PdpOfferSlider = ({ productId, className = '' }) => {
     const combos = data?.data?.combos || [];
     const mine = (c) => c.primaryProductId === productId
       || (c.builder?.combos || []).some((b) => (b.slots || []).some((s) => (s.options || []).some((o) => o.productId === productId)));
-    const sorted = [...combos].sort((a, b) => Number(mine(b)) - Number(mine(a)));
+    // pinId: this variant's own money-off offer goes first (right after the gift slide), then the rest of this product's
+    const rank = (c) => (pinId && c.id === pinId ? 2 : Number(mine(c)));
+    const sorted = [...combos].sort((a, b) => rank(b) - rank(a));
     return [
       GIFT_SLIDE,
       ...sorted.map((c) => ({ id: c.id, title: c.tagline || c.title, tag: /free/i.test(c.savingsLabel || c.benefit || '') ? 'FREE' : 'OFFER', image: c.rewardImage || c.productImage })),
       // coupons that work on this product (the code itself is released on the Offers page)
       ...(couponRes?.data || []).filter((o) => couponFitsProducts(o, [productId])).map((o) => ({ id: `coupon-${o.id}`, title: o.summary || o.headline, tag: 'COUPON', image: null })),
     ];
-  }, [data, productId, couponRes]);
+  }, [data, productId, pinId, couponRes]);
 
   const track = useRef(null);
   const paused = useRef(false);
